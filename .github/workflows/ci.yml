@@ -88,6 +88,9 @@ jobs:
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
+      - name: Secrets SonarQube absents
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning::SONAR_TOKEN absent pour ce dépôt (secret d'organisation non partagé avec haven-io ?) : analyse ignorée"
       - uses: actions/checkout@v7
         if: env.SONAR_TOKEN != ''
         with:
