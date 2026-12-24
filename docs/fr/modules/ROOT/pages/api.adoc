@@ -32,7 +32,7 @@ Voir xref:commandes.adoc[].
 |===
 | Méthode | Adresse | Rôle
 
-| GET | `/api/info` | Version du firmware
+| GET | `/api/info` | Version du firmware, date de compilation, durée de fonctionnement, mise à jour web possible
 | GET | `/api/devices` | Liste des volets
 | GET | `/api/remotes` | Liste des télécommandes
 | GET | `/api/logs` | Derniers journaux
@@ -49,6 +49,7 @@ Voir xref:commandes.adoc[].
 | POST | `/api/syslog/test` | Envoyer un message syslog d'essai
 | POST | `/api/firmware` | Envoyer un firmware (fichier `.bin`)
 | POST | `/api/filesystem` | Envoyer un système de fichiers (fichier `.bin`)
+| POST | `/api/reboot` | Redémarrer la carte
 | GET | `/api/download/devices` | Télécharger `1W.json`
 | GET | `/api/download/remotes` | Télécharger `RemoteMap.json`
 | POST | `/api/upload/devices` | Restaurer `1W.json`

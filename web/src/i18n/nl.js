@@ -1,4 +1,4 @@
-// haven-io : teksten van de interface in het Nederlands.
+// haven-io: interface texts in Dutch.
 export default {
   "nav.devices": "Apparaten",
   "nav.log": "Logboek",

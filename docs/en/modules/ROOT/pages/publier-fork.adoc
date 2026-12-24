@@ -99,7 +99,7 @@ The repository has three workflows, in `.github/workflows/`:
 
 | `ci.yml` (*CI*)
 | Every push and every *pull request*
-| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 12 unit tests, build of the 3 boards, documentation build.
+| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 12 unit tests, build of the 3 boards, documentation build, SonarQube analysis (with the cppcheck and clang-tidy reports).
 Nothing is published.
 
 | `pages.yml` (*Documentation (GitHub Pages)*)
@@ -113,6 +113,29 @@ Nothing is published.
 
 cppcheck only fails on *real errors* (invalid pointer, overflow…).
 Its other remarks (warnings, performance) are shown in yellow in the workflow summary, without making it fail.
+
+[#sonarqube]
+=== SonarQube analysis
+
+The *SonarQube* job of `ci.yml` sends the code to the organisation's SonarQube server, through a Cloudflare Access tunnel (action `.github/actions/sonarqube`).
+Its result (quality gate, bugs, vulnerabilities, code smells, coverage, duplications, link to the dashboard) is shown on the run's summary page.
+For now the quality gate does not block the CI.
+
+It needs these organisation secrets and variable, shared with the repository (*Organization settings → Secrets and variables → Actions*):
+
+* secrets `SONAR_TOKEN`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`;
+* variable `SONAR_CI_HOSTNAME`.
+
+Without `SONAR_TOKEN` (a fork, for example), the job shows a warning and skips the analysis.
+
+The free SonarQube Community Build has no C/C++ analyzer of its own: the server needs the open-source *sonar-cxx* plugin.
+It reads the C++ code and imports two reports made by the CI:
+
+* *cppcheck* (XML report);
+* *clang-tidy*, run by `pio check` with the checks of `.clang-tidy` (bugs, security, performance and the clang static analyzer only).
+
+Both reports are kept as the `cpp-reports` artifact of each run.
+Their issues only appear in SonarQube when the *Cppcheck* and *Clang-Tidy* rules are active in the C++ quality profile used by the project.
 
 == 4. Check the repository settings
 
@@ -137,7 +160,7 @@ NOTE: If the `sisram-fr` organisation locks these settings, they are changed in 
 
 For the documentation, in *Settings → Pages*:
 
-* *Source*: *GitHub Actions* (to do *once*, otherwise the `pages.yml` workflow fails at the "Publier" step).
+* *Source*: *GitHub Actions* (to do *once*, otherwise the `pages.yml` workflow fails at the "Deploy" step).
 
 Optional but recommended, in *Settings → General* (or the gear next to *About*):
 

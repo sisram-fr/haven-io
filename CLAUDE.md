@@ -2,7 +2,8 @@
 
 ## Langue
 - **Toujours répondre en français**, simple et clair (phrases courtes, pas de jargon inutile).
-- La documentation existe en français **et** en anglais : toute modification de page se fait dans les deux langues.
+- La documentation existe en anglais (**langue par défaut** du site) **et** en français : toute modification de page se fait dans les deux langues.
+- **En anglais** : messages de commit, descriptions (dépôt GitHub, pull requests, versions publiées), `CHANGELOG.md`, et tout ce qui est listé dans « Langue des fichiers ».
 
 ## Le projet
 - **Haven-io** (`haven-io`) : passerelle io-homecontrol (volets Somfy/Velux…) sur ESP32 + radio SX1276, pilotée par interface web et MQTT (découverte Home Assistant).
@@ -14,6 +15,7 @@
 ## Langue des fichiers
 - **Anglais par défaut** dans tout ce qui n'est pas de la documentation : en-têtes, commentaires du code, messages du firmware, GitHub Actions (noms d'étapes, commentaires), `platformio.ini`, commentaires de l'interface web. Commentaires propres au fork : `// haven-io: …`.
 - Restent en français (et dans les autres langues) : la doc `docs/fr`, les README traduits, les traductions `web/src/i18n/*.js`, les textes français du thème de la doc.
+- Doc : `start_page` = `en@haven-io::index.adoc` ; `docs/fr/antora.yml` a `prerelease: true` pour que l'anglais soit la version principale (Antora classerait « fr » avant « en »).
 
 ## Organisation du dépôt
 ```
@@ -44,7 +46,7 @@ docs/              documentation Antora FR + EN
 - **Rien en dur, rien de mort** : aucune adresse d'appareil, clé ou nom écrit dans le code (adresse 2W de la carte : `iohcDevice::gatewayAddress()`, tirée de la MAC ; appareils visés : argument de la commande ou fichier JSON ; noms : `user_config.h`). Seules les constantes de la norme io-homecontrol (codes de commande, adresses de diffusion, clé de transfert publique) restent dans le code, nommées. Pas de code en commentaire, pas de fonction ni de variable jamais utilisée, pas de branche pour du matériel absent (ESP8266, CC1101). Vérifier avec `cppcheck --enable=unusedFunction,style`.
 
 ## Interface web (`web/`)
-- Écrans dans `web/src/pages/`, état partagé `web/src/store.jsx`, traductions `web/src/i18n/*.js` : fr, en, de, nl, it (le français est la référence), portail Wi-Fi `web/src/setup.jsx`, icônes `lucide-preact`, police Plus Jakarta Sans embarquée.
+- Écrans dans `web/src/pages/`, état partagé `web/src/store.jsx`, traductions `web/src/i18n/*.js` : en, fr, de, nl, it (l'anglais est la référence et la langue par défaut), portail Wi-Fi `web/src/setup.jsx`, icônes `lucide-preact`, police Plus Jakarta Sans embarquée.
 - `npm run build` → écrit `firmware/data/web_interface_data/` (fichiers `.gz` seulement, dossier `/a/`). **Ne jamais modifier ce dossier à la main** : il est effacé à chaque construction.
 - `npm run lint` : ESLint (`web/eslint.config.js`), doit finir sans erreur (la CI bloque sur les erreurs, pas sur les avertissements).
 - `npm run mock` : faux serveur de la carte (`web/mock/server.mjs`, données inventées, port 8080). `npm run dev` : développement (proxy vers le mock ou `HAVEN_DEVICE=http://<ip>`).

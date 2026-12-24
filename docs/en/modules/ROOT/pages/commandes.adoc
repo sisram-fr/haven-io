@@ -82,7 +82,7 @@ NOTE: `pair` and `remove` update the blind's `paired` field in `1W.json`.
 |===
 | Command | Effect
 
-| `help` | Show the list of commands
+| `help` | Show the list of commands (USB serial port only)
 | `ls` | List the board's files
 | `cat <file>` | Show a file
 | `rm <file>` | Delete a file (careful!)

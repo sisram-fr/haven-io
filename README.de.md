@@ -29,7 +29,7 @@ Beiträge sind willkommen: Fehlermeldungen, Ideen, Code, Übersetzungen.
 4. Eine sichtbare Änderung? Aktualisieren Sie die Dokumentation (Französisch **und** Englisch) und ergänzen Sie eine Zeile in [`CHANGELOG.md`](CHANGELOG.md).
 5. Niemals ein Passwort, einen Schlüssel oder ein Token in den Code schreiben: Alles ist öffentlich.
 
-Die Übersetzungen der Oberfläche liegen in [`web/src/i18n/`](web/src/i18n/) (Französisch ist die Referenz).
+Die Übersetzungen der Oberfläche liegen in [`web/src/i18n/`](web/src/i18n/) (Englisch ist die Referenz).
 
 ## Danksagung und Lizenz
 

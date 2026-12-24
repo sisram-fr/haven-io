@@ -99,7 +99,7 @@ Le dépôt contient trois workflows, dans `.github/workflows/` :
 
 | `ci.yml` (*CI*)
 | Chaque envoi de code et chaque *pull request*
-| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 12 tests unitaires, compilation des 3 cartes, construction de la documentation.
+| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 12 tests unitaires, compilation des 3 cartes, construction de la documentation, analyse SonarQube (avec les rapports cppcheck et clang-tidy).
 Rien n'est publié.
 
 | `pages.yml` (*Documentation (GitHub Pages)*)
@@ -113,6 +113,29 @@ Rien n'est publié.
 
 cppcheck ne bloque que sur les *vraies erreurs* (pointeur invalide, dépassement…).
 Ses autres remarques (avertissements, performance) s'affichent en jaune dans le résumé du workflow, sans le faire échouer.
+
+[#sonarqube]
+=== Analyse SonarQube
+
+Le job *SonarQube* de `ci.yml` envoie le code au serveur SonarQube de l'organisation, par un tunnel Cloudflare Access (action `.github/actions/sonarqube`).
+Son résultat (quality gate, bugs, vulnérabilités, remarques, couverture, code en double, lien vers le tableau de bord) s'affiche sur la page de résumé de l'exécution.
+Pour l'instant, la quality gate ne bloque pas la CI.
+
+Il a besoin de ces secrets et de cette variable de l'organisation, partagés avec le dépôt (*Organization settings → Secrets and variables → Actions*) :
+
+* secrets `SONAR_TOKEN`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` ;
+* variable `SONAR_CI_HOSTNAME`.
+
+Sans `SONAR_TOKEN` (un fork, par exemple), le job affiche un avertissement et saute l'analyse.
+
+La version gratuite de SonarQube (Community Build) n'a pas d'analyseur C/C++ : le serveur a besoin du plugin open source *sonar-cxx*.
+Il lit le code C++ et importe deux rapports faits par la CI :
+
+* *cppcheck* (rapport XML) ;
+* *clang-tidy*, lancé par `pio check` avec les règles de `.clang-tidy` (seulement bugs, sécurité, performance et l'analyseur statique de clang).
+
+Les deux rapports sont gardés dans l'artefact `cpp-reports` de chaque exécution.
+Leurs remarques n'apparaissent dans SonarQube que si les règles *Cppcheck* et *Clang-Tidy* sont actives dans le profil qualité C++ du projet.
 
 == 4. Vérifier les réglages du dépôt
 
@@ -137,7 +160,7 @@ NOTE: Si l'organisation `sisram-fr` bloque ces réglages, ils se changent dans l
 
 Pour la documentation, dans *Settings → Pages* :
 
-* *Source* : *GitHub Actions* (à faire *une seule fois*, sinon le workflow `pages.yml` échoue à l'étape « Publier »).
+* *Source* : *GitHub Actions* (à faire *une seule fois*, sinon le workflow `pages.yml` échoue à l'étape « Deploy »).
 
 Facultatif mais conseillé, dans *Settings → General* (ou la roue dentée à côté de *About*) :
 

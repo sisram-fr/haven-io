@@ -28,7 +28,8 @@ Ces deux fichiers sont aussi joints à chaque version publiée.
 |===
 | Domaine | Différence
 
-| Documentation | Documentation complète en français et en anglais (ce site).
+| Documentation | Documentation complète en anglais (langue par défaut) et en français (ce site).
+| Qualité | Analyse SonarQube dans la CI, avec les rapports cppcheck et clang-tidy (xref:publier-fork.adoc#sonarqube[détails]). Commentaires du code, en-têtes de fichiers et messages de commit en anglais.
 | Nom | *{project-name}* : adresse `{mdns-host}`, réseau de configuration `{setup-ap}`, passerelle « {gateway-name} » dans Home Assistant.
 | Logo | Logo sqidram (interface web, documentation et écran OLED de la carte, avec le texte « Haven-io »).
 | Mises à jour | La carte vérifie les nouvelles versions sur {repo-url}[sisram-fr/haven-io], et non plus sur le projet d'origine. Sur les LilyGo T3 et T3S3 (pas de mise à jour par Wi-Fi), cette vérification est retirée : environ 170 Ko de place gagnés.

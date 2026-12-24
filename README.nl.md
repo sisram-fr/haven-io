@@ -29,7 +29,7 @@ Bijdragen zijn welkom: foutmeldingen, ideeën, code, vertalingen.
 4. Een zichtbare wijziging? Werk de documentatie bij (Frans **en** Engels) en voeg een regel toe aan [`CHANGELOG.md`](CHANGELOG.md).
 5. Zet nooit een wachtwoord, sleutel of token in de code: alles is openbaar.
 
-De vertalingen van de interface staan in [`web/src/i18n/`](web/src/i18n/) (Frans is de referentie).
+De vertalingen van de interface staan in [`web/src/i18n/`](web/src/i18n/) (Engels is de referentie).
 
 ## Dankwoord en licentie
 

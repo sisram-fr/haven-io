@@ -97,9 +97,12 @@ Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exe
 | `havenio/<id>/position/set` | vers la carte | Position de `0` (fermé) à `100` (ouvert)
 | `havenio/<id>/absolute/set` | vers la carte | Position « brute » du volet : `0` = ouvert, `100` = fermé (sens inversé !)
 | `havenio/<id>/pair`, `/add`, `/remove` | vers la carte | `PRESS` : lance l'appairage, l'association ou la dissociation
-| `havenio/<id>/state` | depuis la carte | `open`, `closed`, `OPENING`, `CLOSING`, `STOP`…
+| `havenio/<id>/travel_time/set` | vers la carte | Temps de course du volet, en secondes
+| `havenio/<id>/state` | depuis la carte | `OPEN`, `CLOSE`, `OPENING`, `CLOSING` ou `STOP`
 | `havenio/<id>/position` | depuis la carte | Position actuelle estimée
+| `havenio/<id>/travel_time` | depuis la carte | Temps de course enregistré, en secondes
 | `havenio/status` | depuis la carte | `online` (envoyé chaque minute) ou `offline` (si la carte disparaît)
+| `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | depuis la carte | Adresse IP, force du Wi-Fi (dBm), mémoire libre (octets)
 | `havenio/info/version/latest` | depuis la carte | Dernière version de firmware publiée
 | `havenio/info/version/update_available` | depuis la carte | Une mise à jour est-elle disponible ?
 |===

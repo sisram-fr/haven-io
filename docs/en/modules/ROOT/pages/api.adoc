@@ -32,7 +32,7 @@ See xref:commandes.adoc[].
 |===
 | Method | Endpoint | Purpose
 
-| GET | `/api/info` | Firmware version
+| GET | `/api/info` | Firmware version, build date, uptime, web update possible
 | GET | `/api/devices` | List of blinds
 | GET | `/api/remotes` | List of remotes
 | GET | `/api/logs` | Latest logs
@@ -49,6 +49,7 @@ See xref:commandes.adoc[].
 | POST | `/api/syslog/test` | Send a test syslog message
 | POST | `/api/firmware` | Upload a firmware (`.bin` file)
 | POST | `/api/filesystem` | Upload a filesystem (`.bin` file)
+| POST | `/api/reboot` | Restart the board
 | GET | `/api/download/devices` | Download `1W.json`
 | GET | `/api/download/remotes` | Download `RemoteMap.json`
 | POST | `/api/upload/devices` | Restore `1W.json`

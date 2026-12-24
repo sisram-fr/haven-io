@@ -82,7 +82,7 @@ NOTE: `pair` et `remove` mettent à jour le champ `paired` du volet dans `1W.jso
 |===
 | Commande | Effet
 
-| `help` | Afficher la liste des commandes
+| `help` | Afficher la liste des commandes (port série USB seulement)
 | `ls` | Lister les fichiers de la carte
 | `cat <fichier>` | Afficher un fichier
 | `rm <fichier>` | Supprimer un fichier (attention !)

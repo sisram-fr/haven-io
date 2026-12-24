@@ -28,7 +28,8 @@ Both files are also attached to every published release.
 |===
 | Area | Difference
 
-| Documentation | Full documentation in French and English (this site).
+| Documentation | Full documentation in English (default) and French (this site).
+| Quality | SonarQube analysis in the CI, with the cppcheck and clang-tidy reports (xref:publier-fork.adoc#sonarqube[details]). Code comments, file headers and commit messages in English.
 | Name | *{project-name}*: address `{mdns-host}`, setup network `{setup-ap}`, "{gateway-name}" gateway in Home Assistant.
 | Logo | sqidram logo (web interface, documentation and the board's OLED screen, with the text "Haven-io").
 | Updates | The board checks for new versions on {repo-url}[sisram-fr/haven-io], no longer on the upstream project. On the LilyGo T3 and T3S3 (no Wi-Fi update), this check is removed: about 170 KB of space saved.

@@ -29,7 +29,7 @@ Toute aide est la bienvenue : signaler un bug, proposer une idée, du code, des 
 4. Un changement visible ? Mettez à jour la documentation (français **et** anglais) et ajoutez une ligne dans [`CHANGELOG.md`](CHANGELOG.md).
 5. Ne mettez jamais de mot de passe, de clé ou de jeton dans le code : tout est public.
 
-Les traductions de l'interface sont dans [`web/src/i18n/`](web/src/i18n/) (le français sert de référence).
+Les traductions de l'interface sont dans [`web/src/i18n/`](web/src/i18n/) (l'anglais sert de référence).
 
 ## Crédits et licence
 

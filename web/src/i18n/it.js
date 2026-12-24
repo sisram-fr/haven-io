@@ -1,4 +1,4 @@
-// haven-io : testi dell'interfaccia in italiano.
+// haven-io: interface texts in Italian.
 export default {
   "nav.devices": "Dispositivi",
   "nav.log": "Registro",

@@ -1,14 +1,14 @@
-// haven-io : traductions. Le français est inclus d'office (langue de référence) ;
-// les autres langues sont chargées seulement quand on les choisit (fichiers séparés).
+// haven-io: translations. English is always bundled (reference and default language);
+// the other languages are loaded only when chosen (separate files).
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
-import fr from "./fr.js";
+import en from "./en.js";
 
-export const LANGUAGES = ["fr", "en", "de", "nl", "it"];
+export const LANGUAGES = ["en", "fr", "de", "nl", "it"];
 
 const loaders = {
-  fr: () => Promise.resolve(fr),
-  en: () => import("./en.js").then((m) => m.default),
+  en: () => Promise.resolve(en),
+  fr: () => import("./fr.js").then((m) => m.default),
   de: () => import("./de.js").then((m) => m.default),
   nl: () => import("./nl.js").then((m) => m.default),
   it: () => import("./it.js").then((m) => m.default),
@@ -16,8 +16,8 @@ const loaders = {
 
 export function initialLanguage() {
   let saved = null;
-  try { saved = localStorage.getItem("lang"); } catch { /* navigation privée */ }
-  const auto = (navigator.language || "fr").slice(0, 2).toLowerCase();
+  try { saved = localStorage.getItem("lang"); } catch { /* private browsing */ }
+  const auto = (navigator.language || "en").slice(0, 2).toLowerCase();
   const lang = saved || auto;
   return LANGUAGES.includes(lang) ? lang : "en";
 }
@@ -31,11 +31,11 @@ export async function loadLanguage(lang) {
 
 export function makeTranslator(texts) {
   return (key, params) => {
-    let text = texts[key] ?? fr[key] ?? key;
+    let text = texts[key] ?? en[key] ?? key;
     if (params) text = text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? params[name] : all));
     return text;
   };
 }
 
-export const I18nContext = createContext({ t: makeTranslator(fr), lang: "fr", setLang: () => {} });
+export const I18nContext = createContext({ t: makeTranslator(en), lang: "en", setLang: () => {} });
 export const useI18n = () => useContext(I18nContext);

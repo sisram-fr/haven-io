@@ -28,6 +28,7 @@ Toute aide est la bienvenue : signaler un bug, proposer une idée, du code, des 
 [source,shell]
 ----
 pio test -e native && pio run                  # tests et les 3 cartes
+pio check -e HeltecLoraV2ESP32 --skip-packages # facultatif : clang-tidy (règles dans .clang-tidy)
 cd web && npm run lint && npm run build        # interface web (vérification + construction)
 ----
 +
@@ -35,7 +36,7 @@ La même vérification tourne automatiquement sur GitHub (workflow *CI*) pour ch
 . Un changement visible ? Mettez à jour la documentation (français *et* anglais, mêmes noms de fichiers dans `docs/fr` et `docs/en`) et ajoutez une ligne dans `CHANGELOG.md`.
 . Ne mettez jamais de mot de passe, de clé ou de jeton dans le code : tout est public, y compris dans les fichiers `.bin`.
 
-Les traductions de l'interface sont dans `web/src/i18n/` : une langue par fichier, le français (`fr.js`) sert de référence et contient tous les textes.
+Les traductions de l'interface sont dans `web/src/i18n/` : une langue par fichier, l'anglais (`en.js`) sert de référence et contient tous les textes.
 Pour ajouter une langue, copiez `en.js`, traduisez-le, puis ajoutez-la dans `web/src/i18n/index.js`.
 
 == Soutenir le projet

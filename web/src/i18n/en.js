@@ -1,4 +1,4 @@
-// haven-io : interface texts in English.
+// haven-io: interface texts in English (reference language: every key is here).
 export default {
   "nav.devices": "Devices",
   "nav.log": "Log",

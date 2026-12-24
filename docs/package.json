@@ -1,7 +1,7 @@
 {
   "name": "haven-io-docs",
   "private": true,
-  "description": "Documentation Haven-io (Antora)",
+  "description": "Haven-io documentation (Antora)",
   "scripts": {
     "build": "antora antora-playbook.yml",
     "serve": "npx http-server build/site -c-1 -p 8081"

@@ -1,4 +1,4 @@
-// haven-io : textes de l'interface en français (langue de référence : toutes les clés sont ici).
+// haven-io: interface texts in French.
 export default {
   "nav.devices": "Appareils",
   "nav.log": "Journal",

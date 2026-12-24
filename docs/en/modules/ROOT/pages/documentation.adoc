@@ -1,7 +1,7 @@
 = This documentation
 :description: How this documentation is written, built and customised.
 
-Written in *AsciiDoc* in the repository's `docs/` folder, in *French* and *English*, and built with https://antora.org[Antora] 3.2, the tool used by the Spring Boot documentation.
+Written in *AsciiDoc* in the repository's `docs/` folder, in *English* (default) and *French*, and built with https://antora.org[Antora] 3.2, the tool used by the Spring Boot documentation.
 
 == Build
 
@@ -31,7 +31,7 @@ On GitHub, the site is published *automatically* at https://sisram-fr.github.io/
 IMPORTANT: Antora reads files from *Git*: the project folder must be a Git repository (a clone or your fork).
 Changes not yet committed are taken into account.
 
-* The *search* (at the top) is the Lunr extension, in French and English, with no external service.
+* The *search* (at the top) is the Lunr extension, in English and French, with no external service.
 * The font and Mermaid are served by the site itself: nothing is loaded from the Internet while reading.
 
 == File layout
@@ -41,7 +41,7 @@ Changes not yet committed are taken into account.
 | File or folder | Purpose
 
 | `antora-playbook.yml` | The site recipe, and the fork settings ("FORK" blocks).
-| `fr/`, `en/` | One language per folder. The Antora "version" is used as a language switcher.
+| `en/`, `fr/` | One language per folder. The Antora "version" is used as a language switcher; English is the main version (`fr` is marked `prerelease`).
 | `fr/modules/ROOT/nav.adoc` | The left menu (same for `en/`).
 | `fr/modules/ROOT/pages/` | The pages (same for `en/`).
 | `supplemental-ui/` | The theme: colours (`css/sqidram.css`), header, footer, font, Mermaid.

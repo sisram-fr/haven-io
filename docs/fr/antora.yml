@@ -1,8 +1,11 @@
-# French version. The Antora "version" is used as the language picker.
+# French version. The Antora "version" is used as the language picker (English is the default).
 name: haven-io
 title: Haven-io
 version: fr
 display_version: Français
+# haven-io: English is the main version; "prerelease" keeps French out of the "latest" slot
+# (Antora would otherwise pick "fr", which sorts after "en").
+prerelease: true
 start_page: index.adoc
 nav:
   - modules/ROOT/nav.adoc

@@ -14,7 +14,7 @@ Sur ordinateur, il est en haut ; sur téléphone, il est *en bas de l'écran*.
 En haut à droite :
 
 * un *point vert* quand la liaison en direct avec la carte marche (gris sinon) ;
-* le choix de la *langue* : français, anglais, allemand, néerlandais ou italien ;
+* le choix de la *langue* : anglais, français, allemand, néerlandais ou italien (par défaut, la langue du navigateur, sinon l’anglais) ;
 * le bouton *☀ / ☾* pour passer en thème clair ou sombre (sombre par défaut).
 
 == La page Appareils

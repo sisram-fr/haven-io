@@ -14,7 +14,7 @@ On a computer it is at the top; on a phone it is *at the bottom of the screen*.
 At the top right:
 
 * a *green dot* when the live link with the board works (grey otherwise);
-* the *language* choice: French, English, German, Dutch or Italian;
+* the *language* choice: English, French, German, Dutch or Italian (by default, the browser language, otherwise English);
 * the *☀ / ☾* button to switch between light and dark theme (dark by default).
 
 == The Devices page

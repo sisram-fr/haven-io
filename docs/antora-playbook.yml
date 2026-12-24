@@ -14,7 +14,7 @@ site:
   title: Haven-io
   # Published site address (GitHub Pages)
   url: https://sisram-fr.github.io/haven-io
-  start_page: fr@haven-io::index.adoc
+  start_page: en@haven-io::index.adoc
   # ── FORK (1/2): header and footer ──────────────
   keys:
     project_name: Haven-io
@@ -36,7 +36,7 @@ content:
     # The parent folder (Git repository root)
     - url: ..
       branches: HEAD
-      start_paths: [docs/fr, docs/en]
+      start_paths: [docs/en, docs/fr]
 
 asciidoc:
   attributes:
@@ -67,7 +67,7 @@ asciidoc:
 antora:
   extensions:
     - require: '@antora/lunr-extension'
-      languages: [fr, en]
+      languages: [en, fr]
 
 ui:
   bundle:

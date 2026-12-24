@@ -29,7 +29,7 @@ Contributions are welcome: bug reports, ideas, code, translations.
 4. A visible change? Update the documentation (French **and** English) and add a line to [`CHANGELOG.md`](CHANGELOG.md).
 5. Never put a password, key or token in the code: everything is public.
 
-Interface translations are in [`web/src/i18n/`](web/src/i18n/) (French is the reference).
+Interface translations are in [`web/src/i18n/`](web/src/i18n/) (English is the reference).
 
 ## Credits and licence
 

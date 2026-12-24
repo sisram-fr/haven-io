@@ -1,43 +1,48 @@
-# Journal des versions
+# Changelog
 
-Toutes les évolutions notables de Haven-io sont listées ici.
-Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
+All notable changes to Haven-io are listed here.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
-## [Non publié]
+## [Unreleased]
 
-Première version de **Haven-io** (produit de la marque sqidram), reprise de [rspaargaren/iohomecontrol](https://github.com/rspaargaren/iohomecontrol)
-(MiOpen.IO), lui-même basé sur les travaux de cridp et Velocet.
+First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/iohomecontrol](https://github.com/rspaargaren/iohomecontrol)
+(MiOpen.IO), itself based on the work of cridp and Velocet.
 
-### Ajouté
-- Interface web réécrite (Preact + Tailwind) au style sqidram : thème sombre, 5 langues complètes (français, anglais, allemand, néerlandais, italien), menu adapté au téléphone, fonctionne sans Internet.
-- Portail de configuration Wi-Fi maison (réseau `haven-io-setup`), à la place de WiFiManager.
-- Tests automatiques sur PC (chiffrement, signature 1W, position des volets).
-- Documentation complète en français et en anglais (Antora).
-- README court en 5 langues (anglais, français, allemand, néerlandais, italien) : description, prérequis, comment contribuer ; il renverra vers la documentation sur GitHub Pages.
-- Faux serveur de la carte pour tester l'interface sans matériel (`npm run mock` dans `web/`).
-- Vérification automatique (GitHub Actions) à chaque envoi : lint (ESLint pour le web, cppcheck pour le C++), tests, interface web, 3 cartes et documentation.
-- Fichiers `NOTICE.md` (crédits et modifications) et `THIRD-PARTY-LICENSES.md` (licences des bibliothèques utilisées), joints aussi à chaque version publiée.
-- Publication automatique de la documentation sur GitHub Pages (https://sisram-fr.github.io/haven-io/).
+### Added
+- Rewritten web interface (Preact + Tailwind) in the sqidram style: dark theme, 5 complete languages (English, French, German, Dutch, Italian), phone-friendly menu, works without Internet.
+- Home-made Wi-Fi setup portal (`haven-io-setup` network), instead of WiFiManager.
+- Unit tests, run without a board (encryption, 1W signature, blind position).
+- Full documentation in English and French (Antora); English is the default language.
+- Short README in 5 languages (English, French, German, Dutch, Italian): description, requirements, how to contribute; it links to the documentation on GitHub Pages.
+- Fake board server to test the interface without hardware (`npm run mock` in `web/`).
+- Automatic checks (GitHub Actions) on every push: lint (ESLint for the web, cppcheck for the C++), unit tests, web interface, 3 boards and documentation.
+- SonarQube analysis in the CI, with the cppcheck and clang-tidy reports (sonar-cxx plugin) and a result page in each run's summary.
+- clang-tidy configuration (`.clang-tidy`): bugs, security, performance and static-analyzer checks only.
+- `NOTICE.md` (credits and changes) and `THIRD-PARTY-LICENSES.md` (licences of the libraries used), also attached to each release.
+- Automatic publication of the documentation on GitHub Pages (https://sisram-fr.github.io/haven-io/).
 
-### Modifié
-- Projet réorganisé : `firmware/` (code rangé par thème), `web/`, `docs/` ; `platformio.ini` à la racine, pour ouvrir le projet directement dans VS Code ou CLion.
-- Topics MQTT `havenio/…` et identifiants Home Assistant `havenio_…` (réglables dans `firmware/include/user_config.h`).
-- Nom du produit **Haven-io** et son logo (le symbole sqidram devenu maison), dans l'interface, la doc et sur l'écran de la carte ; la marque sqidram reste en pied de page.
-- Crédits des auteurs d'origine : dans le README, la documentation et *Réglages → Système* (plus dans le pied de page).
-- LilyGo T3 et T3S3 : vérification des mises à jour retirée (pas d'OTA), environ 170 Ko gagnés.
+### Changed
+- Project reorganised: `firmware/` (code sorted by theme), `web/`, `docs/`; `platformio.ini` at the root, to open the project directly in VS Code or CLion.
+- MQTT topics `havenio/…` and Home Assistant IDs `havenio_…` (set in `firmware/include/user_config.h`).
+- Product name **Haven-io** and its logo (the sqidram symbol turned into a house), in the interface, the docs and on the board's screen; the sqidram brand stays in the footer.
+- Credits of the original authors: in the README, the documentation and *Settings → System* (no longer in the footer).
+- LilyGo T3 and T3S3: update check removed (no OTA), about 170 KB saved.
+- Code comments, file headers, commit messages and GitHub Actions in English.
+- Web interface: English is the reference and fallback language (before: French); the browser language is still used when it is one of the 5 languages.
 
-### Retiré
-- Code jamais utilisé (environ 22 Ko de firmware en moins) : rejeu `discover2A` d'une trame enregistrée chez l'auteur d'origine, commandes `fake0` et `ack`, fichier `Other2W.json`, code pour la radio CC1101 et l'ESP8266, calcul du CRC (fait par la puce radio), clés d'essai, champs de trame jamais lus (`delayed` : le délai « pour laisser le temps de répondre » n'a jamais existé), fonctions de minuterie, de radio et de syslog jamais appelées, réglages en commentaire dans `platformio.ini`.
+### Removed
+- Never-used code (about 22 KB less firmware): `discover2A` replay of a frame recorded at the original author's home, `fake0` and `ack` commands, `Other2W.json` file, code for the CC1101 radio and the ESP8266, CRC computation (done by the radio chip), test keys, never-read frame fields (`delayed`: the delay "to leave time to answer" never existed), never-called timer, radio and syslog functions, commented-out settings in `platformio.ini`.
 
-### Corrigé
-- Appareils 2W : plus aucune adresse en dur. Chaque carte a sa propre adresse 2W, tirée de son adresse MAC (avant : `BA11AD`, la même pour toutes) ; le nom envoyé est `GATEWAY_NAME` (avant : « MY_GATEWAY »). Les radiateurs sont gardés dans `Cozy2W.json` (livré vide) et gérés par `new2W`, `del2W`, `list2W` ; leurs commandes prennent une adresse facultative. `getName`, `custom` et `custom60` prennent l'adresse de l'appareil visé.
-- Appareils découverts : commande `discovered` (dans le *Journal*). Le fichier `sysTable.json` s'abîmait à la 2e découverte (écrit à la suite au lieu d'être remplacé).
-- La boucle principale occupait un cœur du processeur à 100 % : elle fait maintenant une pause de 10 ms.
-- Radio : plus de message sur le port série à chaque changement d'état (il ralentissait la réception).
-- Bibliothèque MQTT (fork HeMan) figée sur un commit précis : la compilation ne change plus quand ce dépôt bouge.
-- Volet inconnu dans une commande : signalé dans le *Journal* (avant : port série seulement).
-- Commande `scanMode` : elle visait l'adresse d'un appareil de l'auteur d'origine écrite dans le code ; elle prend maintenant l'adresse à tester (`scanMode 1a2b3c`). Le résultat de `scanDump` s'affiche aussi dans le *Journal* de l'interface web (avant : câble USB seulement).
-- Durée de fonctionnement : l'abréviation du jour suit maintenant la langue de l'interface (elle restait « j » partout).
-- Lecture des objets enregistrés : un texte trop long dans le fichier ne peut plus écrire hors de la mémoire prévue.
-- Écran OLED : le nom d'une télécommande inconnue pouvait s'afficher abîmé (texte lu après sa destruction).
-- Fuite de mémoire à l'envoi radio, stabilité de la connexion temps réel, de MQTT et du journal (corrections reprises de djbenbe).
+### Fixed
+- 2W devices: no more hard-coded address. Each board has its own 2W address, taken from its MAC address (before: `BA11AD`, the same for all); the name sent is `GATEWAY_NAME` (before: "MY_GATEWAY"). Heaters are kept in `Cozy2W.json` (shipped empty) and managed with `new2W`, `del2W`, `list2W`; their commands take an optional address. `getName`, `custom` and `custom60` take the address of the target device.
+- Discovered devices: `discovered` command (in the *Log*). The `sysTable.json` file got damaged on the 2nd discovery (appended instead of replaced).
+- The main loop kept a processor core at 100%: it now pauses for 10 ms.
+- Radio: no more serial message on every state change (it slowed down reception).
+- MQTT library (HeMan fork) pinned to an exact commit: the build no longer changes when that repository moves.
+- Unknown blind in a command: reported in the *Log* (before: serial port only).
+- `scanMode` command: it targeted the address of a device of the original author, written in the code; it now takes the address to test (`scanMode 1a2b3c`). The `scanDump` result is also shown in the web interface *Log* (before: USB cable only).
+- Uptime: the day abbreviation now follows the interface language (it stayed "j" everywhere).
+- Reading saved objects: a too-long text in the file can no longer write outside the reserved memory.
+- OLED screen: the name of an unknown remote could be shown garbled (text read after it was destroyed).
+- Memory leak when sending over the radio, stability of the live connection, MQTT and the log (fixes from djbenbe).
+- Documentation: MQTT cover states (`OPEN`/`CLOSE`, not `open`/`closed`), missing `travel_time` and `info/*` topics, missing `/api/reboot` endpoint.

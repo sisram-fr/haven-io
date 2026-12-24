@@ -28,6 +28,7 @@ Contributions are welcome: bug reports, ideas, code, translations.
 [source,shell]
 ----
 pio test -e native && pio run                  # tests and the 3 boards
+pio check -e HeltecLoraV2ESP32 --skip-packages # optional: clang-tidy (checks in .clang-tidy)
 cd web && npm run lint && npm run build        # web interface (check + build)
 ----
 +
@@ -35,7 +36,7 @@ The same check runs automatically on GitHub (*CI* workflow) for every *pull requ
 . A visible change? Update the documentation (French *and* English, same file names in `docs/fr` and `docs/en`) and add a line to `CHANGELOG.md`.
 . Never put a password, key or token in the code: everything is public, including in the `.bin` files.
 
-Interface translations are in `web/src/i18n/`: one language per file; French (`fr.js`) is the reference and holds every text.
+Interface translations are in `web/src/i18n/`: one language per file; English (`en.js`) is the reference and holds every text.
 To add a language, copy `en.js`, translate it, then add it to `web/src/i18n/index.js`.
 
 == Supporting the project

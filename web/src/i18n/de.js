@@ -1,4 +1,4 @@
-// haven-io : Texte der Oberfläche auf Deutsch.
+// haven-io: interface texts in German.
 export default {
   "nav.devices": "Geräte",
   "nav.log": "Protokoll",

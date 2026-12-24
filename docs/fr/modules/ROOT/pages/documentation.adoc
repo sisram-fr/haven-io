@@ -1,7 +1,7 @@
 = Cette documentation
 :description: Comment cette documentation est écrite, construite et personnalisée.
 
-Écrite en *AsciiDoc* dans le dossier `docs/` du dépôt, en *français* et en *anglais*, et construite avec https://antora.org[Antora] 3.2, l'outil utilisé par la documentation de Spring Boot.
+Écrite en *AsciiDoc* dans le dossier `docs/` du dépôt, en *anglais* (langue par défaut) et en *français*, et construite avec https://antora.org[Antora] 3.2, l'outil utilisé par la documentation de Spring Boot.
 
 == Construction
 
@@ -41,7 +41,7 @@ Les modifications pas encore enregistrées dans un commit sont prises en compte.
 | Fichier ou dossier | Rôle
 
 | `antora-playbook.yml` | La recette du site, et les réglages du fork (blocs « FORK »).
-| `fr/`, `en/` | Une langue par dossier. La « version » Antora sert de sélecteur de langue.
+| `en/`, `fr/` | Une langue par dossier. La « version » Antora sert de sélecteur de langue ; l'anglais est la version principale (`fr` est marqué `prerelease`).
 | `fr/modules/ROOT/nav.adoc` | Le menu de gauche (idem pour `en/`).
 | `fr/modules/ROOT/pages/` | Les pages (idem pour `en/`).
 | `supplemental-ui/` | Le thème : couleurs (`css/sqidram.css`), bandeau, pied de page, police, Mermaid.
