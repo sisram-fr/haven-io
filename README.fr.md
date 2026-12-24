@@ -1,0 +1,40 @@
+# Haven-io
+
+[English](README.md) · **Français** · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md)
+
+Haven-io est une passerelle pour la maison, sur une carte ESP32 avec une radio SX1276. Elle pilote vos appareils **io-homecontrol**
+(volets et fenêtres de toit Somfy, Velux…) depuis une interface web et depuis **Home Assistant**, où ils apparaissent tout seuls (découverte MQTT).
+Tout reste chez vous : pas de cloud, pas de compte, l'interface marche sans Internet.
+
+📖 **Documentation :** https://sisram-fr.github.io/haven-io/ (bientôt en ligne ; en attendant, voir le dossier [`docs/`](docs/))
+
+## Prérequis
+
+**Pour l'utiliser**
+- Une carte ESP32 avec une radio SX1276 **868 MHz** : Heltec WiFi LoRa 32 V2, LilyGo T3 V1.6.1 ou LilyGo T3-S3.
+- Des appareils io-homecontrol (volets et fenêtres 1W) et leur télécommande d'origine, pour l'appairage.
+- Home Assistant avec un serveur MQTT (par exemple le module Mosquitto). Facultatif : l'interface web marche seule.
+- Un câble USB et un ordinateur pour la première installation.
+
+**Pour le compiler**
+- [PlatformIO](https://platformio.org/) (firmware), Node.js 20.19 ou plus récent (interface web et documentation).
+
+## Contribuer
+
+Toute aide est la bienvenue : signaler un bug, proposer une idée, du code, des traductions.
+
+1. Signalez un bug ou proposez une idée dans les [issues](https://github.com/sisram-fr/haven-io/issues).
+2. Pour une modification : faites un fork du dépôt, créez une branche, puis ouvrez une *pull request*.
+3. Avant de l'envoyer, vérifiez que tout se construit : `cd firmware && pio test -e native && pio run`, et `cd web && npm run lint && npm run build`. Les mêmes vérifications tournent automatiquement sur chaque pull request.
+4. Un changement visible ? Mettez à jour la documentation (français **et** anglais) et ajoutez une ligne dans [`CHANGELOG.md`](CHANGELOG.md).
+5. Ne mettez jamais de mot de passe, de clé ou de jeton dans le code : tout est public.
+
+Les traductions de l'interface sont dans [`web/src/i18n/`](web/src/i18n/) (le français sert de référence).
+
+## Crédits et licence
+
+Haven-io est un produit [sqidram](https://github.com/sisram-fr). Il est basé sur le travail de
+[rspaargaren](https://github.com/rspaargaren/iohomecontrol), [djbenbe](https://github.com/djbenbe/miopen.io),
+[cridp](https://github.com/cridp/iown-homecontrol-esp32sx1276) et [Velocet](https://github.com/Velocet/iown-homecontrol). Merci à eux.
+
+Licence [Apache 2.0](LICENSE). Sans lien avec Somfy ni Velux.

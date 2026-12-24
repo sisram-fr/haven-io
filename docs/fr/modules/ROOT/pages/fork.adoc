@@ -1,0 +1,71 @@
+= À propos de ce fork
+:description: D'où vient ce projet, et ce qui le distingue du projet d'origine.
+
+Ce projet est un *fork* : une copie indépendante d'un projet existant, qu'on fait évoluer de son côté tout en pouvant récupérer les nouveautés de l'original.
+
+Le projet d'origine est {upstream-url}[{upstream-name}] (nom : *MiOpen.IO*).
+
+== Généalogie
+
+[source,mermaid]
+.D'où vient le code
+----
+flowchart LR
+  V["Velocet/iown-homecontrol<br/>documentation du protocole"] -.inspire.-> C
+  C["cridp/iown-homecontrol-esp32sx1276<br/>code ESP32 d'origine"] --> R
+  R["rspaargaren/iohomecontrol<br/>MiOpen.IO : interface web, MQTT, 1W"] --> F
+  F["Ce fork"]
+  R -.nouveautés récupérées.-> F
+----
+
+== Ce qui change par rapport au projet d'origine
+
+[cols="1,3",options="header"]
+|===
+| Domaine | Différence
+
+| Documentation | Documentation complète en français et en anglais (ce site).
+| Nom | *{project-name}* : adresse `{mdns-host}`, réseau de configuration `{setup-ap}`, passerelle « {gateway-name} » dans Home Assistant.
+| Logo | Logo sqidram (interface web, documentation et écran OLED de la carte, avec le texte « Haven-io »).
+| Mises à jour | La carte vérifie les nouvelles versions sur {repo-url}[sisram-fr/haven-io], et non plus sur le projet d'origine. Sur les LilyGo T3 et T3S3 (pas de mise à jour par Wi-Fi), cette vérification est retirée : environ 170 Ko de place gagnés.
+| Journaux (syslog) | Aucun serveur par défaut : rien n'est envoyé tant que vous n'indiquez pas le vôtre.
+| Exemples | `1W.json` et `RemoteMap.json` sont livrés vides (`{}`).
+| Stabilité | Corrections reprises de https://github.com/djbenbe/miopen.io[djbenbe/miopen.io] : journal protégé contre les écritures simultanées, envois radio sérialisés, radio jamais bloquée en émission (délai de 2 s), paquets radio trop courts ignorés, interface web qui ne se fige plus après plusieurs jours, journaux envoyés à la page web par une tâche séparée, connexion temps réel qui ne se dédouble plus, connexion MQTT lancée une seule fois, fichiers JSON abîmés détectés, journaux moins bavards.
+| Interface web | Boutons « Redémarrer la carte » et « Vider le cache de l'interface ». Version, date de compilation et durée de fonctionnement en pied de page. Mise à jour web refusée proprement sur les cartes sans place pour cela. Réseau de configuration ouvert sans limite de temps au premier démarrage.
+*Interface entièrement réécrite* avec Preact + Tailwind (sources dans `web/`) au style de la charte sqidram : thème sombre par défaut, police Plus Jakarta Sans embarquée, icônes dessinées dans le code (plus d'images), menu en bas de l'écran sur téléphone, textes complets avec accents en 5 langues (français, anglais, allemand, néerlandais, italien), page « Aide » renommée « Journal ». Fichiers compressés (`.gz`) : environ 75 Ko sur la carte au lieu de 178 Ko.
+| Home Assistant | Entité événement « IOHC Radio Log » (topic `havenio/log`) : chaque trame radio reçue ou envoyée.
+| Volets 1W | L'option « Répéter si le volet ne répond pas » fonctionne (8 répétitions au lieu de 4). La case « Actif » s'affiche correctement.
+| Heure | La carte se met à l'heure (serveur SNTP des réglages réseau, heure de Paris). Le journal indique la raison du dernier démarrage.
+| Versions | Outils de compilation figés (`espressif32@7.0.1`, Arduino 2.0.17) : la compilation ne casse plus toute seule.
+| Code | Code nettoyé : environ 390 lignes de vieux code en commentaire retirées, construction des commandes des volets 1W et réception des trames découpées en petites fonctions, une fuite de mémoire corrigée après chaque envoi radio, noms du fork réunis dans `firmware/include/user_config.h`. Les trames envoyées restent identiques.
+| Organisation | Dépôt en trois parties : `firmware/` (projet PlatformIO standard, code rangé par thème : `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `web/` (interface), `docs/`. Fichiers renommés dans un seul style. Voir la xref:suivre-upstream.adoc#correspondance[table de correspondance].
+| MQTT | Topics `havenio/…` au lieu de `iown/…`, identifiants Home Assistant `havenio_…`, passerelle `havenio_gateway` (fabricant « sqidram »). Préfixes réglables dans `firmware/include/user_config.h`.
+| Tests | 14 tests automatiques sur PC (`pio test -e native`) : AES, CRC des trames, signature 1W, position des volets. Ils tournent aussi dans GitHub Actions, avec un lint du web (ESLint) et du C++ (cppcheck) ; la documentation est publiée sur GitHub Pages.
+| Portail Wi-Fi | Le portail WiFiManager (anglais, style bleu) est remplacé par une page sqidram (`setup.html`, 5 langues, même style que l'interface) servie par le serveur principal et utilisant l'API. En mode configuration, l'API est limitée au Wi-Fi et au réseau. Environ 110 à 120 Ko de firmware gagnés.
+| Firmware | En dehors de ces points, le code est celui de {upstream-name}.
+|===
+
+TIP: Tenez ce tableau à jour à chaque changement notable.
+Vos utilisateurs sauront ainsi pourquoi choisir ce fork plutôt que l'original.
+
+== Compatibilité avec le projet d'origine
+
+{project-name} est une *installation à part* : les topics MQTT (`havenio/…`), les identifiants Home Assistant (`havenio_…`) et l'organisation du code sont différents de l'original.
+
+Pour passer d'une carte installée avec le projet d'origine à {project-name} :
+
+* le *format de `1W.json`* est inchangé : téléchargez la sauvegarde des volets dans l'ancienne interface, puis restaurez-la dans *Réglages → Système → Sauvegarde* : *pas besoin de réappairer* les volets ;
+* dans Home Assistant, les volets apparaissent comme de *nouvelles entités* : supprimez les anciennes et mettez à jour vos automatisations ;
+* l'adresse locale devient `{mdns-host}`.
+
+NOTE: Une carte qui vient du projet d'origine *garde les réglages déjà enregistrés* (Wi-Fi, MQTT, syslog, nom sur le réseau).
+Si le transfert syslog y était activé vers le serveur de la communauté d'origine, il le reste : vérifiez *Réglages → Intégration → Syslog*.
+
+Pensez quand même à *sauvegarder* `1W.json` et `RemoteMap.json` avant de changer de firmware (voir xref:mises-a-jour.adoc[]).
+
+== Pour le mainteneur du fork
+
+* xref:personnaliser-fork.adoc[] : ce qu'il *faut* changer, ce qu'on *peut* changer, ce qu'on doit *garder*.
+* xref:publier-fork.adoc[] : créer le dépôt, régler GitHub Actions, secrets, première version.
+* xref:suivre-upstream.adoc[] : récupérer les nouveautés du projet d'origine.
+* xref:documentation.adoc[] : écrire et construire ce site.

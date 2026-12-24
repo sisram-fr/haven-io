@@ -1,0 +1,13 @@
+# English version. The Antora "version" is used as a language switcher.
+# Page file names are the same as in the French version, so the switcher
+# opens the same page in the other language.
+name: haven-io
+title: Haven-io
+version: en
+display_version: English
+start_page: index.adoc
+nav:
+  - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    lang: en

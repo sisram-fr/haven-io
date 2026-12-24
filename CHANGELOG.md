@@ -1,0 +1,31 @@
+# Journal des versions
+
+Toutes les évolutions notables de Haven-io sont listées ici.
+Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
+
+## [Non publié]
+
+Première version de **Haven-io** (produit de la marque sqidram), reprise de [rspaargaren/iohomecontrol](https://github.com/rspaargaren/iohomecontrol)
+(MiOpen.IO), lui-même basé sur les travaux de cridp et Velocet.
+
+### Ajouté
+- Interface web réécrite (Preact + Tailwind) au style sqidram : thème sombre, 5 langues complètes (français, anglais, allemand, néerlandais, italien), menu adapté au téléphone, fonctionne sans Internet.
+- Portail de configuration Wi-Fi maison (réseau `haven-io-setup`), à la place de WiFiManager.
+- Tests automatiques sur PC (chiffrement, CRC, signature 1W, position des volets).
+- Documentation complète en français et en anglais (Antora).
+- README court en 5 langues (anglais, français, allemand, néerlandais, italien) : description, prérequis, comment contribuer ; il renverra vers la documentation sur GitHub Pages.
+- Faux serveur de la carte pour tester l'interface sans matériel (`npm run mock` dans `web/`).
+- Vérification automatique (GitHub Actions) à chaque envoi : lint (ESLint pour le web, cppcheck pour le C++), tests, interface web, 3 cartes et documentation.
+- Publication automatique de la documentation sur GitHub Pages (https://sisram-fr.github.io/haven-io/).
+
+### Modifié
+- Projet réorganisé : `firmware/` (PlatformIO, code rangé par thème), `web/`, `docs/`.
+- Topics MQTT `havenio/…` et identifiants Home Assistant `havenio_…` (réglables dans `firmware/include/user_config.h`).
+- Nom du produit **Haven-io** et son logo (le symbole sqidram devenu maison), dans l'interface, la doc et sur l'écran de la carte ; la marque sqidram reste en pied de page.
+- Crédits des auteurs d'origine : dans le README, la documentation et *Réglages → Système* (plus dans le pied de page).
+- LilyGo T3 et T3S3 : vérification des mises à jour retirée (pas d'OTA), environ 170 Ko gagnés.
+
+### Corrigé
+- Durée de fonctionnement : l'abréviation du jour suit maintenant la langue de l'interface (elle restait « j » partout).
+- Écran OLED : le nom d'une télécommande inconnue pouvait s'afficher abîmé (texte lu après sa destruction).
+- Fuite de mémoire à l'envoi radio, stabilité de la connexion temps réel, de MQTT et du journal (corrections reprises de djbenbe).

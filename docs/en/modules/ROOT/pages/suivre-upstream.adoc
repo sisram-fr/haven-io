@@ -1,0 +1,101 @@
+= Following the upstream project
+:description: Port fixes from rspaargaren/iohomecontrol into {project-name}.
+
+The upstream project ({upstream-name}) keeps evolving: fixes, new boards, new features.
+In Git, the original repository is traditionally called *upstream*.
+
+IMPORTANT: {project-name} has been *reorganised*: folders, file names, MQTT topics and the web interface differ from the original.
+An automatic merge (`git merge`) is therefore *no longer possible*.
+Upstream changes are *ported by hand*, one by one: read the change, then redo it in the right place.
+
+[source,mermaid,subs="attributes+"]
+.Porting an upstream fix
+----
+flowchart LR
+  U["upstream<br/>{upstream-name}"] -->|"git fetch upstream"| D["Read the change<br/>git show"]
+  D -->|"mapping table"| P["Redo the change<br/>in firmware/src/…"]
+  P -->|"tests + board"| T["git push"]
+  T -->|"tag v…"| R["GitHub Actions<br/>publishes the release"]
+----
+
+== Once: declare the upstream repository
+
+[source,shell,subs="attributes+"]
+----
+git remote add upstream {upstream-url}.git
+git remote -v        # check: origin = your repository, upstream = the original
+----
+
+== Every time: see what is new
+
+[source,shell,subs="attributes+"]
+----
+git fetch upstream                                       # downloads, changes nothing on your side
+git log --oneline --since=2026-12-24 upstream/{upstream-branch}  # what is new (adjust the date)
+git show <commit>                                        # the details of one change
+----
+
+For each useful change:
+
+. Find the matching file in the table below.
+. Redo the change by hand (on a separate branch: `git checkout -b port-<topic>`).
+. If the change touches an `iown/…` MQTT topic, use the `MQTT_PREFIX` prefix (`havenio/…` topics).
+. If the change touches the web interface (`extras/web_interface_data/js/…`), redo it in `web/src/` (see xref:installation.adoc#interface-web[]).
+. Run the tests (`cd firmware && pio test -e native`), build the 3 boards, then test on a real board.
+. Write where the change comes from in the commit message, for example: `Ported from rspaargaren/iohomecontrol, commit abc1234`.
+. Add a line to `CHANGELOG.md`.
+
+[#correspondance]
+== File mapping table
+
+Upstream, the code is in `src/<name>.cpp` and `include/<name>.h`.
+In {project-name}, each `.h` sits next to its `.cpp`.
+
+[cols="1,2",options="header"]
+|===
+| Upstream | {project-name}
+
+| `iohcRadio` | `firmware/src/radio/iohc_radio`
+| `SX1276Helpers` | `firmware/src/radio/sx1276`
+| `sx1276Regs-Fsk` | `firmware/src/radio/sx1276_regs_fsk`
+| `debug_resisters` | `firmware/src/radio/sx1276_register_dump`
+| `TickerUsESP32` | `firmware/src/radio/ticker_us`
+| `iohcPacket` | `firmware/src/protocol/iohc_packet`
+| `iohcCryptoHelpers` | `firmware/src/protocol/iohc_crypto`
+| `crypto2Wutils` | `firmware/src/protocol/crypto_2w_utils`
+| `Aes` | `firmware/src/protocol/aes`
+| `iohcRemote1W` | `firmware/src/devices/remote_1w`
+| `iohcCozyDevice2W` | `firmware/src/devices/cozy_2w`
+| `iohcOtherDevice2W` | `firmware/src/devices/other_2w`
+| `iohcDevice` | `firmware/src/devices/iohc_device`
+| `iohcObject` | `firmware/src/devices/iohc_object`
+| `iohcRemoteMap` | `firmware/src/devices/remote_map`
+| `iohcSystemTable` | `firmware/src/devices/system_table`
+| `blind_position` | `firmware/src/devices/blind_position`
+| `wifi_helper` | `firmware/src/network/wifi_connection`
+| `web_server_handler` | `firmware/src/network/web_server`
+| `mqtt_handler` | `firmware/src/network/mqtt`
+| `syslog_helper` | `firmware/src/network/syslog_client`
+| `version_info` | `firmware/src/network/version_info`
+| `oled_display` | `firmware/src/display/oled`
+| `display_helpers` | `firmware/src/display/text_scroller`
+| `interact` | `firmware/src/core/console`
+| `log_buffer` | `firmware/src/core/log_buffer`
+| `nvs_helpers` | `firmware/src/core/nvs`
+| `fileSystemHelpers` | `firmware/src/core/file_system`
+| `utils` | `firmware/src/core/utils`
+| `Delegate` | `firmware/src/core/delegate`
+| `tokens` | `firmware/src/core/tokens`
+| `firmware_version` | `firmware/src/core/firmware_version`
+| `main` | `firmware/src/main`
+| `include/user_config.h`, `include/board-config.h` | `firmware/include/user_config.h`, `firmware/include/board_config.h`
+| `extras/` | `firmware/data/`
+| `extras/web_interface_data/` | `web/` (rewritten)
+| `platformio.ini` | `firmware/platformio.ini`
+|===
+
+*Classes* and *functions* keep their original names (for example `iohcRadio`): a code search finds them directly.
+
+== Contributing your fixes upstream
+
+If you fix a bug that also exists upstream, offer the fix to the upstream project with a *pull request*, adapting the paths with the table above.

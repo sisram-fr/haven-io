@@ -1,0 +1,100 @@
+# haven-io : vérification de chaque envoi de code et de chaque demande de fusion (pull request).
+# Lint (web + C++), tests sur PC, interface web, firmware des 3 cartes, documentation.
+# Rien n'est publié ici (voir build_and_release.yml et pages.yml).
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Interface web (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Lint (ESLint)
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  lint-firmware:
+    name: Firmware (lint C++)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installer cppcheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
+      # Bloquant : seulement les vraies erreurs (pointeur invalide, dépassement…).
+      - name: cppcheck (erreurs)
+        run: >
+          cppcheck --quiet --inline-suppr --std=c++17 --language=c++
+          -I src -I include -D ARDUINO -D ESP32 -j "$(nproc)"
+          --suppress=missingIncludeSystem --error-exitcode=1 src
+      # Pour information : avertissements et conseils de performance (ne bloque pas).
+      - name: cppcheck (avertissements, non bloquant)
+        continue-on-error: true
+        run: >
+          cppcheck --quiet --inline-suppr --std=c++17 --language=c++
+          -I src -I include -D ARDUINO -D ESP32 -j "$(nproc)"
+          --enable=warning,performance,portability
+          --suppress=missingIncludeSystem
+          --template='::warning file=firmware/{file},line={line}::{id}: {message}' src
+
+  firmware:
+    name: Firmware (tests + 3 cartes)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v7
+      - uses: n-vr/setup-platformio-action@v1
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: ${{ runner.os }}-pio-
+      - name: Tests sur PC
+        run: pio test -e native
+      - name: Compilation des 3 cartes
+        run: pio run
+
+  docs:
+    name: Documentation (Antora)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+      - name: Build (aucun avertissement accepté)
+        run: npx antora antora-playbook.yml --log-failure-level=warn

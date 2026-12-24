@@ -1,0 +1,33 @@
+= Lier une télécommande
+:description: Faire connaître vos télécommandes physiques à {project-name}.
+
+Quand vous utilisez la télécommande d'origine, le volet bouge… mais Home Assistant ne le sait pas.
+En *liant* la télécommande à un volet, la carte {project-name} « écoute » cette télécommande et met à jour la position du volet.
+
+NOTE: Lier une télécommande ne change rien à la télécommande elle-même ni au volet.
+La carte se contente d'écouter.
+
+== Étapes
+
+. *Trouvez l'identifiant de la télécommande.*
+Appuyez sur un bouton de la télécommande physique.
+Dans la page *Journal*, le champ *Dernière adresse reçue* affiche son identifiant, par exemple `FD316F`.
+
+. *Ajoutez la télécommande.*
+Page *Appareils*, bloc *Télécommandes*, cliquez sur *(+)*.
+Saisissez l'identifiant trouvé et un nom (par exemple « Télécommande salon »).
+
+. *Liez-la à un volet.*
+Cliquez sur *Modifier* sur la ligne de la télécommande.
+Choisissez le volet dans la liste, puis cliquez sur *Link*.
+
+. Recommencez l'étape 3 pour chaque volet que commande cette télécommande.
+
+Pour retirer un lien, ouvrez la télécommande et cliquez sur *Unlink*.
+
+TIP: Une télécommande peut être liée à plusieurs volets.
+Les liens sont enregistrés dans le fichier `RemoteMap.json` de la carte.
+
+WARNING: La gestion des télécommandes est encore *en développement*.
+L'ajout, la suppression ou le choix du volet peuvent parfois mal fonctionner.
+En cas de souci, voir xref:depannage.adoc[].

@@ -1,0 +1,71 @@
+= About this fork
+:description: Where this project comes from, and how it differs from the upstream project.
+
+This project is a *fork*: an independent copy of an existing project, developed on its own while still able to pick up the original's new features.
+
+The upstream project is {upstream-url}[{upstream-name}] (name: *MiOpen.IO*).
+
+== Lineage
+
+[source,mermaid]
+.Where the code comes from
+----
+flowchart LR
+  V["Velocet/iown-homecontrol<br/>protocol documentation"] -.inspires.-> C
+  C["cridp/iown-homecontrol-esp32sx1276<br/>original ESP32 code"] --> R
+  R["rspaargaren/iohomecontrol<br/>MiOpen.IO: web interface, MQTT, 1W"] --> F
+  F["This fork"]
+  R -.new features pulled in.-> F
+----
+
+== What differs from the upstream project
+
+[cols="1,3",options="header"]
+|===
+| Area | Difference
+
+| Documentation | Full documentation in French and English (this site).
+| Name | *{project-name}*: address `{mdns-host}`, setup network `{setup-ap}`, "{gateway-name}" gateway in Home Assistant.
+| Logo | sqidram logo (web interface, documentation and the board's OLED screen, with the text "Haven-io").
+| Updates | The board checks for new versions on {repo-url}[sisram-fr/haven-io], no longer on the upstream project. On the LilyGo T3 and T3S3 (no Wi-Fi update), this check is removed: about 170 KB of space saved.
+| Logs (syslog) | No default server: nothing is sent until you set your own.
+| Examples | `1W.json` and `RemoteMap.json` ship empty (`{}`).
+| Stability | Fixes taken from https://github.com/djbenbe/miopen.io[djbenbe/miopen.io]: log protected against concurrent writes, serialised radio sends, radio never stuck transmitting (2 s timeout), too-short radio packets ignored, web interface no longer freezes after several days, logs sent to the web page by a separate task, live connection no longer duplicated, MQTT connection started only once, damaged JSON files detected, less verbose logs.
+| Web interface | "Restart the board" and "Clear interface cache" buttons. Version, build date and uptime in the footer. Web update cleanly refused on boards without room for it. Setup network open with no time limit at first boot.
+*Interface fully rewritten* with Preact + Tailwind (sources in `web/`) in the sqidram brand style: dark theme by default, embedded Plus Jakarta Sans font, icons drawn in code (no more images), bottom menu on phones, complete texts with accents in 5 languages (French, English, German, Dutch, Italian), "Help" page renamed "Log". Compressed files (`.gz`): about 75 KB on the board instead of 178 KB.
+| Home Assistant | "IOHC Radio Log" event entity (topic `havenio/log`): every radio frame received or sent.
+| 1W blinds | The "Repeat if the blind does not respond" option works (8 repeats instead of 4). The "Active" box shows correctly.
+| Time | The board sets its clock (SNTP server from network settings, Paris time). The log shows the reason for the last start.
+| Versions | Build tools pinned (`espressif32@7.0.1`, Arduino 2.0.17): the build no longer breaks on its own.
+| Code | Code cleaned up: about 390 lines of old commented-out code removed, 1W blind command building and frame reception split into small functions, a memory leak fixed after each radio send, fork names gathered in `firmware/include/user_config.h`. The frames sent are unchanged.
+| Layout | Repository in three parts: `firmware/` (standard PlatformIO project, code grouped by topic: `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `web/` (interface), `docs/`. Files renamed in a single style. See the xref:suivre-upstream.adoc#correspondance[mapping table].
+| MQTT | `havenio/…` topics instead of `iown/…`, Home Assistant IDs `havenio_…`, gateway `havenio_gateway` (manufacturer "sqidram"). Prefixes set in `firmware/include/user_config.h`.
+| Tests | 14 automated tests on a PC (`pio test -e native`): AES, frame CRC, 1W signature, blind position. They also run in GitHub Actions, with a lint of the web (ESLint) and the C++ (cppcheck); the documentation is published on GitHub Pages.
+| Wi-Fi portal | The WiFiManager portal (English, blue style) is replaced by a sqidram page (`setup.html`, 5 languages, same style as the interface) served by the main server and using the API. In setup mode, the API is limited to Wi-Fi and network. About 110 to 120 KB of firmware saved.
+| Firmware | Apart from these points, the code is that of {upstream-name}.
+|===
+
+TIP: Keep this table up to date with every notable change.
+Your users will know why to pick this fork rather than the original.
+
+== Compatibility with the upstream project
+
+{project-name} is a *separate installation*: MQTT topics (`havenio/…`), Home Assistant IDs (`havenio_…`) and code layout differ from the original.
+
+To move a board installed with the upstream project to {project-name}:
+
+* the *`1W.json` format* is unchanged: download the blinds backup in the old interface, then restore it in *Settings → System → Backup*: *no need to pair* the blinds again;
+* in Home Assistant, the blinds show up as *new entities*: delete the old ones and update your automations;
+* the local address becomes `{mdns-host}`.
+
+NOTE: A board coming from the upstream project *keeps its already saved settings* (Wi-Fi, MQTT, syslog, network name).
+If syslog forwarding was turned on there towards the upstream community server, it stays on: check *Settings → Integration → Syslog*.
+
+Still, *back up* `1W.json` and `RemoteMap.json` before changing firmware (see xref:mises-a-jour.adoc[]).
+
+== For the fork maintainer
+
+* xref:personnaliser-fork.adoc[]: what you *must* change, what you *can* change, what you must *keep*.
+* xref:publier-fork.adoc[]: create the repository, set up GitHub Actions, secrets, first release.
+* xref:suivre-upstream.adoc[]: pull in the upstream project's new features.
+* xref:documentation.adoc[]: write and build this site.

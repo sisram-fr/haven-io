@@ -1,0 +1,75 @@
+= Premier démarrage et Wi-Fi
+:description: Connecter {project-name} à votre Wi-Fi et ouvrir l'interface web.
+
+Au premier démarrage, la carte ne connaît pas encore votre Wi-Fi.
+Elle crée donc *son propre réseau Wi-Fi* pour que vous puissiez lui donner le mot de passe.
+
+== 1. Se connecter au réseau de la carte
+
+. Alimentez la carte (câble USB sur un chargeur ou sur l'ordinateur).
+. Sur votre téléphone ou votre ordinateur, ouvrez la liste des réseaux Wi-Fi.
+. Connectez-vous au réseau *`{setup-ap}`*.
+Si la carte a un écran, il affiche `Setup WiFi AP` / `{setup-ap}`.
+Ce réseau n'a pas de mot de passe.
+
+== 2. Donner votre Wi-Fi à la carte
+
+. Une page de configuration s'ouvre toute seule.
+Si ce n'est pas le cas, ouvrez un navigateur et allez sur `http://192.168.4.1/setup.html`.
+. La page *Haven-io – Configuration du Wi-Fi* liste les réseaux trouvés. Touchez le vôtre.
+. Tapez son mot de passe, puis touchez *Enregistrer*.
+. La carte redémarre et se connecte à votre box. Reconnectez votre téléphone à votre Wi-Fi habituel.
+
+Si le mot de passe était faux, la carte ne trouve pas le réseau : le réseau `{setup-ap}` revient au bout d'environ une minute, recommencez.
+
+TIP: Cette page utilise l'API de la carte. On peut donc aussi donner le Wi-Fi par une commande, une fois connecté au réseau `{setup-ap}` :
+`curl -X POST http://192.168.4.1/api/wifi -H "Content-Type: application/json" -d '{"ssid":"MaBox","password":"..."}'`.
+Voir xref:api.adoc#mode-configuration[l'API en mode configuration].
+
+NOTE: Le réseau de configuration reste ouvert *environ 10 minutes* (valeur réglable, voir plus bas).
+Passé ce délai, débranchez puis rebranchez la carte pour recommencer.
+
+== 3. Trouver la carte sur votre réseau
+
+Ouvrez simplement dans votre navigateur :
+
+[source,subs="attributes+"]
+----
+http://{mdns-host}
+----
+
+Si cette adresse ne marche pas (certains Android et certains réseaux ne la gèrent pas), il vous faut l'*adresse IP* de la carte :
+
+* elle s'affiche sur l'écran OLED de la carte, s'il y en a un ;
+* elle apparaît dans la liste des appareils connectés de votre box ;
+* ou dans le moniteur série (vitesse *115200*), sur une ligne du type `Connected to WiFi. IP Address: 192.168.1.50`.
+
+Tapez alors `http://<adresse IP>` dans le navigateur, par exemple `http://192.168.1.50`.
+
+TIP: Le nom de la carte sur le réseau est `{host-name}` par défaut.
+Vous pouvez le changer dans *Réglages → Réseau*.
+Pensez aussi à demander à votre box une *adresse IP fixe* pour la carte : vous la retrouverez toujours au même endroit.
+
+== Si la carte ne se connecte pas
+
+* Sur certaines versions, la carte ne se connecte qu'*après un redémarrage* : appuyez sur le bouton *RST* de la carte.
+* Vérifiez que votre Wi-Fi est en *2,4 GHz* : l'ESP32 ne voit pas les réseaux 5 GHz.
+* Le Wi-Fi doit être au minimum en *WPA2*.
+
+[#mode-secours]
+== Le mode secours (point d'accès de repli)
+
+Si la carte perd votre Wi-Fi (changement de box, de mot de passe…), elle peut rouvrir d'elle-même le réseau `{setup-ap}`.
+Ce comportement se règle dans *Réglages → Réseau → Fallback* :
+
+[cols="1,2,1",options="header"]
+|===
+| Réglage | Rôle | Par défaut
+
+| Activé | Autorise la carte à rouvrir le réseau `{setup-ap}` | –
+| Essais au démarrage | Nombre d'échecs de connexion au démarrage avant d'ouvrir le réseau de secours | 3
+| Essais en marche | Nombre d'échecs de reconnexion, carte allumée, avant d'ouvrir le réseau de secours | 3
+| Délai | Durée (en secondes) pendant laquelle le réseau de secours reste ouvert | 600
+|===
+
+Étape suivante : découvrir xref:interface-web.adoc[l'interface web].

@@ -1,0 +1,77 @@
+= Pairing a blind
+:description: Add {project-name} as a remote of an io-homecontrol blind or screen.
+
+"Pairing" means teaching the blind to obey the {project-name} board, *in addition to* its original remote.
+Your current remote keeps working.
+
+== What you need
+
+* The {project-name} board powered on, with the web interface open.
+* The blind's *original remote*, already working.
+* To be close enough to the blind to see it move.
+
+== Steps
+
+. *Create the blind in the interface.*
+On the *Devices* page, click *(+)*, give it a name (for example "Living room"), confirm.
+The name can contain spaces.
+
+. *Open its card.*
+Click *Edit* (pencil) on the new blind's line.
+
+. *Put the blind in pairing mode with the original remote.*
+Hold down the *programming button* ("PROG"), the small button on the back of the remote.
+Release it as soon as the blind makes a *short up-and-down move*: it is waiting.
+
+. *Pair it.*
+In the blind's card, click *Pair*.
+The blind makes a short move again: it worked.
+
+. *Test* with the ▲ ■ ▼ buttons.
+
+[source,mermaid]
+.Pairing at a glance
+----
+sequenceDiagram
+  actor U as You
+  participant T as Original remote
+  participant V as Blind
+  participant C as Board
+  U->>C: (+) create the blind
+  U->>T: long press on PROG
+  T->>V: enters pairing mode
+  V-->>U: short up-and-down move
+  U->>C: Pair
+  C->>V: "add me as a remote"
+  V-->>U: short move: done
+----
+
+TIP: No easy access to the blind? No problem: pairing is done from the remote, you only need to see the blind move.
+
+NOTE: Once paired, the blind is shown as "Paired: Yes" in its card.
+This state is saved in the board's `1W.json` file.
+
+[#temps-de-course]
+== Setting the travel time
+
+Simple io-homecontrol blinds do *not* report where they are.
+So the board *estimates* the position from the elapsed time.
+
+. Time a full opening of the blind, from closed to open.
+. In its card, enter this duration in seconds in *Timing*, then *Save*.
+
+Without this setting, the board uses *10 seconds*.
+With a correct time, Home Assistant shows the "opening" / "closing" states and a realistic position.
+
+TIP: *Solar screens* are supported too, with improved timing compared to the original project.
+
+== Removing a blind
+
+. Open the blind's card.
+. If the *Active* lock is ticked, untick it.
+. Click *Unpair*.
+If the blind does not react, first put it in pairing mode with the original remote (PROG button), then try again.
+. Once unpaired, click *Delete*.
+
+WARNING: Do not delete a blind that is still paired.
+The blind would keep in memory a remote that no longer exists.

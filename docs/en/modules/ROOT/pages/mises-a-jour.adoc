@@ -1,0 +1,117 @@
+= Updates and backups
+:description: Update {project-name} (patches, new versions) without losing your configuration.
+
+New versions (fixes, patches, new features) are published on the project's {releases-url}[Releases] page.
+Each version lists its changes.
+
+== Knowing whether an update exists
+
+* On the {releases-url}[Releases] page: the version at the top is the most recent.
+* In Home Assistant: the *{gateway-name}* device shows the *latest published version* and whether an *update is available*.
+  Only with the *Heltec* board: on the LilyGo T3 and T3S3, this check is removed to save space (they are updated over USB). Check the Releases page instead.
+* The installed version is shown in *Settings → System* and at the bottom of every page of the web interface.
+
+NOTE: Versions marked *Pre-release* are test versions.
+Upstream project releases are published separately, on {upstream-releases-url}[their own page]: do not install them on a {project-name} board, you would lose the fork's changes.
+
+[source,mermaid]
+.The steps of an update
+----
+flowchart LR
+  S["1. Back up<br/>1W.json + RemoteMap.json"] --> D["2. Download<br/>firmware + filesystem"]
+  D --> F["3a. Upload<br/>the firmware"]
+  F --> R1["Automatic<br/>restart"]
+  R1 --> FS["3b. Upload<br/>the filesystem"]
+  FS --> RE["3c. Restore<br/>the backups"]
+  RE --> OK["Blinds OK"]
+----
+
+== Step 1: always back up first
+
+An update can erase your list of blinds and remotes.
+Back them up *before every update*:
+
+. Open *Settings → System*.
+. Click *Download Devices*: you get the `1W.json` file.
+. Click *Download Remotes*: you get the `RemoteMap.json` file.
+. Keep these two files in a safe place.
+
+IMPORTANT: The `1W.json` file contains the *security keys* that tie the board to your blinds.
+Without it, you would have to pair all blinds again. Keep it safe and do not share it.
+
+== Step 2: download the files of the new version
+
+On the {releases-url}[Releases] page, download the two files for your board:
+
+[cols="2,2,2",options="header"]
+|===
+| Your board | Firmware | Filesystem
+
+| Heltec WiFi LoRa 32 V2 | `HeltecLoraV2ESP32_firmware.bin` | `HeltecLoraV2ESP32_filesystem.bin`
+| LilyGo LoRa32 T3 V1.6.1 | `LilyGoLoraESP32_firmware.bin` | `LilyGoLoraESP32_filesystem.bin`
+| LilyGo T3S3 | `LilyGoT3S3_firmware.bin` | `LilyGoT3S3_filesystem.bin`
+|===
+
+== Step 3: install the update
+
+=== Through the web interface (no cable)
+
+. Open *Settings → System → Update*.
+. *Firmware*: choose the `…_firmware.bin` file, then click *Upload Firmware*.
+Wait: the board restarts by itself.
+. Reload the page and go back to *Settings → System*.
+. *Filesystem*: choose the `…_filesystem.bin` file, then click *Upload Filesystem*.
+. *Restore your backups*: *Upload Devices* with your `1W.json`, then *Upload Remotes* with your `RemoteMap.json`.
+
+WARNING: The filesystem is replaced *entirely*.
+After step 4, the list of blinds is the one from the release file, not yours.
+Step 5 (restore) is therefore *essential*.
+
+CAUTION: *LilyGo boards* (T3 V1.6.1 and T3S3): to save space, the project uses a memory layout *with no update slot* (`no_ota.csv`) on these boards.
+Updating the *firmware* through the web interface may therefore fail.
+In that case, update the firmware *over USB* (below).
+
+=== Over USB
+
+*With PlatformIO*: get the new version of the code (`git pull`), then redo the *Upload* and *Upload Filesystem Image* steps of the xref:installation.adoc#methode-b[installation guide].
+Then restore your backups from the web interface.
+
+*With esptool*: send only the firmware, which keeps your settings:
+
+[source,shell]
+----
+# Heltec V2
+esptool --chip esp32 --port COM3 write-flash 0x10000 HeltecLoraV2ESP32_firmware.bin
+
+# LilyGo T3 V1.6.1
+esptool --chip esp32 --port COM3 write-flash 0x10000 LilyGoLoraESP32_firmware.bin
+
+# LilyGo T3S3
+esptool --chip esp32s3 --port COM3 write-flash 0x10000 LilyGoT3S3_firmware.bin
+----
+
+Then upload the filesystem from the web interface, and restore your backups.
+
+WARNING: The *full* file (`HeltecLoraV2ESP32.bin`…) written at address `0x0` erases *everything*: Wi-Fi, MQTT, blinds, remotes.
+Keep it for a first installation or a full reset.
+
+== What is kept
+
+[cols="2,1,1",options="header"]
+|===
+| Data | Firmware update | Filesystem update
+
+| Wi-Fi, network, MQTT, display, syslog | Kept | Kept
+| List of blinds (`1W.json`) | Kept | *Replaced*: restore it
+| List of remotes (`RemoteMap.json`) | Kept | *Replaced*: restore it
+| Radio sequence counters | Kept | Kept
+|===
+
+NOTE: *Sequence counters* (a number that goes up with each radio command) are also kept in the board's internal memory.
+At boot, the board keeps the highest value between `1W.json` and its memory.
+So your blinds keep obeying, even after restoring an old file.
+
+== If the board no longer starts after an update
+
+If the board keeps restarting: reinstall it with the *full* file, as in the xref:installation.adoc[installation guide].
+Then set up Wi-Fi again and restore your `1W.json` and `RemoteMap.json` backups.

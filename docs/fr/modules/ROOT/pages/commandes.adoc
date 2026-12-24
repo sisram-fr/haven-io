@@ -1,0 +1,115 @@
+= Commandes de la console
+:description: Liste des commandes texte de {project-name}.
+
+La carte comprend des *commandes texte*.
+Vous pouvez les taper :
+
+* dans la *console de l'interface web* (page *Journal*) ;
+* dans le *moniteur série* de PlatformIO (vitesse `115200`), carte branchée en USB.
+
+TIP: Dans l'interface web, l'appareil choisi dans la liste est *ajouté automatiquement* à la commande.
+Par exemple, volet « Salon » sélectionné + `position 40` revient à taper `position Salon 40` dans le moniteur série.
+
+Dans les tableaux, `<volet>` désigne le *nom de description* du volet tel qu'il figure dans `1W.json` (champ `description`).
+
+== Piloter un volet (1W)
+
+[cols="2,3",options="header"]
+|===
+| Commande | Effet
+
+| `open <volet>` | Ouvrir
+| `close <volet>` | Fermer
+| `stop <volet>` | Arrêter
+| `position <volet> <0-100>` | Aller à une position (0 = fermé, 100 = ouvert)
+| `absolute <volet> <0-100>` | Position « brute » du volet (0 = ouvert, 100 = fermé)
+| `vent <volet>` | Position d'aération
+| `force <volet>` | Forcer l'ouverture
+| `mode1` … `mode4 <volet>` | Modes spéciaux du volet
+|===
+
+== Gérer les volets (1W)
+
+[cols="2,3",options="header"]
+|===
+| Commande | Effet
+
+| `new1W <nom>` | Créer un volet (le nom peut contenir des espaces)
+| `edit1W <volet> <nom>` | Renommer un volet
+| `time1W <volet> <secondes>` | Régler le temps de course
+| `repeat1W <volet> <0\|1>` | Répéter l'ordre si le volet ne répond pas (1 = oui)
+| `del1W <volet>` | Supprimer un volet
+| `list1W` | Lister les volets
+| `pair <volet>` | Mettre le volet en mode appairage
+| `add <volet>` | Associer la carte au volet (comme télécommande)
+| `remove <volet>` | Dissocier la carte du volet
+|===
+
+NOTE: `pair` et `remove` mettent à jour le champ `paired` du volet dans `1W.json`.
+
+== Gérer les télécommandes
+
+[cols="2,3",options="header"]
+|===
+| Commande | Effet
+
+| `newRemote <adresse> <nom>` | Déclarer une télécommande (le nom peut contenir des espaces)
+| `editRemote <adresse> <nom>` | Renommer une télécommande
+| `linkRemote <adresse> <volet>` | Lier un volet à la télécommande
+| `unlinkRemote <adresse> <volet>` | Retirer le lien
+| `delRemote <adresse>` | Supprimer la télécommande
+| `lastAddr` | Afficher l'adresse du dernier message radio reçu
+|===
+
+== Réglages
+
+[cols="2,3",options="header"]
+|===
+| Commande | Effet
+
+| `mqttIp <ip>` | Adresse du serveur MQTT
+| `mqttPort <port>` | Port du serveur MQTT
+| `mqttUser <utilisateur>` | Utilisateur MQTT
+| `mqttPass <mot de passe>` | Mot de passe MQTT
+| `mqttId <id>` | Client ID MQTT
+| `mqttDiscovery <topic>` | Préfixe de découverte Home Assistant
+| `wifiClear` | Oublier le Wi-Fi et redémarrer (la carte rouvre `{setup-ap}`)
+|===
+
+== Fichiers et diagnostic
+
+[cols="2,3",options="header"]
+|===
+| Commande | Effet
+
+| `help` | Afficher la liste des commandes
+| `ls` | Lister les fichiers de la carte
+| `cat <fichier>` | Afficher un fichier
+| `rm <fichier>` | Supprimer un fichier (attention !)
+| `verbose` | Afficher plus ou moins de détails sur les trames radio
+| `dump` | Afficher les registres de la puce radio
+|===
+
+[#commandes-2w]
+== Appareils 2W (expérimental)
+
+Ces commandes concernent les appareils « two-way » (radiateurs, chauffe-eau Sauter, Atlantic, Thermor…).
+
+WARNING: Cette partie est *instable*. Utilisez-la seulement pour tester.
+
+[cols="2,3",options="header"]
+|===
+| Commande | Effet
+
+| `powerOn` | Retrouver les appareils appairés
+| `setTemp <7.0-28.0>` | Régler la température (`0` = lire la température actuelle)
+| `setMode <auto\|prog\|manual\|off>` | Régler le mode (`FF` = lire le mode actuel)
+| `setPresence <on\|off>` | Présence
+| `setWindow <open\|close>` | Fenêtre ouverte / fermée
+| `midnight`, `associate` | Synchroniser les appareils appairés
+| `discovery` | Envoyer une découverte radio
+| `getName` | Lire le nom d'un appareil
+| `scanMode`, `scanDump` | Scanner, puis afficher le résultat
+| `pairMode` | Mode appairage 2W
+| `custom`, `custom60` | Tester des commandes inconnues
+|===

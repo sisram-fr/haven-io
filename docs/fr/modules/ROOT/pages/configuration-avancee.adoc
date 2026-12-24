@@ -1,0 +1,117 @@
+= Configuration avancée
+:description: Options de compilation et fichiers de configuration de {project-name}.
+
+Cette page s'adresse à ceux qui compilent eux-mêmes le firmware (xref:installation.adoc#methode-b[méthode B]).
+Pour un usage normal, l'interface web suffit.
+
+== Le fichier `firmware/include/user_config.h`
+
+Ce fichier contient les options choisies *au moment de la compilation*.
+Pour désactiver une option, mettez sa ligne en commentaire en ajoutant `//` devant.
+
+[cols="2,3",options="header"]
+|===
+| Option | Rôle
+
+| `#define MQTT` | Active MQTT et Home Assistant.
+| `#define SSD1306_DISPLAY` | Active l'écran OLED. *Mettez en commentaire si la carte n'a pas d'écran.*
+| `#define WEBSERVER` | Active l'interface web.
+| `#define SYSLOG` | Active l'envoi des journaux vers un serveur syslog.
+| `#define REQUIRE_MINIMUM_WPA2_PSK` | Refuse les Wi-Fi moins sûrs que WPA2. Mettez en commentaire pour autoriser WEP/WPA1 (déconseillé).
+|===
+
+Valeurs par défaut, modifiables ensuite dans l'interface web :
+
+[cols="2,2,3",options="header"]
+|===
+| Variable | Par défaut | Rôle
+
+| `mqtt_server` | _(vide)_ | Adresse du serveur MQTT
+| `mqtt_port` | `1883` | Port MQTT
+| `mqtt_user` | `mosquitto` | Utilisateur MQTT
+| `mqtt_password` | _(vide)_ | Mot de passe MQTT
+| `mqtt_client_id` | `{mqtt-client-id}` | Client ID MQTT
+| `mqtt_discovery_topic` | `homeassistant` | Préfixe de découverte Home Assistant
+| `syslog_port` | `5144` | Port syslog
+| `TIME_ZONE` | heure de Paris (`CET-1CEST,M3.5.0,M10.5.0/3`) | Fuseau horaire de la carte (format POSIX), pour l'heure des journaux
+| `github_release_owner` / `github_release_repo` | `sisram-fr` / `haven-io` | Dépôt GitHub utilisé pour vérifier s'il existe une nouvelle version
+|===
+
+NOTE: Le Wi-Fi ne se règle *pas* dans ce fichier : il se configure au premier démarrage (xref:premier-demarrage.adoc[]).
+
+== Où sont gardés les réglages ?
+
+[cols="2,3",options="header"]
+|===
+| Endroit | Contenu
+
+| Mémoire interne (NVS) | Wi-Fi, réseau, mode secours, MQTT, écran, syslog, compteurs de séquence
+| Système de fichiers (LittleFS) | Interface web, `1W.json` (volets), `RemoteMap.json` (télécommandes), fichiers 2W
+|===
+
+Conséquence : renvoyer le système de fichiers *n'efface pas* le Wi-Fi ni MQTT, mais *remplace* la liste des volets.
+Voir xref:mises-a-jour.adoc[].
+
+== Le fichier des volets : `1W.json`
+
+Un objet par volet. La clé est l'adresse radio de la carte pour ce volet.
+
+[source,json]
+----
+{
+  "b60d1a": {
+    "key": "49563873417a63334e7a636b52644853",
+    "sequence": "25c0",
+    "type": [0, 0],
+    "manufacturer_id": 2,
+    "description": "IZY1",
+    "name": "Salon",
+    "travel_time": 25,
+    "paired": true
+  }
+}
+----
+
+[cols="1,3",options="header"]
+|===
+| Champ | Signification
+
+| `key` | Clé de sécurité partagée avec le volet. *Secret : ne la partagez pas.*
+| `sequence` | Compteur qui augmente à chaque ordre envoyé
+| `description` | Identifiant court, utilisé dans les xref:commandes.adoc[commandes]
+| `name` | Nom affiché (interface web, Home Assistant). Par défaut : la description.
+| `travel_time` | Temps de course en secondes. Par défaut : `10`.
+| `paired` | `true` si le volet est associé. Par défaut : `false`.
+| `repeatOnNoResponse` | `true` pour répéter l'ordre si le volet ne répond pas
+|===
+
+Si `name`, `travel_time` ou `paired` manquent, la carte ajoute les valeurs par défaut et réenregistre le fichier.
+
+NOTE: Le compteur `sequence` est aussi gardé en mémoire interne.
+Au démarrage, la carte garde la valeur la plus haute des deux : les ordres continuent sans interruption, même après un renvoi du système de fichiers.
+
+== Le fichier des télécommandes : `RemoteMap.json`
+
+La clé est l'adresse de la télécommande physique. `devices` liste les descriptions des volets liés.
+
+[source,json]
+----
+{
+  "FD316F": { "name": "Télécommande salon", "devices": ["SUNS"] },
+  "B4F36C": { "name": "Télécommande garage", "devices": ["SUNG"] }
+}
+----
+
+== Fichiers 2W (expérimental)
+
+`Cozy2W.json` et `Other2W.json` décrivent les appareils 2W (passerelle, maître, esclave).
+Cette partie est instable ; voir xref:commandes.adoc#commandes-2w[les commandes 2W].
+
+== Notes pour les développeurs
+
+* Gardez l'option `CONFIG_ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD` *activée* dans `sdkconfig` : les minuteries radio en ont besoin.
+* La vérification de nouvelle version interroge l'API GitHub en HTTPS, avec un certificat racine figé dans `firmware/certs/github-ca.pem`.
+Ne le changez que si la connexion à `api.github.com` échoue : la procédure est décrite dans `firmware/certs/github-ca.md`.
+* Les versions sont publiées automatiquement par GitHub Actions (`.github/workflows/build_and_release.yml`) à chaque tag `v*`.
+Les fichiers complets, firmware et système de fichiers des trois cartes sont joints à la release.
+* Le projet n'utilise *pas* RadioLib : le pilote SX1276 est écrit à la main, pour aller plus vite.

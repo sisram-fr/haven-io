@@ -1,0 +1,38 @@
+= Documentation MiOpen.IO (Antora) — FR / EN
+
+Ce dossier contient la documentation en *français* et en *anglais*, écrite en AsciiDoc et générée avec https://antora.org[Antora], l'outil utilisé par Spring Boot.
+
+_This folder holds the *French* and *English* documentation, written in AsciiDoc and built with Antora, the tool used by Spring Boot._
+
+== Organisation
+
+* `fr/` : version française / French version.
+* `en/` : version anglaise / English version.
+* Dans chaque langue / in each language :
+** `antora.yml` : description de la langue (la « version » Antora sert de sélecteur de langue) ;
+** `modules/ROOT/nav.adoc` : le menu de gauche ;
+** `modules/ROOT/pages/` : une page `.adoc` par sujet ;
+** `modules/ROOT/images/` : les images.
+* `antora-playbook.yml` : la recette de génération du site / site build recipe.
+* `supplemental-ui/` : personnalisation du pied de page / footer customisation.
+
+IMPORTANT: Les pages portent *le même nom de fichier* dans les deux langues (par exemple `installation.adoc`).
+C'est ce qui permet au sélecteur de langue d'ouvrir la même page dans l'autre langue.
+Quand vous ajoutez ou modifiez une page, faites-le dans `fr/` *et* dans `en/`.
+
+_Pages have the *same file name* in both languages, so the language switcher opens the same page. When you add or change a page, do it in both `fr/` and `en/`._
+
+== Générer le site / Build the site
+
+Prérequis : Node.js 18 ou plus récent, et un *clone Git* du dépôt (Antora lit les fichiers depuis Git).
+
+[source,shell]
+----
+cd docs
+npm install
+npm run build
+----
+
+Le site est produit dans `docs/build/site/`. Ouvrez `docs/build/site/index.html`.
+
+NOTE: Antora lit le contenu *tel qu'il est dans le dossier de travail Git*, y compris les modifications pas encore enregistrées dans un commit.

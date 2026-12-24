@@ -1,0 +1,36 @@
+= Questions fréquentes
+:description: Les questions les plus posées sur {project-name}.
+
+[qanda]
+La Heltec V3 fonctionne-t-elle ?::
+Non. La Heltec V3 utilise une puce radio *SX1262*, qui n'est pas prise en charge.
+Prenez une *Heltec V2* ou une *LilyGo T3 V1.6.1* (puce SX1276, 868 MHz).
+
+Mes télécommandes d'origine continuent-elles de fonctionner ?::
+Oui. La carte s'ajoute *en plus* de vos télécommandes, elle ne les remplace pas.
+
+Faut-il accéder physiquement aux volets pour les appairer ?::
+Non. L'appairage se fait avec la télécommande d'origine (bouton PROG).
+Il suffit de voir le volet bouger.
+
+Puis-je commander plusieurs volets d'un coup ?::
+Oui, avec une automatisation ou une scène Home Assistant.
+Réglez bien le temps de course de chaque volet.
+
+Les screens et stores solaires sont-ils pris en charge ?::
+Oui, avec un timing amélioré par rapport au projet d'origine.
+
+Et les radiateurs, chaudières, thermostats (Atlantic, Thermor, Sauter) ?::
+Ce sont des appareils *2W*. Des commandes existent (`setTemp`, `setMode`…), mais cette partie est *instable* et n'est pas le but principal du projet.
+
+Puis-je accéder à l'interface depuis l'extérieur de chez moi ?::
+Ne mettez *jamais* la carte directement sur Internet : l'interface n'a ni mot de passe ni HTTPS.
+Passez par Home Assistant (et son accès à distance), ou par un VPN.
+
+Home Assistant est-il obligatoire ?::
+Non. L'interface web suffit pour piloter vos volets.
+Tout autre système domotique compatible MQTT peut aussi être utilisé.
+
+Où sont stockés mes volets ?::
+Dans le fichier `1W.json`, dans la mémoire de la carte.
+Pensez à le sauvegarder (voir xref:mises-a-jour.adoc[]).

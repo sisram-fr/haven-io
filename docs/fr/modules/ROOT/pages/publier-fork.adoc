@@ -1,0 +1,197 @@
+= Mettre le fork en ligne sur GitHub
+:description: Créer le dépôt, régler GitHub Actions, secrets et première version du fork.
+
+Cette page explique comment mettre {project-name} sur GitHub et publier ses versions automatiquement.
+À faire *une seule fois*.
+
+[source,mermaid,subs="attributes+"]
+.Les étapes
+----
+flowchart LR
+  A["1. Créer le fork<br/>sur GitHub"] --> B["2. Envoyer<br/>le code modifié"]
+  B --> C["3. Activer<br/>GitHub Actions"]
+  C --> D["4. Vérifier<br/>les réglages"]
+  D --> E["5. Publier<br/>v1.0.0"]
+  E --> F["Releases<br/>{repo-url}"]
+----
+
+== Secrets : aucun à créer
+
+[cols="2,1,3",options="header"]
+|===
+| Secret | À créer ? | Explication
+
+| `GITHUB_TOKEN`
+| *Non*
+| Fourni *automatiquement* par GitHub à chaque exécution du workflow.
+Il sert à créer la version (release), à calculer son numéro et à générer la liste des changements.
+
+| Mot de passe Wi-Fi
+| *Non*
+| Saisi sur la carte au premier démarrage (réseau `{setup-ap}`), jamais dans le code.
+
+| Identifiants MQTT
+| *Non*
+| Saisis dans l'interface web (*Réglages → Intégration → MQTT*), gardés dans la mémoire de la carte.
+
+| `SYSLOG_SECRET`
+| *Non*
+| Vide dans {project-name}. Ne le remplissez que si *votre* serveur syslog exige un jeton (voir <<syslog>>).
+|===
+
+IMPORTANT: Ne mettez *jamais* de mot de passe, de clé ou de jeton dans le code, dans `firmware/data/` ou dans `web/` : tout ce qui est dans le dépôt est public, et tout ce qui est dans le firmware peut être lu par quiconque télécharge le fichier `.bin`.
+
+== 1. Créer le fork sur GitHub
+
+. Connectez-vous à GitHub avec un compte qui a les droits sur l'organisation `sisram-fr`.
+. Ouvrez {upstream-url}[{upstream-name}] et cliquez sur *Fork*.
+. *Owner* : `sisram-fr`. *Repository name* : `haven-io`.
+. Décochez *Copy the master branch only* si vous voulez aussi les autres branches (ce n'est pas nécessaire).
+. Cliquez sur *Create fork*.
+
+TIP: Passer par le bouton *Fork* (plutôt que créer un dépôt vide) affiche sur GitHub le lien vers le projet d'origine.
+Comme {project-name} est réorganisé, le bouton *Sync fork* ne servira pas : les correctifs de l'original se reportent à la main (voir xref:suivre-upstream.adoc[]).
+
+== 2. Envoyer le code
+
+Le dossier de travail de {project-name} n'est pas un dépôt Git, et son organisation est entièrement différente de l'original.
+On remplace donc *tout* le contenu du fork par le projet :
+
+[source,shell,subs="attributes+"]
+----
+git clone {repo-url}.git haven-io-git
+cd haven-io-git
+git rm -r -q .        # retire l'ancienne organisation (src/, include/, extras/…)
+----
+
+Copiez ensuite *tout* le dossier de travail dans `haven-io-git`, *sauf* les dossiers générés : `.git`, `node_modules`, `.pio`, `docs/build`.
+Sous Windows, par exemple :
+
+[source,shell]
+----
+robocopy D:\chemin\vers\haven-io . /E /XD .git node_modules .pio build
+----
+
+Puis :
+
+[source,shell]
+----
+git add -A
+git status                 # vérifie : firmware/, web/, docs/, .github/, README.md, LICENSE…
+git commit -m "Haven-io : projet réorganisé (firmware/, web/, docs/)"
+git push
+----
+
+NOTE: Le fichier `.gitignore` à la racine exclut déjà les dossiers générés : même copiés par erreur, ils ne partent pas sur GitHub.
+
+== 3. Activer GitHub Actions
+
+Sur un fork, GitHub *désactive* les workflows par défaut.
+
+. Ouvrez l'onglet *Actions* du dépôt.
+. Cliquez sur *I understand my workflows, go ahead and enable them*.
+
+Le dépôt contient trois workflows, dans `.github/workflows/` :
+
+[cols="2,2,3",options="header"]
+|===
+| Workflow | Quand | Ce qu'il fait
+
+| `ci.yml` (*CI*)
+| Chaque envoi de code et chaque *pull request*
+| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 14 tests sur PC, compilation des 3 cartes, construction de la documentation.
+Rien n'est publié.
+
+| `pages.yml` (*Documentation (GitHub Pages)*)
+| Envoi sur `develop` (branche par défaut) qui touche `docs/`, ou lancement à la main
+| Construit la documentation et la publie sur `https://sisram-fr.github.io/haven-io/`.
+
+| `build_and_release.yml` (*Build and Release*)
+| Tag `v…`, ou lancement à la main
+| Construit les 3 cartes et publie une version (voir <<publier-version,étape 5>>).
+|===
+
+cppcheck ne bloque que sur les *vraies erreurs* (pointeur invalide, dépassement…).
+Ses autres remarques (avertissements, performance) s'affichent en jaune dans le résumé du workflow, sans le faire échouer.
+
+== 4. Vérifier les réglages du dépôt
+
+Dans *Settings → Actions → General* :
+
+[cols="2,2,3",options="header"]
+|===
+| Réglage | Valeur | Pourquoi
+
+| *Actions permissions*
+| *Allow all actions and reusable workflows*
+| Le workflow utilise des actions externes (`n-vr/setup-platformio-action`, `alexvingg/next-release-tag`, `janheinrichmerker/action-github-changelog-generator`, `softprops/action-gh-release`).
+Si l'organisation n'autorise que les actions de GitHub, la construction échoue.
+
+| *Workflow permissions*
+| *Read and write permissions*
+| Le workflow doit créer des versions (releases).
+Il le demande lui-même (`permissions: contents: write`), mais si l'organisation `sisram-fr` impose la lecture seule, la dernière étape échoue avec une erreur 403.
+|===
+
+NOTE: Si l'organisation `sisram-fr` bloque ces réglages, ils se changent dans les réglages de l'organisation (*Organization settings → Actions → General*).
+
+Pour la documentation, dans *Settings → Pages* :
+
+* *Source* : *GitHub Actions* (à faire *une seule fois*, sinon le workflow `pages.yml` échoue à l'étape « Publier »).
+
+Facultatif mais conseillé, dans *Settings → General* (ou la roue dentée à côté de *About*) :
+
+* *Description* : « io-homecontrol gateway on ESP32 + SX1276… » (en anglais, comme le README) ;
+* *Website* : `https://sisram-fr.github.io/haven-io/` ;
+* *Issues* : coché, pour que le lien « Signaler un bug » fonctionne.
+
+[#publier-version]
+== 5. Publier la première version
+
+Une version est publiée *automatiquement* quand vous poussez un tag qui commence par `v` :
+
+[source,shell]
+----
+git tag v1.0.0
+git push origin v1.0.0
+----
+
+Le workflow construit alors les trois cartes et publie sur la page Releases, pour chaque carte :
+
+* le fichier *complet* (`HeltecLoraV2ESP32.bin`…) ;
+* le *firmware* seul (`…_firmware.bin`) ;
+* le *système de fichiers* seul (`…_filesystem.bin`) ;
+* la liste des changements.
+
+Le numéro du tag devient la version du firmware (affichée dans l'interface et dans Home Assistant).
+
+[cols="2,3",options="header"]
+|===
+| Type de lancement | Résultat
+
+| Tag `v…` poussé (`git push origin v1.0.0`)
+| Version *normale*, proposée comme mise à jour aux cartes.
+
+| Lancement à la main (onglet *Actions* → *Build and Release* → *Run workflow*)
+| *Pre-release* avec un numéro calculé automatiquement.
+Elle n'est *pas* proposée comme mise à jour aux cartes : pratique pour tester.
+|===
+
+TIP: Choisissez une numérotation propre au fork, par exemple en repartant de `v1.0.0`.
+La carte annonce une mise à jour dès que sa version *diffère* de la dernière version publiée : ne réutilisez jamais un numéro déjà publié.
+
+[#syslog]
+== Cas particulier : un jeton pour votre serveur syslog
+
+Certains serveurs syslog (Graylog par exemple) rejettent les messages qui ne portent pas un jeton.
+Le projet d'origine utilisait ce mécanisme ; {project-name} le laisse vide.
+
+Si votre serveur en a besoin, indiquez le jeton dans `firmware/include/user_config.h` :
+
+[source,cpp]
+----
+#define SYSLOG_SECRET "votre-jeton"
+----
+
+Sachez qu'il sera *visible* dans le code public et dans les fichiers `.bin` publiés.
+Ce n'est donc pas un vrai secret : choisissez un jeton qui ne protège rien d'autre que le filtrage des messages.

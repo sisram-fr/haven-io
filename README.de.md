@@ -1,0 +1,40 @@
+# Haven-io
+
+[English](README.md) · [Français](README.fr.md) · **Deutsch** · [Nederlands](README.nl.md) · [Italiano](README.it.md)
+
+Haven-io ist ein Gateway für das Zuhause, auf einem ESP32-Board mit SX1276-Funkmodul. Es steuert Ihre **io-homecontrol**-Geräte
+(Rollläden und Dachfenster von Somfy, Velux…) über eine Weboberfläche und über **Home Assistant**, wo sie von selbst erscheinen (MQTT-Discovery).
+Alles bleibt bei Ihnen zu Hause: keine Cloud, kein Konto, die Oberfläche funktioniert ohne Internet.
+
+📖 **Dokumentation:** https://sisram-fr.github.io/haven-io/ (bald online; bis dahin siehe den Ordner [`docs/`](docs/))
+
+## Voraussetzungen
+
+**Zur Nutzung**
+- Ein ESP32-Board mit SX1276-Funkmodul **868 MHz**: Heltec WiFi LoRa 32 V2, LilyGo T3 V1.6.1 oder LilyGo T3-S3.
+- io-homecontrol-Geräte (1W-Rollläden und -Fenster) und ihre Original-Fernbedienung zum Anlernen.
+- Home Assistant mit einem MQTT-Broker (zum Beispiel das Mosquitto-Add-on). Optional: Die Weboberfläche funktioniert auch allein.
+- Ein USB-Kabel und ein Computer für die erste Installation.
+
+**Zum Kompilieren**
+- [PlatformIO](https://platformio.org/) (Firmware), Node.js 20.19 oder neuer (Weboberfläche und Dokumentation).
+
+## Mitwirken
+
+Beiträge sind willkommen: Fehlermeldungen, Ideen, Code, Übersetzungen.
+
+1. Melden Sie einen Fehler oder schlagen Sie eine Idee in den [Issues](https://github.com/sisram-fr/haven-io/issues) vor.
+2. Für eine Änderung: Forken Sie das Repository, erstellen Sie einen Branch und öffnen Sie dann einen Pull Request.
+3. Prüfen Sie vor dem Senden, dass alles baut: `cd firmware && pio test -e native && pio run` und `cd web && npm run lint && npm run build`. Dieselben Prüfungen laufen automatisch bei jedem Pull Request.
+4. Eine sichtbare Änderung? Aktualisieren Sie die Dokumentation (Französisch **und** Englisch) und ergänzen Sie eine Zeile in [`CHANGELOG.md`](CHANGELOG.md).
+5. Niemals ein Passwort, einen Schlüssel oder ein Token in den Code schreiben: Alles ist öffentlich.
+
+Die Übersetzungen der Oberfläche liegen in [`web/src/i18n/`](web/src/i18n/) (Französisch ist die Referenz).
+
+## Danksagung und Lizenz
+
+Haven-io ist ein Produkt von [sqidram](https://github.com/sisram-fr). Es basiert auf der Arbeit von
+[rspaargaren](https://github.com/rspaargaren/iohomecontrol), [djbenbe](https://github.com/djbenbe/miopen.io),
+[cridp](https://github.com/cridp/iown-homecontrol-esp32sx1276) und [Velocet](https://github.com/Velocet/iown-homecontrol). Vielen Dank an sie.
+
+Lizenz [Apache 2.0](LICENSE). Keine Verbindung zu Somfy oder Velux.

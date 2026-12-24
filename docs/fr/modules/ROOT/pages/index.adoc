@@ -1,0 +1,78 @@
+= {project-name} : piloter ses volets io-homecontrol avec un ESP32
+:description: Documentation en français du projet {project-name} (io-homecontrol pour ESP32).
+
+image::logo.svg[Logo {project-name},80,float=right]
+
+{project-name} est un petit boîtier à fabriquer soi-même.
+Il permet de piloter des *volets roulants, stores et screens io-homecontrol* (Somfy, Velux, Sauter, Atlantic, Thermor…) depuis :
+
+* une *page web*, sur votre réseau local ;
+* *Home Assistant*, grâce à MQTT.
+
+Le boîtier est une carte *ESP32* équipée d'une puce radio *SX1276* (868 MHz).
+Elle « parle » le même langage radio que vos télécommandes d'origine.
+
+== Comment ça marche
+
+[source,mermaid,subs="attributes+"]
+.Vue d'ensemble
+----
+flowchart LR
+  subgraph MAISON["Chez vous"]
+    T["Télécommande<br/>d'origine"]
+    V["Volets, stores,<br/>screens io-homecontrol"]
+    subgraph BOX["Carte ESP32 + SX1276"]
+      FW["Firmware<br/>radio 868 MHz"]
+      WEB["Interface web<br/>http://{mdns-host}"]
+    end
+    HA["Home Assistant<br/>+ broker MQTT"]
+    NAV["Navigateur<br/>PC / téléphone"]
+  end
+  T -->|"radio io-homecontrol"| V
+  T -.écoute.-> FW
+  FW -->|"radio io-homecontrol"| V
+  NAV -->|"Wi-Fi"| WEB
+  HA <-->|"MQTT"| FW
+----
+
+* La carte envoie les ordres aux volets *par radio*, exactement comme une télécommande.
+* Elle *écoute* aussi vos télécommandes, pour savoir quand un volet bouge.
+* Vous la pilotez depuis un *navigateur* ou depuis *Home Assistant*.
+
+== Ce que vous pouvez faire
+
+* Monter, descendre, arrêter un volet, ou l'envoyer à une position précise (par exemple 40 %).
+* Voir la position estimée du volet pendant qu'il bouge.
+* Ajouter le boîtier comme télécommande supplémentaire de vos volets (appairage).
+* Suivre aussi les ordres donnés avec vos télécommandes physiques.
+* Tout retrouver automatiquement dans Home Assistant.
+
+== Le parcours en 5 étapes
+
+. *Achetez une carte compatible* : voir xref:materiel.adoc[].
+. *Installez le logiciel* (le « firmware ») sur la carte : voir xref:installation.adoc[].
+. *Connectez la carte à votre Wi-Fi* : voir xref:premier-demarrage.adoc[].
+. *Appairez vos volets* depuis l'interface web : voir xref:appairage-volets.adoc[].
+. *Branchez Home Assistant* (facultatif) : voir xref:home-assistant.adoc[].
+
+TIP: Vous débutez ? Suivez les pages dans l'ordre du menu de gauche.
+Chaque page explique une seule chose, pas à pas.
+
+== À lire avant de commencer
+
+WARNING: Ce projet est fourni *tel quel*, à des fins éducatives et de test, sans aucune garantie.
+Les auteurs ne sont pas responsables d'une mauvaise utilisation ou d'un dommage.
+
+* Le projet se concentre sur les appareils *1W* (« one-way » : les volets et screens commandés par une télécommande simple).
+La partie *2W* (« two-way » : radiateurs, chaudières…) existe mais est considérée comme *instable*.
+* L'interface web n'a *ni mot de passe, ni HTTPS*.
+Elle est faite pour un usage sur votre réseau local uniquement.
+
+== Origine du projet
+
+{project-name} est un xref:fork.adoc[fork] de {upstream-url}[MiOpen.IO ({upstream-name})], qui s'appuie lui-même sur le travail de :
+
+* https://github.com/Velocet/iown-homecontrol[Velocet/iown-homecontrol] : la documentation du protocole io-homecontrol ;
+* https://github.com/cridp/iown-homecontrol-esp32sx1276[cridp/iown-homecontrol-esp32sx1276] : le code d'origine pour ESP32.
+
+Cette documentation reprend le README du dépôt et le {wiki-url}[wiki du projet d'origine], réécrits en français.

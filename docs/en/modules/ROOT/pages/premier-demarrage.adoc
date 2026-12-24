@@ -1,0 +1,75 @@
+= First boot and Wi-Fi
+:description: Connect {project-name} to your Wi-Fi and open the web interface.
+
+On first boot, the board does not know your Wi-Fi yet.
+So it creates *its own Wi-Fi network* so that you can give it the password.
+
+== 1. Connect to the board's network
+
+. Power the board (USB cable on a charger or on the computer).
+. On your phone or computer, open the list of Wi-Fi networks.
+. Connect to the *`{setup-ap}`* network.
+If the board has a screen, it shows `Setup WiFi AP` / `{setup-ap}`.
+This network has no password.
+
+== 2. Give your Wi-Fi to the board
+
+. A setup page opens by itself.
+If it does not, open a browser and go to `http://192.168.4.1/setup.html`.
+. The *Haven-io – Wi-Fi setup* page lists the networks found. Tap yours.
+. Type its password, then tap *Save*.
+. The board restarts and connects to your router. Reconnect your phone to your usual Wi-Fi.
+
+If the password was wrong, the board cannot join the network: the `{setup-ap}` network comes back after about one minute, try again.
+
+TIP: This page uses the board's API. You can also give the Wi-Fi with a command, once connected to the `{setup-ap}` network:
+`curl -X POST http://192.168.4.1/api/wifi -H "Content-Type: application/json" -d '{"ssid":"MyRouter","password":"..."}'`.
+See xref:api.adoc#mode-configuration[the API in setup mode].
+
+NOTE: The setup network stays open for *about 10 minutes* (adjustable, see below).
+After that, unplug and replug the board to start again.
+
+== 3. Find the board on your network
+
+Simply open in your browser:
+
+[source,subs="attributes+"]
+----
+http://{mdns-host}
+----
+
+If this address does not work (some Android devices and some networks do not support it), you need the board's *IP address*:
+
+* it is shown on the board's OLED screen, if there is one;
+* it appears in your router's list of connected devices;
+* or in the serial monitor (speed *115200*), on a line like `Connected to WiFi. IP Address: 192.168.1.50`.
+
+Then type `http://<IP address>` in the browser, for example `http://192.168.1.50`.
+
+TIP: The board's network name is `{host-name}` by default.
+You can change it in *Settings → Network*.
+Also ask your router for a *fixed IP address* for the board: you will always find it at the same place.
+
+== If the board does not connect
+
+* On some versions, the board only connects *after a restart*: press the board's *RST* button.
+* Check that your Wi-Fi is *2.4 GHz*: the ESP32 cannot see 5 GHz networks.
+* The Wi-Fi must use at least *WPA2*.
+
+[#mode-secours]
+== Fallback mode (backup access point)
+
+If the board loses your Wi-Fi (new router, new password…), it can reopen the `{setup-ap}` network by itself.
+This is set in *Settings → Network → Fallback*:
+
+[cols="1,2,1",options="header"]
+|===
+| Setting | Purpose | Default
+
+| Enabled | Allows the board to reopen the `{setup-ap}` network | –
+| Boot retries | Number of failed connections at boot before opening the fallback network | 3
+| Running retries | Number of failed reconnections, while running, before opening the fallback network | 3
+| Timeout | How long (in seconds) the fallback network stays open | 600
+|===
+
+Next step: discover xref:interface-web.adoc[the web interface].

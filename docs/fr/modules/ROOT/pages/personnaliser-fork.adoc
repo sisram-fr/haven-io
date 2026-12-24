@@ -1,0 +1,261 @@
+= Personnaliser le fork
+:description: Ce qu'il faut changer, ce qu'on peut changer et ce qu'il faut garder dans un fork de MiOpen.IO.
+
+Cette page répond à trois questions :
+
+. *Que dois-je changer* pour que le fork fonctionne vraiment comme un projet à part ?
+. *Que puis-je changer* : nom, logo, couleurs, adresses… et à quel endroit ?
+. *Que dois-je garder* pour respecter les licences, et qu'est-ce qu'il vaut mieux ne pas toucher ?
+
+NOTE: Les remarques sur les licences résument les textes ; ce n'est pas un avis juridique.
+
+[source,mermaid]
+.Vue d'ensemble
+----
+flowchart LR
+  subgraph A["À faire dès la création du fork"]
+    direction TB
+    A1["Vérification des mises à jour<br/>user_config.h"]
+    A2["Serveur syslog par défaut<br/>syslog_helper.cpp"]
+    A3["Volets d'exemple<br/>firmware/data/1W.json"]
+    A4["Liens de dons, README<br/>FUNDING.yml"]
+    A5["GitHub Actions<br/>à activer"]
+  end
+  subgraph B["Libre : votre identité"]
+    direction TB
+    B1["Nom du projet"]
+    B2["Logo"]
+    B3["Couleurs"]
+    B4["Noms réseau"]
+  end
+  subgraph C["À garder"]
+    direction TB
+    C1["Licence Apache 2.0"]
+    C2["Mentions de copyright"]
+    C3["Logo MiOpen.IO non modifié"]
+  end
+  subgraph D["À éviter"]
+    direction TB
+    D1["Topics MQTT après installation"]
+    D2["Format de 1W.json"]
+    D3["Adresses mémoire flash"]
+  end
+  A1 ~~~ A2 ~~~ A3 ~~~ A4 ~~~ A5
+  B1 ~~~ B2 ~~~ B3 ~~~ B4
+  C1 ~~~ C2 ~~~ C3
+  D1 ~~~ D2 ~~~ D3
+  A ~~~ B ~~~ C ~~~ D
+----
+
+[#a-faire]
+== 1. À faire dès la création du fork
+
+Sans ces changements, le fork continue d'utiliser des services du projet d'origine.
+
+Pour *haven-io*, tout est fait (✅) sauf ce qui se passe sur GitHub (⏳).
+
+[cols="2,3,3",options="header"]
+|===
+| Quoi | Où | Pourquoi
+
+| ✅ *Dépôt utilisé pour vérifier les mises à jour*
+| `firmware/include/user_config.h` : `github_release_owner` et `github_release_repo`
+| La carte compare sa version à la *dernière version publiée sur ce dépôt*.
+Elle annonce une mise à jour dès que les deux *diffèrent*.
+Si le dépôt d'origine reste indiqué, Home Assistant affichera en permanence une « mise à jour disponible » du projet d'origine, et l'installer effacerait vos modifications.
+
+| ✅ *Serveur syslog par défaut*
+| `firmware/src/network/syslog_client.cpp` (ancienne valeur `syslog.speijkers.nl`, maintenant vide) et `SYSLOG_SECRET` dans `firmware/include/user_config.h`
+| C'est le serveur de l'équipe d'origine.
+Remplacez-le par le vôtre, ou par une valeur vide, pour que les journaux de vos utilisateurs n'y partent pas.
+
+| ✅ *Volets et télécommandes d'exemple*
+| `firmware/data/1W.json` et `firmware/data/RemoteMap.json`
+| Ces fichiers contiennent les volets de l'auteur d'origine, *avec leurs clés*.
+Ils sont copiés dans chaque image publiée.
+Remplacez leur contenu par `{}`.
+
+| ✅ *Liens de dons*
+| `.github/FUNDING.yml`
+| Le bouton « Sponsor » de GitHub pointe vers la page de l'auteur d'origine.
+Mettez la vôtre ou supprimez le fichier.
+
+| ✅ *README*
+| `README.md` (anglais) et `README.fr.md`, `README.de.md`, `README.nl.md`, `README.it.md`
+| Indiquez dès le début que c'est un fork, avec un lien vers {upstream-url}[{upstream-name}], puis vos propres liens (bugs, communauté).
+
+| ⏳ *GitHub Actions*
+| Onglet *Actions* de votre dépôt
+| Sur un fork, GitHub *désactive* les workflows par défaut.
+Activez-les pour que les versions soient construites et publiées automatiquement à chaque tag `v*`.
+Étapes, réglages et secrets : voir xref:publier-fork.adoc[].
+
+| ✅ *Adresses dans la documentation*
+| `docs/antora-playbook.yml`, blocs « FORK »
+| Liens « Téléchargements », « Signaler un bug », « GitHub », nom du projet.
+Voir <<doc>>.
+|===
+
+[#libre]
+== 2. Ce que vous pouvez changer librement
+
+=== Votre identité
+
+[cols="2,4",options="header"]
+|===
+| Élément | Fichiers à modifier
+
+| *Nom du projet*
+a| * Documentation : `project_name` et `project-name` dans `docs/antora-playbook.yml`, `title` dans `docs/fr/antora.yml` et `docs/en/antora.yml`.
+* Interface web : le titre dans `web/index.html` et `web/src/App.jsx`. Puis reconstruire l'interface (voir xref:installation.adoc#interface-web[]).
+
+| *Logo*
+a| * Interface web : le dessin dans `web/src/components/Logo.jsx` (et la petite icône d'onglet dans `web/index.html`, `web/setup.html`).
+* Documentation : le dessin dans `docs/supplemental-ui/partials/header-content.hbs` (bandeau), et `docs/fr/modules/ROOT/images/logo.svg`, `docs/en/modules/ROOT/images/logo.svg`.
+* Écran OLED de la carte : petite icône dessinée point par point dans `firmware/src/display/oled.cpp` (`havenLogo`, 16 × 12 pixels) ; le texte à côté est `OLED_TITLE` dans `firmware/include/user_config.h`.
+
+| *Couleurs*
+a| * Interface web : `web/src/styles.css` (couleurs `--color-brand`…, d'après la charte sqidram) ; le reste du style est écrit avec des classes Tailwind dans les fichiers `web/src/**/*.jsx`.
+* Documentation : `docs/supplemental-ui/css/sqidram.css` (variables `--sq-…` en haut du fichier).
+
+| *Pied de page de la doc*
+| `docs/supplemental-ui/partials/footer-content.hbs` ; la signature se règle avec `signature` dans le playbook.
+|===
+
+=== Les noms visibles sur le réseau et dans Home Assistant
+
+Ces noms peuvent être changés sans casser les installations existantes.
+Ils sont tous réunis au même endroit : `firmware/include/user_config.h`.
+Pensez à mettre à jour la valeur correspondante dans `docs/antora-playbook.yml`, pour que la documentation reste juste.
+
+[cols="2,2,3,2",options="header"]
+|===
+| Élément | Valeur actuelle | Où dans le code | Variable de la doc
+
+| Adresse locale (mDNS)
+| `{mdns-host}`
+| `firmware/include/user_config.h` : `DEVICE_HOSTNAME`
+| `mdns-host`
+
+| Nom de la carte sur le réseau
+| `{host-name}`
+| `firmware/include/user_config.h` : `DEVICE_HOSTNAME` (aussi modifiable dans l'interface)
+| –
+
+| Réseau Wi-Fi de configuration
+| `{setup-ap}`
+| `firmware/include/user_config.h` : `SETUP_AP_SSID`
+| `setup-ap`
+
+| Nom de la passerelle dans Home Assistant
+| `{gateway-name}`
+| `firmware/include/user_config.h` : `GATEWAY_NAME`
+| `gateway-name`
+
+| Client ID MQTT par défaut
+| `{mqtt-client-id}`
+| `firmware/include/user_config.h` : `mqtt_client_id` (vaut `DEVICE_HOSTNAME`)
+| –
+|===
+
+=== Le reste
+
+* *Valeurs par défaut* (MQTT, syslog, écran) : `firmware/include/user_config.h`.
+* *Page du portail Wi-Fi* (réseau `{setup-ap}`) : `web/src/setup.jsx` (textes `setup.*` dans `web/src/i18n/`).
+* *Langues de l'interface* : ajoutez un fichier dans `web/src/i18n/` (copie de `fr.js`) et déclarez-le dans `web/src/i18n/index.js`.
+* *Cartes prises en charge* : `firmware/platformio.ini` (environnements) et `firmware/include/board_config.h` (broches).
+Si vous ajoutez une carte, ajoutez-la aussi au workflow `.github/workflows/build_and_release.yml`.
+* *Documentation* : tout le contenu de `docs/` (voir xref:documentation.adoc[]).
+
+[#garder]
+== 3. Ce que vous devez garder
+
+=== La licence du code : Apache 2.0
+
+Le code est sous licence *Apache 2.0*. Elle vous autorise à copier, modifier, redistribuer et même vendre le logiciel, *à condition de* :
+
+* *garder le fichier `LICENSE`* et le distribuer avec le code ;
+* *garder les mentions de copyright* en tête des fichiers (par exemple `Copyright (c) 2024. CRIDP`) ;
+* *signaler vos modifications* dans les fichiers que vous changez, par exemple avec une ligne `Modifié par <vous> en 2026` sous l'en-tête ;
+* garder un éventuel fichier `NOTICE` (il n'y en a pas aujourd'hui ; vous pouvez en créer un pour citer les projets d'origine).
+
+La licence *ne donne aucun droit sur les noms et marques* du projet d'origine.
+Vous pouvez dire que le fork est « basé sur MiOpen.IO », mais il vaut mieux lui donner *votre propre nom*, pour qu'on ne le confonde pas avec le projet officiel.
+
+=== Le logo MiOpen.IO : CC BY-NC-ND 4.0
+
+Le logo actuel (© 2025 djbenbe) est sous licence https://creativecommons.org/licenses/by-nc-nd/4.0/[CC BY-NC-ND 4.0] :
+
+* *BY* : vous devez créditer son auteur ;
+* *NC* : *pas d'usage commercial* ;
+* *ND* : *aucune modification*, ni couleur, ni texte, ni recadrage.
+
+Donc : soit vous le gardez *tel quel*, avec le crédit ; soit vous le *remplacez entièrement* par votre propre logo.
+Vous ne pouvez pas l'adapter pour en faire le logo de votre fork.
+
+Pour *Haven-io*, il a été remplacé partout par le logo Haven-io (le symbole sqidram devenu maison) : interface web, documentation et écran OLED de la carte.
+
+=== Les crédits des auteurs
+
+La licence Apache 2.0 n'oblige *pas* à créditer les auteurs dans l'interface : elle demande de garder le fichier `LICENSE`, les mentions de copyright dans le code, et de signaler les fichiers modifiés.
+Pour *haven-io*, le crédit (« Basé sur le travail de cridp, Velocet, rspaargaren et djbenbe ») est dans *Réglages → Système* (texte `system.credits` dans `web/src/i18n/`), dans le README et dans la page xref:fork.adoc[].
+
+[#a-eviter]
+== 4. Ce qu'il vaut mieux ne pas changer
+
+Ces éléments se choisissent *une fois pour toutes, avant la première installation*.
+Les changer ensuite casse quelque chose chez vos utilisateurs.
+
+[cols="2,4",options="header"]
+|===
+| Élément | Ce qui casse si on le change
+
+| *Topics MQTT* `havenio/…` (`MQTT_BASE_TOPIC`) et identifiants `havenio_…` (`MQTT_ID_PREFIX`), dans `firmware/include/user_config.h`
+| Home Assistant crée de *nouvelles entités* : l'historique est perdu, les automatisations et tableaux de bord ne marchent plus.
+
+| *Format de `1W.json`*, clés et compteurs de séquence
+| Les volets n'obéissent plus : il faut *tout réappairer*.
+
+| *Code radio* (trames, chiffrement, CRC)
+| Le protocole io-homecontrol doit être respecté à l'octet près.
+
+| *Tables de partitions* et adresses du workflow (`0x10000`, `0x210000`, `0x670000`…)
+| Les fichiers publiés ne démarrent plus, ou effacent les réglages.
+
+| *Format des numéros de version* (tags `v…`)
+| La vérification de mise à jour compare les numéros : gardez une numérotation cohérente.
+|===
+
+TIP: Les correctifs du projet d'origine se reportent à la main : voir xref:suivre-upstream.adoc[].
+
+[#doc]
+== 5. Personnaliser cette documentation
+
+Tout se règle dans `docs/antora-playbook.yml`, dans les deux blocs marqués *FORK* :
+
+[source,yaml]
+----
+site:
+  keys:                       # bandeau et pied de page
+    project_name: Haven-io  # nom affiché dans le bandeau
+    repo_url: …               # adresse de VOTRE dépôt
+    releases_url: …           # page de VOS versions
+    issues_url: …             # page de VOS bugs
+    community_url: …          # Discord, forum… (vide = masqué)
+    signature: ''             # signature en pied de page (vide = masquée)
+
+asciidoc:
+  attributes:                 # valeurs utilisées dans les pages
+    project-name: Haven-io
+    repo-url: …
+    releases-url: …
+    issues-url: …
+    mdns-host: haven-io.local   # doit suivre le code
+    setup-ap: haven-io-setup    # doit suivre le code
+    gateway-name: Haven-io Gateway
+----
+
+Les pages utilisent ces valeurs : changez-les une fois, et tout le site suit.
+
+IMPORTANT: Les liens pointent vers {repo-url}[sisram-fr/haven-io].
+Ce dépôt doit encore être *créé sur GitHub* : tant qu'il n'existe pas, les liens « Téléchargements », « Signaler un bug » et « GitHub » mènent à une page introuvable.

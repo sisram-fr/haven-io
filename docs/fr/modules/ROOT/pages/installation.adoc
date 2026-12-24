@@ -1,0 +1,238 @@
+= Guide d'installation
+:description: Installer le firmware {project-name} sur une carte ESP32.
+
+Installer {project-name}, c'est copier deux choses sur la carte :
+
+* le *firmware* : le programme qui fait fonctionner la carte ;
+* le *système de fichiers* : l'interface web et les fichiers de configuration (liste des volets, des télécommandes).
+
+Il y a deux façons de le faire. Choisissez *une seule* méthode.
+
+[cols="1,2,2",options="header"]
+|===
+| | Méthode A : fichier prêt à l'emploi | Méthode B : compiler avec PlatformIO
+
+| Pour qui ?
+| Tout le monde. *Recommandée pour débuter.*
+| Ceux qui veulent modifier le code ou la configuration.
+
+| Logiciels
+| Un navigateur Chrome ou Edge, *ou* l'outil `esptool`
+| VS Code + extension PlatformIO
+
+| Durée
+| 5 minutes
+| 20 à 30 minutes la première fois
+|===
+
+[#methode-a]
+== Méthode A : installer un fichier prêt à l'emploi
+
+=== 1. Télécharger le bon fichier
+
+. Ouvrez la page des {releases-url}[versions publiées (Releases)] du projet.
+. Choisissez la dernière version.
+. Téléchargez le fichier *complet* qui correspond à votre carte :
++
+[cols="2,2",options="header"]
+|===
+| Votre carte | Fichier à télécharger
+
+| Heltec WiFi LoRa 32 V2 | `HeltecLoraV2ESP32.bin`
+| LilyGo LoRa32 T3 V1.6.1 | `LilyGoLoraESP32.bin`
+| LilyGo T3S3 | `LilyGoT3S3.bin`
+|===
+
+NOTE: Les fichiers sans suffixe (`HeltecLoraV2ESP32.bin`…) contiennent *tout* : firmware et système de fichiers.
+Les fichiers `…_firmware.bin` et `…_filesystem.bin` servent aux xref:mises-a-jour.adoc[mises à jour].
+
+=== 2. Brancher la carte
+
+. Branchez la carte à l'ordinateur avec le câble USB.
+. Si l'ordinateur ne voit pas la carte, installez le pilote USB-série.
+Selon la carte, c'est le pilote *CP210x* (Silicon Labs) ou *CH340/CH9102*.
+
+=== 3. Copier le fichier sur la carte
+
+Le plus simple : avec un navigateur web.
+
+. Ouvrez https://web.esphome.io dans *Chrome* ou *Edge* (Firefox ne sait pas parler aux ports USB).
+. Cliquez sur *Connect*, puis choisissez le port de votre carte.
+. Cliquez sur *Install*, puis choisissez le fichier `.bin` téléchargé.
+. Attendez la fin (1 à 2 minutes). Ne débranchez pas la carte pendant la copie.
+
+.Variante en ligne de commande, avec esptool
+[%collapsible]
+====
+Installez esptool (Python requis) :
+
+[source,shell]
+----
+pip install esptool
+----
+
+Puis, en remplaçant `COM3` par votre port (`/dev/ttyUSB0` sous Linux) :
+
+[source,shell]
+----
+# Heltec V2 ou LilyGo T3 V1.6.1 (puce ESP32)
+esptool --chip esp32 --port COM3 write-flash 0x0 HeltecLoraV2ESP32.bin
+
+# LilyGo T3S3 (puce ESP32-S3)
+esptool --chip esp32s3 --port COM3 write-flash 0x0 LilyGoT3S3.bin
+----
+
+Le fichier complet s'écrit toujours à l'adresse `0x0`.
+Avec une ancienne version d'esptool, la commande s'écrit `write_flash` au lieu de `write-flash`.
+====
+
+C'est fini. Passez au xref:premier-demarrage.adoc[premier démarrage].
+
+[#methode-b]
+== Méthode B : compiler avec PlatformIO
+
+=== 1. Installer les outils
+
+. Installez https://code.visualstudio.com/[Visual Studio Code].
+. Dans VS Code, installez l'extension https://platformio.org/install/ide?install=vscode[PlatformIO IDE].
+. Installez https://git-scm.com/[Git] si vous ne l'avez pas.
+
+=== 2. Récupérer le code
+
+[source,shell,subs="attributes+"]
+----
+git clone {repo-url}
+----
+
+Puis, dans VS Code : *File → Open Folder…* et ouvrez le dossier `haven-io/firmware` (le projet PlatformIO est dans ce sous-dossier).
+
+.Organisation du dépôt
+[cols="1,3"]
+|===
+| `firmware/` | Le firmware de la carte (projet PlatformIO) : `src/` (code rangé par thème : `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `include/` (les réglages), `data/` (contenu de la mémoire de la carte), `test/`.
+| `web/` | L'interface web (Preact + Tailwind). Voir <<interface-web>>.
+| `docs/` | Cette documentation (Antora).
+|===
+
+=== 3. Choisir votre carte
+
+Le fichier `firmware/platformio.ini` définit un *environnement* par carte :
+
+* `HeltecLoraV2ESP32` ;
+* `LilyGoLoraESP32` ;
+* `LilyGoT3S3`.
+
+WARNING: *Sous Windows, la `LilyGoT3S3` ne compile pas* (erreur `CreateProcess: No such file or directory`).
+Ce n'est pas un bug du code : la commande du compilateur pour l'ESP32-S3 dépasse la longueur maximale acceptée par Windows.
+Compilez cette carte sous Linux, par exemple dans *WSL* (Ubuntu) : voir <<wsl>>.
+Les deux autres cartes compilent sous Windows.
+
+Dans la barre du bas de VS Code, cliquez sur le sélecteur d'environnement et choisissez votre carte.
+
+TIP: Si votre carte n'a *pas d'écran OLED*, ouvrez `firmware/include/user_config.h` et mettez la ligne `#define SSD1306_DISPLAY` en commentaire.
+Voir xref:configuration-avancee.adoc[].
+
+=== 4. Envoyer le firmware
+
+Dans le panneau PlatformIO (icône de fourmi) :
+
+. *Build* : compile le firmware.
+. *Upload* : l'envoie sur la carte.
+
+=== 5. Envoyer le système de fichiers
+
+Toujours dans le panneau PlatformIO, rubrique *Platform* :
+
+. *Build Filesystem Image* ;
+. *Upload Filesystem Image*.
+
+IMPORTANT: Sans cette étape, la carte n'a *pas d'interface web* et *aucune liste de volets*.
+Refaites-la chaque fois que vous modifiez un fichier du dossier `firmware/data/` ou l'interface web.
+
+.Les mêmes étapes en ligne de commande
+[%collapsible]
+====
+[source,shell]
+----
+# Depuis le dossier firmware/. Remplacez HeltecLoraV2ESP32 par votre environnement
+cd firmware
+pio run -e HeltecLoraV2ESP32 -t upload      # firmware
+pio run -e HeltecLoraV2ESP32 -t uploadfs    # système de fichiers
+pio device monitor -b 115200               # voir les messages de la carte
+----
+====
+
+NOTE: Le dossier `firmware/data/` est copié tel quel dans le système de fichiers de la carte.
+Dans {project-name}, les fichiers `1W.json` et `RemoteMap.json` sont livrés *vides* (`{}`) : la carte démarre sans aucun volet.
+
+[#wsl]
+=== Compiler sous Linux avec WSL
+
+Utile sous Windows pour la `LilyGoT3S3`, et pour obtenir exactement le même résultat que GitHub.
+
+. Installez une fois les outils dans Ubuntu (WSL) :
++
+[source,shell]
+----
+sudo apt install python3-venv
+python3 -m venv ~/.pio-venv
+~/.pio-venv/bin/pip install platformio
+----
+. Copiez le projet dans votre dossier Linux (la compilation y est bien plus rapide que sur `/mnt/c` ou `/mnt/d`), puis compilez :
++
+[source,shell]
+----
+cp -r /mnt/d/chemin/vers/haven-io ~/haven-io
+cd ~/haven-io/firmware
+~/.pio-venv/bin/pio run                       # les 3 cartes
+~/.pio-venv/bin/pio run -e LilyGoT3S3 -t buildfs   # système de fichiers
+----
+. Les fichiers obtenus sont dans `firmware/.pio/build/<carte>/` (`firmware.bin`, `littlefs.bin`).
+Envoyez-les avec la xref:installation.adoc#methode-a[méthode A] (navigateur), ou par l'interface web (xref:mises-a-jour.adoc[]).
+
+[#versions]
+=== Versions des outils
+
+`firmware/platformio.ini` *fige* les versions : `espressif32@7.0.1` (Arduino 2.0.17) et les bibliothèques.
+Ne passez pas à une version plus récente de `espressif32` : à partir de la 7.1.0 (Arduino 3.x), la compilation échoue (`mbedtls/aes.h` introuvable).
+
+[#tests]
+=== Lancer les tests automatiques
+
+Des tests vérifient, sur votre PC et sans carte, les calculs les plus sensibles : chiffrement AES, contrôle (CRC) des trames, signature des commandes 1W et estimation de la position des volets.
+Il faut un compilateur C++ (`g++`) : sous Windows, passez par WSL.
+
+[source,bash]
+----
+sudo apt install g++      # une seule fois
+cd firmware
+pio test -e native
+----
+
+Le résultat attendu se termine par `14 test cases: 14 succeeded`.
+Ces tests tournent aussi automatiquement dans GitHub Actions, avant chaque compilation.
+
+[#interface-web]
+=== Reconstruire l'interface web
+
+L'interface web est écrite avec *Preact* et *Tailwind CSS* dans le dossier `web/`.
+Le dossier `firmware/data/web_interface_data/` contient le résultat *déjà construit et compressé* (`.gz`) : vous n'avez besoin de cette étape que si vous modifiez l'interface.
+
+Il faut *Node.js 20.19 ou plus récent* (https://nodejs.org).
+
+[source,bash]
+----
+cd web
+npm install        # une seule fois
+npm run build      # écrit firmware/data/web_interface_data/
+npm run mock       # facultatif : tester sur http://localhost:8080 sans carte
+----
+
+Ensuite, renvoyez le système de fichiers sur la carte (étape 5 de la méthode B).
+
+TIP: `npm run dev` ouvre l'interface sur votre PC (http://localhost:5173) et se recharge à chaque modification.
+Les appels à l'API sont transmis à la carte : `HAVEN_DEVICE=http://192.168.1.50 npm run dev` (mettez l'adresse de votre carte).
+
+GitHub Actions reconstruit l'interface à chaque version publiée.
+
+Étape suivante : xref:premier-demarrage.adoc[].

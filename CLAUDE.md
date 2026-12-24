@@ -1,0 +1,77 @@
+# CLAUDE.md — Haven-io
+
+## Langue
+- **Toujours répondre en français**, simple et clair (phrases courtes, pas de jargon inutile).
+- La documentation existe en français **et** en anglais : toute modification de page se fait dans les deux langues.
+
+## Le projet
+- **Haven-io** (`haven-io`) : passerelle io-homecontrol (volets Somfy/Velux…) sur ESP32 + radio SX1276, pilotée par interface web et MQTT (découverte Home Assistant).
+- Repris de `rspaargaren/iohomecontrol` (MiOpen.IO), lui-même basé sur cridp et Velocet. Dépôt : `sisram-fr/haven-io`.
+- Projet **entièrement réorganisé et renommé** (décembre 2026) : plus de fusion automatique avec l'original, les correctifs se reportent à la main (table de correspondance dans `docs/*/modules/ROOT/pages/suivre-upstream.adoc`).
+- Licence **Apache 2.0** : garder `LICENSE` et les en-têtes de copyright, ajouter une ligne « // Modifié par sqidram (année)… » en tête de chaque fichier de code modifié. Pas d'obligation de crédit dans l'interface.
+- Le logo MiOpen.IO (CC BY-NC-ND) **ne doit pas** être réutilisé. Logos dans `web/src/components/Logo.jsx` : `HavenMark` (symbole du produit Haven-io : le symbole sqidram devenu maison) et `LogoMark` (symbole de la marque sqidram, pied de page) ; même symbole dans `docs/supplemental-ui/partials/header-content.hbs` et sur l'OLED (`havenLogo`) ; charte graphique : `D:\code_src\perso\DentiQ\charte graphique`.
+
+## Organisation du dépôt
+```
+firmware/          projet PlatformIO standard (platformio.ini ici)
+  src/main.cpp
+  src/radio/       iohc_radio, sx1276, sx1276_regs_fsk, sx1276_register_dump, ticker_us
+  src/protocol/    iohc_packet, iohc_crypto, crypto_2w_utils, aes
+  src/devices/     remote_1w (volets 1W), cozy_2w, other_2w, iohc_device, iohc_object, remote_map, system_table, blind_position
+  src/network/     wifi_connection (Wi-Fi, mDNS, portail maison), web_server (API /api/*, setupPortalGuard), mqtt (+ découverte HA), syslog_client, version_info
+  src/display/     oled, text_scroller
+  src/core/        console (commandes), log_buffer, nvs, file_system, utils, delegate, tokens, firmware_version
+  include/         SEULEMENT les réglages : user_config.h, board_config.h
+  data/            copié tel quel dans la mémoire LittleFS de la carte (data_dir par défaut de PlatformIO)
+  test/            tests sur PC (test_native/, faux en-têtes dans stubs/)
+  certs/           github-ca.pem (intégré au firmware) + notice github-ca.md
+  scripts/         git_rev_macro.py (numéro de version)
+web/               interface web (Preact + Tailwind 4 + Vite)
+docs/              documentation Antora FR + EN
+.github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : publication)
+```
+- Noms de fichiers en `snake_case`, rangés par thème ; les **classes gardent leur nom d'origine** (`iohcRadio`…).
+- `#include` du projet : chemin depuis `src/`, entre guillemets : `#include "radio/iohc_radio.h"`, `#include "user_config.h"` (`-I src` et `-I include` dans `platformio.ini`).
+- `firmware/include/user_config.h` : réglages par défaut et **noms du projet** (`DEVICE_HOSTNAME`, `SETUP_AP_SSID`, `GATEWAY_NAME`, `MDNS_URL`, `MQTT_BASE_TOPIC` = `havenio`, `MQTT_ID_PREFIX` = `havenio_`) : les utiliser au lieu d'écrire les noms en dur.
+- MQTT : topics construits avec `MQTT_PREFIX` / `MQTT_PREFIX_LEN` (`network/mqtt.h`) ; identifiants HA avec `haId()` et `MQTT_ID_PREFIX` ; passerelle `havenio_gateway`.
+- WiFiManager a été retiré (portail maison dans `network/wifi_connection`) : ne pas le remettre.
+- `firmware/data/1W.json`, `RemoteMap.json` : livrés **vides** (`{}`). Ne mettre dans `data/` que des fichiers lus par le firmware.
+
+## Interface web (`web/`)
+- Écrans dans `web/src/pages/`, état partagé `web/src/store.jsx`, traductions `web/src/i18n/*.js` : fr, en, de, nl, it (le français est la référence), portail Wi-Fi `web/src/setup.jsx`, icônes `lucide-preact`, police Plus Jakarta Sans embarquée.
+- `npm run build` → écrit `firmware/data/web_interface_data/` (fichiers `.gz` seulement, dossier `/a/`). **Ne jamais modifier ce dossier à la main** : il est effacé à chaque construction.
+- `npm run lint` : ESLint (`web/eslint.config.js`), doit finir sans erreur (la CI bloque sur les erreurs, pas sur les avertissements).
+- `npm run mock` : faux serveur de la carte (`web/mock/server.mjs`, données inventées, port 8080). `npm run dev` : développement (proxy vers le mock ou `HAVEN_DEVICE=http://<ip>`).
+- Tout doit marcher **hors ligne** (portail sans Internet) : pas de CDN.
+- Tailwind ne voit que les classes écrites en entier : pas de `btn-${x}`.
+- Le portail (`setupPortalGuard`) n'autorise que `/setup.html` et `/a/*` : garder les fichiers construits sous `/a/`.
+
+## Compiler le firmware
+- Cartes : `HeltecLoraV2ESP32`, `LilyGoLoraESP32`, `LilyGoT3S3`. Toutes les commandes `pio` se lancent **dans `firmware/`**.
+- **Compiler dans WSL (Ubuntu)**, comme la CI : PlatformIO dans `~/.pio-venv`, dans une copie sous `~` (bien plus rapide que `/mnt/d`) :
+  ```
+  wsl -d Ubuntu -- bash -lc 'rm -rf ~/haven-build && cp -r /mnt/d/code_src/perso/HomeAssistant/firmware ~/haven-build && cd ~/haven-build && ~/.pio-venv/bin/pio run'
+  ```
+- Sous Windows directement, la **T3S3 échoue** (commande du compilateur > 32 767 caractères). Ce n'est pas un bug du code.
+- Système de fichiers : `pio run -e <carte> -t buildfs` (après `npm run build` dans `web/` si l'interface a changé).
+- Lint C++ (comme la CI, dans `firmware/`) : `cppcheck --quiet --inline-suppr --std=c++17 --language=c++ -I src -I include -D ARDUINO -D ESP32 --suppress=missingIncludeSystem --error-exitcode=1 src` ; un faux positif se masque avec `// cppcheck-suppress <id>` juste au-dessus de la ligne, avec un commentaire qui explique.
+- Tests sur PC : `pio test -e native` (il faut `g++`). 14 tests (AES, CRC, signature 1W, position des volets). Ajouter un test quand on touche à ces calculs.
+- **Versions figées** : `espressif32@7.0.1` + `framework-arduinoespressif32@~3.20017.0` (Arduino 2.0.17), bibliothèques avec `@ ~x.y.z`. Ne pas monter à 7.1.0+ (Arduino 3.x) sans porter le code (`mbedtls/aes.h` introuvable).
+- Place utilisée : Heltec ~55 %, LilyGo T3 ~78 %, T3S3 ~76 % (vérifié le 2026-12-24). Les deux LilyGo n'ont pas d'OTA (`no_ota.csv`) : `-DNO_UPDATE_CHECK` retire la vérification HTTPS des versions (~170 Ko).
+- Code en `-O3` ; `-O2` gagnerait ~70 Ko (pas testé sur carte). Ne pas mettre `-Os` : il est retiré par `build_unflags` (code sans optimisation, 124 %).
+
+## Documentation (Antora)
+- `docs/antora-playbook.yml`, composant `haven-io`, versions `fr` et `en` : **mêmes noms de fichiers** dans `docs/fr/...` et `docs/en/...`.
+- Attributs communs (`{project-name}`, `{mdns-host}`, `{repo-url}`…) : les utiliser au lieu d'écrire les valeurs en dur.
+- Thème dans `docs/supplemental-ui/` (`partials/*.hbs`, `css/sqidram.css`). Dans les partials, `site.keys` en camelCase.
+- Diagrammes : blocs `[source,mermaid]`.
+- Antora exige un **dépôt Git** comme source : tant que le dossier n'en est pas un, copier `docs/fr` et `docs/en` dans un dépôt Git temporaire pour tester.
+- Toujours vérifier : `npx antora <playbook> --log-failure-level=warn` sans avertissement.
+
+## Règles de travail
+- Ne jamais mettre de mot de passe, clé ou jeton dans le code, `firmware/data/` ou `web/` (tout est public, y compris dans les `.bin`).
+- Identifiants techniques fixés **avant la première installation** : topics `havenio/…`, identifiants `havenio_…`, format de `1W.json`. Ne plus les changer une fois des cartes installées (Home Assistant créerait de nouvelles entités).
+- README court en 5 langues (`README.md` en anglais + `README.fr/de/nl/it.md`) : description, prérequis, contribuer ; le détail est dans la doc (https://sisram-fr.github.io/haven-io/, publiée par `pages.yml`). Toute modification se fait dans les 5.
+- Crédits des auteurs d'origine : README, page `fork.adoc` de la doc, *Réglages → Système* de l'interface (`system.credits`).
+- Après une modification visible : mettre à jour la doc (FR + EN), `fork.adoc` (tableau des différences) et `CHANGELOG.md`.
+- Dépôt GitHub `sisram-fr/haven-io` : branche par défaut **`develop`** (la doc est publiée depuis `develop`) ; `master` garde l'ancien code de rspaargaren. Le dossier local n'est pas encore un clone Git : faire une sauvegarde avant les modifications importantes.

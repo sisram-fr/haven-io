@@ -1,0 +1,122 @@
+= Home Assistant and MQTT
+:description: Integrate {project-name} with Home Assistant through MQTT.
+
+{project-name} talks to Home Assistant through *MQTT*, a messaging system widely used in home automation.
+Once set up, the board *announces itself*: your blinds appear in Home Assistant without writing any YAML.
+
+== Before you start
+
+You need an *MQTT server* (also called a "broker").
+The easiest: Home Assistant's *Mosquitto broker* add-on.
+
+. In Home Assistant: *Settings → Add-ons → Add-on store*, install *Mosquitto broker* and start it.
+. Create a dedicated Home Assistant user (for example `mqtt`): the board will connect with it.
+. Check that the *MQTT* integration is active in *Settings → Devices & services*.
+
+== Set up the board
+
+In the web interface: *Settings → Integration → MQTT*.
+
+[cols="1,3,1",options="header"]
+|===
+| Field | What to enter | Default
+
+| Server | The IP address of Home Assistant (or of the broker) | –
+| Port | The MQTT port | `1883`
+| User | The MQTT user created above | `mosquitto`
+| Password | Its password | –
+| Client ID | The board's name on the broker | `{mqtt-client-id}`
+| Discovery topic | Home Assistant's discovery prefix | `homeassistant`
+|===
+
+Click *Update*.
+After a few seconds, your blinds appear in *Settings → Devices & services → MQTT*.
+
+TIP: MQTT settings are kept after a power cut (August/September 2025 versions and later).
+
+NOTE: Check the Mosquitto logs if something goes wrong: they show whether the user or password is rejected.
+
+== What appears in Home Assistant
+
+Each blind becomes a separate *device*, with:
+
+* a *cover* entity: open, close, stop, choose a position from 0 to 100%;
+* a "travel time" *number* entity: to set the opening time from Home Assistant;
+* three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
+
+The gateway itself appears as the *{gateway-name}* device.
+It shows the latest available firmware version and whether an *update* exists.
+It also has an *event* entity "IOHC Radio Log": every radio frame received or sent appears there (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, with the source address and the command).
+Handy to check that a remote press is heard, or to trigger an automation.
+The same information is published on the MQTT topic `havenio/log`.
+
+If the board turns off or loses the network, all blinds become *unavailable* in Home Assistant.
+
+== What happens when you open a blind
+
+[source,mermaid]
+.A command from Home Assistant
+----
+sequenceDiagram
+  participant HA as Home Assistant
+  participant MQ as MQTT broker
+  participant C as Board
+  participant V as Blind
+  HA->>MQ: havenio/ID/set = OPEN
+  MQ->>C: OPEN
+  C->>V: io-homecontrol radio command
+  C->>MQ: state = OPENING
+  loop every second, during the travel time
+    C->>MQ: position = 10, 20, 30…
+  end
+  C->>MQ: state = open, position = 100
+  MQ->>HA: the blind is open
+----
+
+The position is *estimated* from the travel time: the blind does not report its real position.
+
+== Good to know
+
+* *Position*: `0` = closed, `100` = open.
+* During a movement, the position is sent *every second*.
+The state goes through "opening" / "closing", then "open" / "closed".
+* For these states to be accurate, set the xref:appairage-volets.adoc#temps-de-course[travel time] of each blind.
+* For commands given with the original remote to be seen, xref:telecommandes.adoc[link your remotes].
+* Several blinds at once? Yes: use a Home Assistant automation or scene.
+
+== Going further: MQTT topics
+
+You can also control the blinds with any MQTT tool.
+In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
+
+[cols="2,1,3",options="header"]
+|===
+| Topic | Direction | Content
+
+| `havenio/<id>/set` | to the board | `OPEN`, `CLOSE` or `STOP`
+| `havenio/<id>/position/set` | to the board | Position from `0` (closed) to `100` (open)
+| `havenio/<id>/absolute/set` | to the board | The blind's "raw" position: `0` = open, `100` = closed (reversed!)
+| `havenio/<id>/pair`, `/add`, `/remove` | to the board | `PRESS`: starts pairing, adding or removing
+| `havenio/<id>/state` | from the board | `open`, `closed`, `OPENING`, `CLOSING`, `STOP`…
+| `havenio/<id>/position` | from the board | Current estimated position
+| `havenio/status` | from the board | `online` (sent every minute) or `offline` (if the board disappears)
+| `havenio/info/version/latest` | from the board | Latest published firmware version
+| `havenio/info/version/update_available` | from the board | Is an update available?
+|===
+
+NOTE: The start of the topics (`havenio`) and of the Home Assistant IDs (`havenio_`) is set in `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choose it *before* the first installation: changing it later creates new entities in Home Assistant.
+
+
+.Example of a discovery message sent by the board
+[%collapsible]
+====
+[source,json]
+----
+{"name":"IZY1","command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
+ "position_topic":"havenio/B60D1A/position","set_position_topic":"havenio/B60D1A/position/set",
+ "unique_id":"havenio_B60D1A","payload_open":"OPEN","payload_close":"CLOSE","payload_stop":"STOP",
+ "device_class":"blind","availability_topic":"havenio/status"}
+----
+
+Buttons are announced on `homeassistant/button/<id>_pair/config`, `<id>_add/config` and `<id>_remove/config`.
+====

@@ -1,0 +1,94 @@
+= Cette documentation
+:description: Comment cette documentation est écrite, construite et personnalisée.
+
+Écrite en *AsciiDoc* dans le dossier `docs/` du dépôt, en *français* et en *anglais*, et construite avec https://antora.org[Antora] 3.2, l'outil utilisé par la documentation de Spring Boot.
+
+== Construction
+
+[source,mermaid]
+.De la page AsciiDoc au site
+----
+flowchart LR
+  FR["docs/fr/<br/>pages françaises"] --> A
+  EN["docs/en/<br/>pages anglaises"] --> A
+  P["antora-playbook.yml<br/>nom, adresses, réglages"] --> A
+  UI["UI Antora par défaut<br/>+ docs/supplemental-ui"] --> A
+  A["Antora 3.2<br/>+ recherche Lunr"] --> S["docs/build/site/"]
+  S --> W["Navigateur"]
+----
+
+[source,shell]
+----
+cd docs
+npm install      # la première fois
+npm run build    # construit le site dans docs/build/site/
+----
+
+Ouvrez ensuite `docs/build/site/index.html`.
+
+Sur GitHub, le site est publié *automatiquement* sur https://sisram-fr.github.io/haven-io/ à chaque envoi sur `develop` (branche par défaut) qui touche `docs/` (workflow `pages.yml`, voir xref:publier-fork.adoc[]).
+
+IMPORTANT: Antora lit les fichiers depuis *Git* : le dossier du projet doit être un dépôt Git (un clone ou votre fork).
+Les modifications pas encore enregistrées dans un commit sont prises en compte.
+
+* La *recherche* (en haut) est l'extension Lunr, en français et en anglais, sans service extérieur.
+* La police et Mermaid sont servis par le site lui-même : aucune ressource n'est chargée depuis Internet à la lecture.
+
+== Organisation des fichiers
+
+[cols="2,3",options="header"]
+|===
+| Fichier ou dossier | Rôle
+
+| `antora-playbook.yml` | La recette du site, et les réglages du fork (blocs « FORK »).
+| `fr/`, `en/` | Une langue par dossier. La « version » Antora sert de sélecteur de langue.
+| `fr/modules/ROOT/nav.adoc` | Le menu de gauche (idem pour `en/`).
+| `fr/modules/ROOT/pages/` | Les pages (idem pour `en/`).
+| `supplemental-ui/` | Le thème : couleurs (`css/sqidram.css`), bandeau, pied de page, police, Mermaid.
+|===
+
+== Écrire une page
+
+. Créez `docs/fr/modules/ROOT/pages/<page>.adoc`, avec le titre sur la première ligne (`= Titre`).
+. Créez la même page en anglais : `docs/en/modules/ROOT/pages/<page>.adoc`, *avec le même nom de fichier*.
+. Ajoutez-la dans les deux menus : `docs/fr/modules/ROOT/nav.adoc` et `docs/en/modules/ROOT/nav.adoc`.
+. Liez une autre page avec `xref:installation.adoc[]` ou `xref:installation.adoc#methode-b[Méthode B]`.
+
+IMPORTANT: Le *même nom de fichier* dans les deux langues est indispensable : c'est ce qui permet au sélecteur *Français / English* d'ouvrir la bonne page.
+
+Valeurs disponibles dans toutes les pages (définies dans `antora-playbook.yml`) :
+`\{project-name}`, `\{repo-url}`, `\{releases-url}`, `\{issues-url}`, `\{upstream-name}`, `\{upstream-url}`, `\{mdns-host}`, `\{setup-ap}`, `\{gateway-name}`.
+
+Dans un bloc de code, ajoutez `subs="attributes+"` pour que ces valeurs soient remplacées :
+
+[source,asciidoc]
+....
+[source,shell,subs="attributes+"]
+----
+curl http://{mdns-host}/api/info
+----
+....
+
+== Schémas
+
+Les schémas sont écrits en *Mermaid* dans un bloc de code, puis dessinés par le navigateur.
+Un clic sur un schéma l'agrandit en plein écran.
+
+[source,asciidoc]
+....
+[source,mermaid]
+.Titre du schéma
+----
+flowchart LR
+  A["Navigateur"] -->|"HTTP"| B["Carte ESP32"]
+----
+....
+
+Types utiles : `flowchart` (architecture, flux), `sequenceDiagram` (échanges dans le temps), `stateDiagram-v2`.
+Mettez les libellés entre guillemets dès qu'ils contiennent des espaces, deux-points, barres obliques ou parenthèses.
+
+== Licences des composants du site
+
+* https://antora.org[Antora] et son UI par défaut : MPL-2.0.
+* https://mermaid.js.org[Mermaid] : MIT.
+* Police https://fonts.google.com/specimen/Plus+Jakarta+Sans[Plus Jakarta Sans] : SIL Open Font License.

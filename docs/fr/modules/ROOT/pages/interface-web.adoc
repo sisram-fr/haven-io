@@ -1,0 +1,116 @@
+= L'interface web
+:description: Visite guidée de l'interface web {project-name}.
+
+L'interface web s'ouvre à l'adresse `http://{mdns-host}` (ou `http://<adresse IP de la carte>`).
+Elle fonctionne sur ordinateur, tablette et téléphone, *sans Internet* : tout est rangé dans la carte (y compris la police d'écriture).
+
+Le menu donne accès à trois pages.
+Sur ordinateur, il est en haut ; sur téléphone, il est *en bas de l'écran*.
+
+* *Appareils* : vos volets et vos télécommandes ;
+* *Journal* : ce que fait la carte, en direct, et la console de commandes ;
+* *Réglages* : MQTT, Wi-Fi, mises à jour…
+
+En haut à droite :
+
+* un *point vert* quand la liaison en direct avec la carte marche (gris sinon) ;
+* le choix de la *langue* : français, anglais, allemand, néerlandais ou italien ;
+* le bouton *☀ / ☾* pour passer en thème clair ou sombre (sombre par défaut).
+
+== La page Appareils
+
+=== Les volets
+
+Chaque volet a sa carte, avec :
+
+* un petit *dessin du volet* : la partie rayée montre la part fermée ;
+* sa *position estimée* (« 35 % ouvert ») et, si besoin, l'étiquette *Non associé* ;
+* trois boutons : *˄* ouvrir, *■* arrêter, *˅* fermer.
+
+Pendant que le volet bouge, le dessin et la position se mettent à jour tout seuls.
+
+Le bouton *crayon* ouvre les réglages du volet :
+
+[cols="1,3",options="header"]
+|===
+| Élément | Rôle
+
+| Nom | Le nom affiché dans l'interface et dans Home Assistant.
+| Durée d'une ouverture complète | Le *temps de course* en secondes. Sert à estimer la position. Voir xref:appairage-volets.adoc#temps-de-course[Régler le temps de course].
+| Répéter la commande si le volet ne réagit pas | Renvoie l'ordre si le volet ne semble pas avoir réagi.
+| Associer / Dissocier | Ajoute ou retire la carte comme télécommande du volet. Voir xref:appairage-volets.adoc[].
+| Protection | *Verrou de sécurité.* Tant qu'il est activé, *Dissocier* et *Supprimer* sont bloqués.
+| Supprimer | Efface le volet de la liste, après confirmation. À utiliser *seulement* si le volet n'est plus associé.
+|===
+
+Le bouton *+* ajoute un nouveau volet, et le bouton *?* rappelle les étapes de l'appairage.
+
+=== Les télécommandes
+
+La carte *Télécommandes* liste vos télécommandes physiques connues (identifiant, nom, volets liés).
+Le bouton *+* en ajoute une : la *dernière adresse reçue* est proposée comme identifiant.
+Le crayon permet de la renommer, de *lier* ou *délier* des volets, ou de la supprimer.
+Voir xref:telecommandes.adoc[].
+
+== La page Journal
+
+Cette page (appelée *Aide* dans les anciennes versions) affiche en direct ce que fait la carte : ordres envoyés, trames radio reçues, erreurs.
+
+* Les boutons *Tout / Infos / Avertissements / Erreurs* filtrent les messages.
+* La gomme efface l'affichage (pas le journal de la carte).
+* *Dernière adresse reçue* montre l'adresse radio du dernier message reçu, avec un bouton pour la copier.
+Pratique pour trouver l'identifiant d'une télécommande.
+* La *console* envoie une commande texte : choisissez un volet (si la commande en a besoin), tapez la commande, puis *Envoyer*.
+Les petits boutons (`ls`, `add`…) ajoutent les commandes les plus courantes.
+La liste complète est dans xref:commandes.adoc[].
+
+== La page Réglages
+
+Les réglages sont rangés en trois onglets.
+
+=== Onglet Intégration
+
+[cols="1,3",options="header"]
+|===
+| Bloc | Rôle
+
+| MQTT (Home Assistant) | Connexion à votre serveur MQTT. Voir xref:home-assistant.adoc[].
+| Écran OLED | Allume ou éteint l'écran de la carte. Le changement est enregistré tout de suite.
+| Journal à distance (syslog) | Envoie les événements de la carte vers un serveur syslog, pour le diagnostic. Voir xref:depannage.adoc#syslog[Syslog].
+|===
+
+=== Onglet Réseau
+
+[cols="1,3",options="header"]
+|===
+| Bloc | Rôle
+
+| Wi-Fi | Changer de réseau Wi-Fi. La loupe liste les réseaux visibles. Mot de passe laissé vide = mot de passe actuel gardé (même réseau seulement).
+| Adresse sur le réseau | Nom de la carte sur le réseau, adresse IP automatique (DHCP) ou fixe, serveurs DNS, serveur d'heure (SNTP).
+| Réseau de secours | Le xref:premier-demarrage.adoc#mode-secours[mode secours] du Wi-Fi.
+|===
+
+Les blocs *Wi-Fi* et *Adresse sur le réseau* demandent une confirmation, car la carte redémarre.
+
+CAUTION: Si vous réglez une adresse IP fixe, vérifiez-la bien : avec une erreur, la carte devient injoignable.
+Il faudra alors attendre le réseau de secours `{setup-ap}`, ou réinstaller la carte.
+
+=== Onglet Système
+
+* *Carte* : version, date de compilation, durée de fonctionnement (« en marche depuis ») ;
+** *Redémarrer la carte* : après confirmation ; la page se recharge 15 secondes plus tard.
+** *Vider le cache de l'interface* : à utiliser si la page affiche encore l'ancienne interface après une mise à jour.
+* *Mise à jour* : envoyer un nouveau firmware ou un nouveau système de fichiers.
+Sur les cartes LilyGo, un message rappelle que le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : passez par l'USB ou le flasheur web.
+* *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`).
+
+Tout est expliqué dans xref:mises-a-jour.adoc[].
+
+La version et la durée de fonctionnement sont aussi rappelées en bas de chaque page.
+Un redémarrage inattendu se voit donc tout de suite ; sa raison est notée au début du journal (ligne « Boot reset reason »).
+
+== Limites à connaître
+
+* *Pas de mot de passe* et *pas de HTTPS* : tout appareil de votre réseau peut piloter vos volets.
+C'est un choix volontaire, l'ESP32 étant trop limité pour du HTTPS.
+* Conseil : placez la carte dans un *réseau séparé pour les objets connectés* (VLAN IoT), et ne l'exposez *jamais* sur Internet.

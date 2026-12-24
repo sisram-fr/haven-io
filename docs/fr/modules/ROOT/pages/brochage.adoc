@@ -1,0 +1,32 @@
+= Brochage des cartes
+:description: Broches utilisées par {project-name} sur chaque carte.
+
+Ces valeurs viennent du fichier `firmware/include/board_config.h`.
+Elles sont choisies automatiquement selon l'environnement PlatformIO.
+Vous n'en avez besoin que pour câbler un module SX1276 séparé ou vérifier une carte.
+
+[cols="2,1,1,1",options="header"]
+|===
+| Fonction | Heltec V2 (`HeltecLoraV2ESP32`) | LilyGo T3 V1.6.1 (`LilyGoLoraESP32`) | LilyGo T3S3 (`LilyGoT3S3`)
+
+4+h| Radio SX1276 (bus SPI)
+| SCK | 5 | 5 | 5
+| MISO | 19 | 19 | 3
+| MOSI | 27 | 27 | 6
+| CS / NSS | 18 | 18 | 7
+| RESET | 14 | 14 | 8
+| DIO0 | 26 | 26 | 9
+| DIO1 | 35 | 33 | 33
+| DIO2 | 34 | 32 | 34
+
+4+h| Écran OLED (bus I2C)
+| SDA | 4 | 21 | 18
+| SCL | 15 | 22 | 17
+| RESET écran | 16 | – | –
+
+4+h| Divers
+| LED | 25 | 25 | 37
+|===
+
+TIP: Pour la T3S3, les valeurs viennent de la https://wiki.lilygo.cc/get_started/en/LoRa_GPS/T3S3/T3S3.html[documentation officielle LilyGo] (variantes SX1276/SX1278).
+Si votre T3S3 n'a pas d'écran, désactivez `SSD1306_DISPLAY` (voir xref:configuration-avancee.adoc[]).

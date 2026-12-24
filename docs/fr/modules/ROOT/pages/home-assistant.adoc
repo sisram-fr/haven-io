@@ -1,0 +1,122 @@
+= Home Assistant et MQTT
+:description: Intégrer {project-name} à Home Assistant par MQTT.
+
+{project-name} dialogue avec Home Assistant par *MQTT*, un système de messagerie très utilisé en domotique.
+Une fois configurée, la carte *se déclare toute seule* : vos volets apparaissent dans Home Assistant, sans rien écrire en YAML.
+
+== Avant de commencer
+
+Il vous faut un *serveur MQTT* (on dit aussi « broker »).
+Le plus simple : l'add-on *Mosquitto broker* de Home Assistant.
+
+. Dans Home Assistant : *Réglages → Modules complémentaires → Boutique*, installez *Mosquitto broker* et démarrez-le.
+. Créez un utilisateur Home Assistant dédié (par exemple `mqtt`) : c'est avec lui que la carte se connectera.
+. Vérifiez que l'intégration *MQTT* est bien active dans *Réglages → Appareils et services*.
+
+== Configurer la carte
+
+Dans l'interface web : *Réglages → Intégration → MQTT*.
+
+[cols="1,3,1",options="header"]
+|===
+| Champ | Quoi mettre | Par défaut
+
+| Serveur | L'adresse IP de Home Assistant (ou du broker) | –
+| Port | Le port MQTT | `1883`
+| Utilisateur | L'utilisateur MQTT créé plus haut | `mosquitto`
+| Mot de passe | Son mot de passe | –
+| Client ID | Le nom de la carte auprès du broker | `{mqtt-client-id}`
+| Topic Discovery | Le préfixe de découverte de Home Assistant | `homeassistant`
+|===
+
+Cliquez sur *Mettre à jour*.
+Après quelques secondes, vos volets apparaissent dans *Réglages → Appareils et services → MQTT*.
+
+TIP: Les réglages MQTT sont conservés après une coupure de courant (versions d'août/septembre 2025 et suivantes).
+
+NOTE: Vérifiez les journaux de Mosquitto en cas de problème : ils indiquent si l'utilisateur ou le mot de passe est refusé.
+
+== Ce qui apparaît dans Home Assistant
+
+Chaque volet devient un *appareil* séparé, avec :
+
+* une entité *volet* (`cover`) : ouvrir, fermer, arrêter, choisir une position de 0 à 100 % ;
+* une entité *nombre* « temps de course » : pour régler le temps d'ouverture depuis Home Assistant ;
+* trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
+
+La passerelle elle-même apparaît comme l'appareil *{gateway-name}*.
+Elle indique la version de firmware disponible et si une *mise à jour* existe.
+Elle a aussi une entité *événement* « IOHC Radio Log » : chaque trame radio reçue ou envoyée y apparaît (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, avec l'adresse d'origine et la commande).
+Utile pour vérifier qu'un appui sur une télécommande est bien entendu, ou pour déclencher une automatisation.
+Les mêmes informations sont publiées sur le topic MQTT `havenio/log`.
+
+Si la carte s'éteint ou perd le réseau, tous les volets passent en *indisponible* dans Home Assistant.
+
+== Ce qui se passe quand vous ouvrez un volet
+
+[source,mermaid]
+.Un ordre depuis Home Assistant
+----
+sequenceDiagram
+  participant HA as Home Assistant
+  participant MQ as Broker MQTT
+  participant C as Carte
+  participant V as Volet
+  HA->>MQ: havenio/ID/set = OPEN
+  MQ->>C: OPEN
+  C->>V: ordre radio io-homecontrol
+  C->>MQ: state = OPENING
+  loop chaque seconde, pendant le temps de course
+    C->>MQ: position = 10, 20, 30…
+  end
+  C->>MQ: state = open, position = 100
+  MQ->>HA: le volet est ouvert
+----
+
+La position est *estimée* à partir du temps de course : le volet ne renvoie pas sa position réelle.
+
+== Bon à savoir
+
+* *Position* : `0` = fermé, `100` = ouvert.
+* Pendant un mouvement, la position est envoyée *chaque seconde*.
+L'état passe par « en ouverture » / « en fermeture », puis « ouvert » / « fermé ».
+* Pour que ces états soient justes, réglez bien le xref:appairage-volets.adoc#temps-de-course[temps de course] de chaque volet.
+* Pour que les ordres donnés avec la télécommande d'origine soient vus, xref:telecommandes.adoc[liez vos télécommandes].
+* Plusieurs volets en même temps ? Oui : utilisez une automatisation ou une scène Home Assistant.
+
+== Pour aller plus loin : les topics MQTT
+
+Vous pouvez aussi piloter les volets avec n'importe quel outil MQTT.
+Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exemple `B60D1A`).
+
+[cols="2,1,3",options="header"]
+|===
+| Topic | Sens | Contenu
+
+| `havenio/<id>/set` | vers la carte | `OPEN`, `CLOSE` ou `STOP`
+| `havenio/<id>/position/set` | vers la carte | Position de `0` (fermé) à `100` (ouvert)
+| `havenio/<id>/absolute/set` | vers la carte | Position « brute » du volet : `0` = ouvert, `100` = fermé (sens inversé !)
+| `havenio/<id>/pair`, `/add`, `/remove` | vers la carte | `PRESS` : lance l'appairage, l'association ou la dissociation
+| `havenio/<id>/state` | depuis la carte | `open`, `closed`, `OPENING`, `CLOSING`, `STOP`…
+| `havenio/<id>/position` | depuis la carte | Position actuelle estimée
+| `havenio/status` | depuis la carte | `online` (envoyé chaque minute) ou `offline` (si la carte disparaît)
+| `havenio/info/version/latest` | depuis la carte | Dernière version de firmware publiée
+| `havenio/info/version/update_available` | depuis la carte | Une mise à jour est-elle disponible ?
+|===
+
+NOTE: Le début des topics (`havenio`) et des identifiants Home Assistant (`havenio_`) se règle dans `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choisissez-le *avant* la première installation : le changer ensuite crée de nouvelles entités dans Home Assistant.
+
+
+.Exemple de message de découverte envoyé par la carte
+[%collapsible]
+====
+[source,json]
+----
+{"name":"IZY1","command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
+ "position_topic":"havenio/B60D1A/position","set_position_topic":"havenio/B60D1A/position/set",
+ "unique_id":"havenio_B60D1A","payload_open":"OPEN","payload_close":"CLOSE","payload_stop":"STOP",
+ "device_class":"blind","availability_topic":"havenio/status"}
+----
+
+Les boutons sont déclarés sur `homeassistant/button/<id>_pair/config`, `<id>_add/config` et `<id>_remove/config`.
+====

@@ -1,0 +1,78 @@
+= {project-name}: control your io-homecontrol blinds with an ESP32
+:description: English documentation for the {project-name} project (io-homecontrol for ESP32).
+
+image::logo.svg[{project-name} logo,80,float=right]
+
+{project-name} is a small do-it-yourself box.
+It lets you control *io-homecontrol roller shutters, blinds and screens* (Somfy, Velux, Sauter, Atlantic, Thermor…) from:
+
+* a *web page* on your local network;
+* *Home Assistant*, through MQTT.
+
+The box is an *ESP32* board with an *SX1276* radio chip (868 MHz).
+It "speaks" the same radio language as your original remotes.
+
+== How it works
+
+[source,mermaid,subs="attributes+"]
+.Overview
+----
+flowchart LR
+  subgraph HOME["At home"]
+    T["Original<br/>remote"]
+    V["io-homecontrol blinds,<br/>shutters, screens"]
+    subgraph BOX["ESP32 + SX1276 board"]
+      FW["Firmware<br/>868 MHz radio"]
+      WEB["Web interface<br/>http://{mdns-host}"]
+    end
+    HA["Home Assistant<br/>+ MQTT broker"]
+    NAV["Browser<br/>PC / phone"]
+  end
+  T -->|"io-homecontrol radio"| V
+  T -.listens.-> FW
+  FW -->|"io-homecontrol radio"| V
+  NAV -->|"Wi-Fi"| WEB
+  HA <-->|"MQTT"| FW
+----
+
+* The board sends commands to the blinds *by radio*, exactly like a remote.
+* It also *listens* to your remotes, to know when a blind moves.
+* You control it from a *browser* or from *Home Assistant*.
+
+== What you can do
+
+* Open, close or stop a blind, or send it to an exact position (for example 40%).
+* See the estimated position of the blind while it moves.
+* Add the box as an extra remote for your blinds (pairing).
+* Also follow the commands given with your physical remotes.
+* Get everything automatically in Home Assistant.
+
+== The 5 steps
+
+. *Buy a supported board*: see xref:materiel.adoc[].
+. *Install the software* (the "firmware") on the board: see xref:installation.adoc[].
+. *Connect the board to your Wi-Fi*: see xref:premier-demarrage.adoc[].
+. *Pair your blinds* from the web interface: see xref:appairage-volets.adoc[].
+. *Connect Home Assistant* (optional): see xref:home-assistant.adoc[].
+
+TIP: New to this? Follow the pages in the order of the left menu.
+Each page explains one thing, step by step.
+
+== Read this first
+
+WARNING: This project is provided *as is*, for educational and testing purposes, without any warranty.
+The authors are not responsible for any misuse or damage.
+
+* The project focuses on *1W* devices ("one-way": blinds and screens controlled by a simple remote).
+The *2W* part ("two-way": heaters, boilers…) exists but is considered *unstable*.
+* The web interface has *no password and no HTTPS*.
+It is meant for use on your local network only.
+
+== Where the project comes from
+
+{project-name} is a xref:fork.adoc[fork] of {upstream-url}[MiOpen.IO ({upstream-name})], which itself builds on the work of:
+
+* https://github.com/Velocet/iown-homecontrol[Velocet/iown-homecontrol]: documentation of the io-homecontrol protocol;
+* https://github.com/cridp/iown-homecontrol-esp32sx1276[cridp/iown-homecontrol-esp32sx1276]: the original ESP32 code.
+
+This documentation is based on the repository README and the {wiki-url}[upstream project wiki].

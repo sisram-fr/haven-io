@@ -1,0 +1,33 @@
+{
+  "name": "haven-io-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interface web de Haven-io (Preact + Tailwind + Vite). Le résultat compressé va dans firmware/data/web_interface_data.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "mock": "node mock/server.mjs",
+    "preview": "npm run build && npm run mock",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "lucide-preact": "^1.96.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "~9.39.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@tailwindcss/vite": "^4.3.5",
+    "eslint": "~9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

@@ -1,0 +1,84 @@
+= API HTTP
+:description: Les adresses HTTP utilisées par l'interface web de {project-name}.
+
+L'interface web dialogue avec la carte par une petite *API HTTP* (réponses en JSON).
+Vous pouvez l'utiliser dans vos propres scripts.
+Les exemples supposent que la carte répond à `http://{mdns-host}`.
+
+WARNING: Cette API n'a *aucune protection* (ni mot de passe, ni HTTPS).
+Ne l'exposez jamais sur Internet.
+
+== Piloter un volet
+
+[source,shell,subs="attributes+"]
+----
+# Ouvrir le volet d'identifiant b60d1a (actions : open, close, stop)
+curl -X POST http://{mdns-host}/api/action \
+     -H "Content-Type: application/json" \
+     -d '{"deviceId":"b60d1a","action":"open"}'
+
+# Envoyer une commande de la console, ici aller à 40 %
+curl -X POST http://{mdns-host}/api/command \
+     -H "Content-Type: application/json" \
+     -d '{"deviceId":"b60d1a","command":"position 40"}'
+----
+
+Avec `/api/command`, si `deviceId` est donné, la description du volet est insérée automatiquement après le nom de la commande.
+Voir xref:commandes.adoc[].
+
+== Liste des adresses
+
+[cols="1,2,3",options="header"]
+|===
+| Méthode | Adresse | Rôle
+
+| GET | `/api/info` | Version du firmware
+| GET | `/api/devices` | Liste des volets
+| GET | `/api/remotes` | Liste des télécommandes
+| GET | `/api/logs` | Derniers journaux
+| GET | `/api/lastaddr` | Dernière adresse radio reçue
+| POST | `/api/action` | Ouvrir / fermer / arrêter un volet
+| POST | `/api/command` | Exécuter une commande de la console
+| GET / POST | `/api/wifi` | Lire / changer le Wi-Fi
+| GET | `/api/wifi-scan` | Rechercher les réseaux Wi-Fi
+| GET / POST | `/api/network` | Lire / changer les réglages réseau
+| GET / POST | `/api/fallback` | Lire / changer le mode secours
+| GET / POST | `/api/mqtt` | Lire / changer MQTT
+| GET / POST | `/api/display` | Lire / changer l'écran
+| GET / POST | `/api/syslog` | Lire / changer syslog
+| POST | `/api/syslog/test` | Envoyer un message syslog d'essai
+| POST | `/api/firmware` | Envoyer un firmware (fichier `.bin`)
+| POST | `/api/filesystem` | Envoyer un système de fichiers (fichier `.bin`)
+| GET | `/api/download/devices` | Télécharger `1W.json`
+| GET | `/api/download/remotes` | Télécharger `RemoteMap.json`
+| POST | `/api/upload/devices` | Restaurer `1W.json`
+| POST | `/api/upload/remotes` | Restaurer `RemoteMap.json`
+|===
+
+[#mode-configuration]
+== En mode configuration (réseau `{setup-ap}`)
+
+Quand la carte ouvre son réseau de configuration `{setup-ap}` (adresse `192.168.4.1`), ce réseau n'a pas de mot de passe.
+Pour la sécurité, les appareils connectés à *ce réseau* n'ont accès qu'à :
+
+* la page `/setup.html` et ses fichiers (`/a/…` : scripts, style, police) ;
+* `/api/wifi`, `/api/wifi-scan`, `/api/network` et `/api/info`.
+
+Les autres adresses de l'API répondent `403`, et les autres pages renvoient vers `/setup.html`.
+Depuis votre réseau habituel, toute l'API reste disponible.
+
+Après `POST /api/wifi` en mode configuration, la carte enregistre le réseau, répond, puis redémarre au bout de 3 secondes.
+
+== Événements en direct (WebSocket)
+
+L'adresse `ws://{mdns-host}/ws` envoie des messages JSON en direct :
+
+[cols="1,3",options="header"]
+|===
+| `type` | Contenu
+
+| `log` | Une ligne de journal (`message`)
+| `position` | La position d'un volet (`id`, `position`)
+| `lastaddr` | La dernière adresse reçue (`address`)
+| `init` | La liste des volets a changé
+|===

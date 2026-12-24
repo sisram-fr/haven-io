@@ -1,0 +1,50 @@
+= Help and community
+:description: Where to get help with {project-name}.
+
+[cols="1,3",options="header"]
+|===
+| Where | What for
+
+| {discord-url}[Upstream project's Discord] | Ask a question, share feedback, become a tester of development versions (open a ticket on Discord).
+| {issues-url}[GitHub Issues] | Report a bug or suggest a feature.
+| {wiki-url}[Upstream project's wiki] | The community guide, in English and Dutch.
+| {releases-url}[Releases] | Download versions and read their changes.
+|===
+
+NOTE: The project is maintained by volunteers in their spare time.
+The author provides *no support* for the original 1W part or for the 2W part.
+
+For an effective help request, prepare the information listed in xref:depannage.adoc#avant-aide[Before asking for help].
+
+[#contribuer]
+== Contributing
+
+Contributions are welcome: bug reports, ideas, code, translations.
+
+. Report a bug or suggest an idea in the {issues-url}[issues].
+. For a change: fork the repository, create a branch, then open a *pull request*.
+. Before sending it, check that everything builds:
++
+[source,shell]
+----
+cd firmware && pio test -e native && pio run   # tests and the 3 boards
+cd web && npm run lint && npm run build        # web interface (check + build)
+----
++
+The same check runs automatically on GitHub (*CI* workflow) for every *pull request*.
+. A visible change? Update the documentation (French *and* English, same file names in `docs/fr` and `docs/en`) and add a line to `CHANGELOG.md`.
+. Never put a password, key or token in the code: everything is public, including in the `.bin` files.
+
+Interface translations are in `web/src/i18n/`: one language per file; French (`fr.js`) is the reference and holds every text.
+To add a language, copy `en.js`, translate it, then add it to `web/src/i18n/index.js`.
+
+== Supporting the project
+
+* https://buymeacoffee.com/dyna_mite[Buy the authors a coffee]
+* Improve this documentation: the pages are in the repository's `docs/` folder (`docs/fr` and `docs/en`).
+
+== License
+
+The code is released under the *Apache 2.0* license (see the `LICENSE` file).
+The sqidram logo belongs to sqidram.
+The upstream MiOpen.IO project has its own logo (© 2025 djbenbe, licensed under https://creativecommons.org/licenses/by-nc-nd/4.0/[CC BY-NC-ND 4.0]), which is not used here.

@@ -1,0 +1,238 @@
+= Installation guide
+:description: Install the {project-name} firmware on an ESP32 board.
+
+Installing {project-name} means copying two things to the board:
+
+* the *firmware*: the program that runs the board;
+* the *filesystem*: the web interface and the configuration files (list of blinds and remotes).
+
+There are two ways to do it. Pick *only one*.
+
+[cols="1,2,2",options="header"]
+|===
+| | Method A: ready-made file | Method B: build with PlatformIO
+
+| For whom?
+| Everyone. *Recommended for beginners.*
+| People who want to change the code or the configuration.
+
+| Software
+| Chrome or Edge browser, *or* the `esptool` tool
+| VS Code + PlatformIO extension
+
+| Time
+| 5 minutes
+| 20 to 30 minutes the first time
+|===
+
+[#methode-a]
+== Method A: install a ready-made file
+
+=== 1. Download the right file
+
+. Open the project's {releases-url}[Releases page].
+. Pick the latest version.
+. Download the *full* file for your board:
++
+[cols="2,2",options="header"]
+|===
+| Your board | File to download
+
+| Heltec WiFi LoRa 32 V2 | `HeltecLoraV2ESP32.bin`
+| LilyGo LoRa32 T3 V1.6.1 | `LilyGoLoraESP32.bin`
+| LilyGo T3S3 | `LilyGoT3S3.bin`
+|===
+
+NOTE: The files without a suffix (`HeltecLoraV2ESP32.bin`…) contain *everything*: firmware and filesystem.
+The `…_firmware.bin` and `…_filesystem.bin` files are for xref:mises-a-jour.adoc[updates].
+
+=== 2. Plug in the board
+
+. Connect the board to the computer with the USB cable.
+. If the computer does not see the board, install the USB-serial driver.
+Depending on the board, it is the *CP210x* (Silicon Labs) or *CH340/CH9102* driver.
+
+=== 3. Copy the file to the board
+
+The easiest way: with a web browser.
+
+. Open https://web.esphome.io in *Chrome* or *Edge* (Firefox cannot talk to USB ports).
+. Click *Connect*, then choose your board's port.
+. Click *Install*, then choose the downloaded `.bin` file.
+. Wait until it finishes (1 to 2 minutes). Do not unplug the board during the copy.
+
+.Command-line alternative, with esptool
+[%collapsible]
+====
+Install esptool (requires Python):
+
+[source,shell]
+----
+pip install esptool
+----
+
+Then, replacing `COM3` with your port (`/dev/ttyUSB0` on Linux):
+
+[source,shell]
+----
+# Heltec V2 or LilyGo T3 V1.6.1 (ESP32 chip)
+esptool --chip esp32 --port COM3 write-flash 0x0 HeltecLoraV2ESP32.bin
+
+# LilyGo T3S3 (ESP32-S3 chip)
+esptool --chip esp32s3 --port COM3 write-flash 0x0 LilyGoT3S3.bin
+----
+
+The full file is always written at address `0x0`.
+With an older esptool, the command is `write_flash` instead of `write-flash`.
+====
+
+Done. Go on to the xref:premier-demarrage.adoc[first boot].
+
+[#methode-b]
+== Method B: build with PlatformIO
+
+=== 1. Install the tools
+
+. Install https://code.visualstudio.com/[Visual Studio Code].
+. In VS Code, install the https://platformio.org/install/ide?install=vscode[PlatformIO IDE] extension.
+. Install https://git-scm.com/[Git] if you do not have it.
+
+=== 2. Get the code
+
+[source,shell,subs="attributes+"]
+----
+git clone {repo-url}
+----
+
+Then, in VS Code: *File → Open Folder…* and open the `haven-io/firmware` folder (the PlatformIO project is in this subfolder).
+
+.Repository layout
+[cols="1,3"]
+|===
+| `firmware/` | The board firmware (PlatformIO project): `src/` (code grouped by topic: `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `include/` (settings), `data/` (content of the board's memory), `test/`.
+| `web/` | The web interface (Preact + Tailwind). See <<interface-web>>.
+| `docs/` | This documentation (Antora).
+|===
+
+=== 3. Choose your board
+
+The `firmware/platformio.ini` file defines one *environment* per board:
+
+* `HeltecLoraV2ESP32`;
+* `LilyGoLoraESP32`;
+* `LilyGoT3S3`.
+
+WARNING: *On Windows, `LilyGoT3S3` does not build* (error `CreateProcess: No such file or directory`).
+It is not a code bug: the compiler command for the ESP32-S3 is longer than Windows accepts.
+Build this board on Linux, for example in *WSL* (Ubuntu): see <<wsl>>.
+The other two boards build on Windows.
+
+In the VS Code bottom bar, click the environment selector and pick your board.
+
+TIP: If your board has *no OLED screen*, open `firmware/include/user_config.h` and comment out the `#define SSD1306_DISPLAY` line.
+See xref:configuration-avancee.adoc[].
+
+=== 4. Upload the firmware
+
+In the PlatformIO panel (ant icon):
+
+. *Build*: compiles the firmware.
+. *Upload*: sends it to the board.
+
+=== 5. Upload the filesystem
+
+Still in the PlatformIO panel, under *Platform*:
+
+. *Build Filesystem Image*;
+. *Upload Filesystem Image*.
+
+IMPORTANT: Without this step, the board has *no web interface* and *no list of blinds*.
+Do it again every time you change a file in the `firmware/data/` folder or the web interface.
+
+.The same steps on the command line
+[%collapsible]
+====
+[source,shell]
+----
+# From the firmware/ folder. Replace HeltecLoraV2ESP32 with your environment
+cd firmware
+pio run -e HeltecLoraV2ESP32 -t upload      # firmware
+pio run -e HeltecLoraV2ESP32 -t uploadfs    # filesystem
+pio device monitor -b 115200               # see the board's messages
+----
+====
+
+NOTE: The `firmware/data/` folder is copied as-is into the board's filesystem.
+In {project-name}, `1W.json` and `RemoteMap.json` ship *empty* (`{}`): the board starts with no blinds.
+
+[#wsl]
+=== Build on Linux with WSL
+
+Useful on Windows for `LilyGoT3S3`, and to get exactly the same result as GitHub.
+
+. Install the tools once in Ubuntu (WSL):
++
+[source,shell]
+----
+sudo apt install python3-venv
+python3 -m venv ~/.pio-venv
+~/.pio-venv/bin/pip install platformio
+----
+. Copy the project into your Linux folder (building there is much faster than on `/mnt/c` or `/mnt/d`), then build:
++
+[source,shell]
+----
+cp -r /mnt/d/path/to/haven-io ~/haven-io
+cd ~/haven-io/firmware
+~/.pio-venv/bin/pio run                       # all 3 boards
+~/.pio-venv/bin/pio run -e LilyGoT3S3 -t buildfs   # filesystem
+----
+. The resulting files are in `firmware/.pio/build/<board>/` (`firmware.bin`, `littlefs.bin`).
+Flash them with xref:installation.adoc#methode-a[method A] (browser), or through the web interface (xref:mises-a-jour.adoc[]).
+
+[#versions]
+=== Tool versions
+
+`firmware/platformio.ini` *pins* the versions: `espressif32@7.0.1` (Arduino 2.0.17) and the libraries.
+Do not move to a newer `espressif32`: from 7.1.0 (Arduino 3.x), the build fails (`mbedtls/aes.h` not found).
+
+[#tests]
+=== Run the automated tests
+
+Tests check, on your PC and without a board, the most sensitive calculations: AES encryption, frame check (CRC), 1W command signature and blind position estimate.
+You need a C++ compiler (`g++`): on Windows, use WSL.
+
+[source,bash]
+----
+sudo apt install g++      # only once
+cd firmware
+pio test -e native
+----
+
+The expected output ends with `14 test cases: 14 succeeded`.
+These tests also run automatically in GitHub Actions, before each build.
+
+[#interface-web]
+=== Rebuild the web interface
+
+The web interface is written with *Preact* and *Tailwind CSS* in the `web/` folder.
+The `firmware/data/web_interface_data/` folder holds the *already built and compressed* result (`.gz`): you only need this step if you change the interface.
+
+You need *Node.js 20.19 or newer* (https://nodejs.org).
+
+[source,bash]
+----
+cd web
+npm install        # only once
+npm run build      # writes firmware/data/web_interface_data/
+npm run mock       # optional: test on http://localhost:8080 without a board
+----
+
+Then send the filesystem to the board again (step 5 of method B).
+
+TIP: `npm run dev` opens the interface on your PC (http://localhost:5173) and reloads on every change.
+API calls are forwarded to the board: `HAVEN_DEVICE=http://192.168.1.50 npm run dev` (use your board's address).
+
+GitHub Actions rebuilds the interface for every published release.
+
+Next step: xref:premier-demarrage.adoc[].

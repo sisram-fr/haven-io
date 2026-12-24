@@ -1,0 +1,10 @@
+<footer class="footer">
+{{#if (eq page.version 'en')}}
+  <p>{{site.keys.projectName}} documentation · fork of <a href="{{site.keys.upstreamUrl}}">{{site.keys.upstreamName}}</a> · source: <code>docs/</code> folder · code licensed under Apache 2.0, provided "as is", without warranty</p>
+{{else}}
+  <p>Documentation {{site.keys.projectName}} · fork de <a href="{{site.keys.upstreamUrl}}">{{site.keys.upstreamName}}</a> · source : dossier <code>docs/</code> · code sous licence Apache 2.0, fourni « tel quel », sans garantie</p>
+{{/if}}
+{{#if site.keys.signature}}
+  <p class="signature"><small>{{#if (eq page.version 'en')}}Maintained by{{else}}Maintenu par{{/if}}</small><b>s<span class="q">q</span>id<span class="ram">ram</span></b></p>
+{{/if}}
+</footer>

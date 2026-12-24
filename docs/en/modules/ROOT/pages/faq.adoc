@@ -1,0 +1,36 @@
+= FAQ
+:description: The most frequently asked questions about {project-name}.
+
+[qanda]
+Does the Heltec V3 work?::
+No. The Heltec V3 uses an *SX1262* radio chip, which is not supported.
+Get a *Heltec V2* or a *LilyGo T3 V1.6.1* (SX1276 chip, 868 MHz).
+
+Do my original remotes keep working?::
+Yes. The board is added *in addition to* your remotes, it does not replace them.
+
+Do I need physical access to the blinds to pair them?::
+No. Pairing is done with the original remote (PROG button).
+You only need to see the blind move.
+
+Can I control several blinds at once?::
+Yes, with a Home Assistant automation or scene.
+Set the travel time of each blind correctly.
+
+Are solar screens and blinds supported?::
+Yes, with improved timing compared to the original project.
+
+What about heaters, boilers and thermostats (Atlantic, Thermor, Sauter)?::
+These are *2W* devices. Some commands exist (`setTemp`, `setMode`…), but this part is *unstable* and is not the main goal of the project.
+
+Can I reach the interface from outside my home?::
+*Never* put the board directly on the Internet: the interface has no password and no HTTPS.
+Go through Home Assistant (and its remote access), or through a VPN.
+
+Is Home Assistant required?::
+No. The web interface is enough to control your blinds.
+Any other MQTT-compatible home automation system can also be used.
+
+Where are my blinds stored?::
+In the `1W.json` file, in the board's memory.
+Remember to back it up (see xref:mises-a-jour.adoc[]).

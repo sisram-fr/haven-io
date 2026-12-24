@@ -1,0 +1,56 @@
+/* haven-io : style de l'interface, d'après la charte graphique sqidram
+   (fond sombre slate, bleu #0084CB, accent ciel #38BDF8, indigo #818CF8, police Plus Jakarta Sans). */
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("./assets/jakarta.woff2") format("woff2-variations");
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-brand: #0084cb;
+  --color-brand-dark: #026fa8;
+  --color-sky-accent: #38bdf8;
+  --color-indigo-glass: #818cf8;
+  --color-slate-dark: #0f172a;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-white; }
+  button, select, input[type="checkbox"] { cursor: pointer; }
+  button:disabled { cursor: default; }
+}
+
+/* Panneau « verre » de la charte */
+@utility glass { @apply border border-slate-200 bg-white/80 backdrop-blur-xl dark:border-white/5 dark:bg-slate-900/60; }
+@utility card { @apply glass rounded-3xl p-5 shadow-sm; }
+@utility card-title { @apply mb-4 flex items-center gap-2 text-base font-bold tracking-tight; }
+@utility label { @apply mb-1.5 mt-3 block text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400; }
+@utility input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition
+           placeholder:text-slate-400 focus:border-sky-accent focus:ring-2 focus:ring-sky-accent/30
+           dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500;
+  }
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition
+           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-accent disabled:opacity-50;
+  }
+@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-accent; }
+@utility btn-ghost {
+    @apply btn border border-slate-200 bg-white text-slate-700 hover:border-sky-accent hover:text-brand
+           dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:text-sky-accent;
+  }
+@utility btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-500; }
+@utility icon-btn {
+    @apply inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-brand
+           dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-sky-accent;
+  }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300; }
+@utility mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

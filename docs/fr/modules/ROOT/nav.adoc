@@ -1,0 +1,26 @@
+* xref:index.adoc[Accueil]
+* Bien démarrer
+** xref:materiel.adoc[Matériel compatible]
+** xref:installation.adoc[Guide d'installation]
+** xref:premier-demarrage.adoc[Premier démarrage et Wi-Fi]
+* Utilisation
+** xref:interface-web.adoc[L'interface web]
+** xref:appairage-volets.adoc[Appairer un volet]
+** xref:telecommandes.adoc[Lier une télécommande]
+** xref:home-assistant.adoc[Home Assistant et MQTT]
+* Entretien
+** xref:mises-a-jour.adoc[Mises à jour et sauvegardes]
+** xref:depannage.adoc[Dépannage]
+** xref:faq.adoc[Questions fréquentes]
+* Référence
+** xref:configuration-avancee.adoc[Configuration avancée]
+** xref:commandes.adoc[Commandes de la console]
+** xref:brochage.adoc[Brochage des cartes]
+** xref:api.adoc[API HTTP]
+* Le fork
+** xref:fork.adoc[À propos de ce fork]
+** xref:personnaliser-fork.adoc[Personnaliser le fork]
+** xref:publier-fork.adoc[Mettre le fork en ligne]
+** xref:suivre-upstream.adoc[Suivre le projet d'origine]
+** xref:documentation.adoc[Cette documentation]
+* xref:communaute.adoc[Aide et communauté]

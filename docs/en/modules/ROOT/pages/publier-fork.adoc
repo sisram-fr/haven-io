@@ -1,0 +1,197 @@
+= Putting the fork on GitHub
+:description: Create the repository, set up GitHub Actions, secrets and the fork's first release.
+
+This page explains how to put {project-name} on GitHub and publish its releases automatically.
+To do *once*.
+
+[source,mermaid,subs="attributes+"]
+.The steps
+----
+flowchart LR
+  A["1. Create the fork<br/>on GitHub"] --> B["2. Push<br/>the changed code"]
+  B --> C["3. Enable<br/>GitHub Actions"]
+  C --> D["4. Check<br/>the settings"]
+  D --> E["5. Publish<br/>v1.0.0"]
+  E --> F["Releases<br/>{repo-url}"]
+----
+
+== Secrets: none to create
+
+[cols="2,1,3",options="header"]
+|===
+| Secret | To create? | Explanation
+
+| `GITHUB_TOKEN`
+| *No*
+| Provided *automatically* by GitHub on each workflow run.
+It is used to create the release, compute its number and generate the changelog.
+
+| Wi-Fi password
+| *No*
+| Entered on the board at first boot (`{setup-ap}` network), never in the code.
+
+| MQTT credentials
+| *No*
+| Entered in the web interface (*Settings → Integration → MQTT*), kept in the board's memory.
+
+| `SYSLOG_SECRET`
+| *No*
+| Empty in {project-name}. Only fill it in if *your* syslog server requires a token (see <<syslog>>).
+|===
+
+IMPORTANT: *Never* put a password, key or token in the code, in `firmware/data/` or in `web/`: everything in the repository is public, and everything in the firmware can be read by anyone who downloads the `.bin` file.
+
+== 1. Create the fork on GitHub
+
+. Sign in to GitHub with an account that has rights on the `sisram-fr` organisation.
+. Open {upstream-url}[{upstream-name}] and click *Fork*.
+. *Owner*: `sisram-fr`. *Repository name*: `haven-io`.
+. Untick *Copy the master branch only* if you also want the other branches (not needed).
+. Click *Create fork*.
+
+TIP: Using the *Fork* button (rather than creating an empty repository) shows the link to the upstream project on GitHub.
+Since {project-name} is reorganised, the *Sync fork* button will not be used: upstream fixes are ported by hand (see xref:suivre-upstream.adoc[]).
+
+== 2. Push the code
+
+The {project-name} working folder is not a Git repository, and its layout is completely different from the original.
+So *all* the fork content is replaced by the project:
+
+[source,shell,subs="attributes+"]
+----
+git clone {repo-url}.git haven-io-git
+cd haven-io-git
+git rm -r -q .        # removes the old layout (src/, include/, extras/…)
+----
+
+Then copy the *whole* working folder into `haven-io-git`, *except* generated folders: `.git`, `node_modules`, `.pio`, `docs/build`.
+On Windows, for example:
+
+[source,shell]
+----
+robocopy D:\path\to\haven-io . /E /XD .git node_modules .pio build
+----
+
+Then:
+
+[source,shell]
+----
+git add -A
+git status                 # check: firmware/, web/, docs/, .github/, README.md, LICENSE…
+git commit -m "Haven-io: reorganised project (firmware/, web/, docs/)"
+git push
+----
+
+NOTE: The root `.gitignore` file already excludes generated folders: even if copied by mistake, they are not pushed to GitHub.
+
+== 3. Enable GitHub Actions
+
+On a fork, GitHub *disables* workflows by default.
+
+. Open the repository's *Actions* tab.
+. Click *I understand my workflows, go ahead and enable them*.
+
+The repository has three workflows, in `.github/workflows/`:
+
+[cols="2,2,3",options="header"]
+|===
+| Workflow | When | What it does
+
+| `ci.yml` (*CI*)
+| Every push and every *pull request*
+| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 14 tests on a PC, build of the 3 boards, documentation build.
+Nothing is published.
+
+| `pages.yml` (*Documentation (GitHub Pages)*)
+| Push to `develop` (default branch) that changes `docs/`, or manual run
+| Builds the documentation and publishes it at `https://sisram-fr.github.io/haven-io/`.
+
+| `build_and_release.yml` (*Build and Release*)
+| `v…` tag, or manual run
+| Builds the 3 boards and publishes a release (see <<publier-version,step 5>>).
+|===
+
+cppcheck only fails on *real errors* (invalid pointer, overflow…).
+Its other remarks (warnings, performance) are shown in yellow in the workflow summary, without making it fail.
+
+== 4. Check the repository settings
+
+In *Settings → Actions → General*:
+
+[cols="2,2,3",options="header"]
+|===
+| Setting | Value | Why
+
+| *Actions permissions*
+| *Allow all actions and reusable workflows*
+| The workflow uses external actions (`n-vr/setup-platformio-action`, `alexvingg/next-release-tag`, `janheinrichmerker/action-github-changelog-generator`, `softprops/action-gh-release`).
+If the organisation only allows GitHub's own actions, the build fails.
+
+| *Workflow permissions*
+| *Read and write permissions*
+| The workflow must create releases.
+It asks for it itself (`permissions: contents: write`), but if the `sisram-fr` organisation enforces read-only, the last step fails with a 403 error.
+|===
+
+NOTE: If the `sisram-fr` organisation locks these settings, they are changed in the organisation settings (*Organization settings → Actions → General*).
+
+For the documentation, in *Settings → Pages*:
+
+* *Source*: *GitHub Actions* (to do *once*, otherwise the `pages.yml` workflow fails at the "Publier" step).
+
+Optional but recommended, in *Settings → General* (or the gear next to *About*):
+
+* *Description*: "io-homecontrol gateway on ESP32 + SX1276…" (in English, like the README);
+* *Website*: `https://sisram-fr.github.io/haven-io/`;
+* *Issues*: ticked, so that the "Report a bug" link works.
+
+[#publier-version]
+== 5. Publish the first release
+
+A release is published *automatically* when you push a tag starting with `v`:
+
+[source,shell]
+----
+git tag v1.0.0
+git push origin v1.0.0
+----
+
+The workflow then builds the three boards and publishes on the Releases page, for each board:
+
+* the *full* file (`HeltecLoraV2ESP32.bin`…);
+* the *firmware* only (`…_firmware.bin`);
+* the *filesystem* only (`…_filesystem.bin`);
+* the changelog.
+
+The tag number becomes the firmware version (shown in the interface and in Home Assistant).
+
+[cols="2,3",options="header"]
+|===
+| How it is started | Result
+
+| `v…` tag pushed (`git push origin v1.0.0`)
+| *Normal* release, offered as an update to boards.
+
+| Started by hand (*Actions* tab → *Build and Release* → *Run workflow*)
+| *Pre-release* with an automatically computed number.
+It is *not* offered as an update to boards: handy for testing.
+|===
+
+TIP: Pick numbering specific to the fork, for example starting again from `v1.0.0`.
+The board reports an update as soon as its version *differs* from the latest published release: never reuse a number already published.
+
+[#syslog]
+== Special case: a token for your syslog server
+
+Some syslog servers (Graylog for example) reject messages that do not carry a token.
+The upstream project used this mechanism; {project-name} leaves it empty.
+
+If your server needs one, set the token in `firmware/include/user_config.h`:
+
+[source,cpp]
+----
+#define SYSLOG_SECRET "your-token"
+----
+
+Be aware that it will be *visible* in the public code and in the published `.bin` files.
+So it is not a real secret: choose a token that protects nothing else than message filtering.

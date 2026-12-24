@@ -1,0 +1,115 @@
+= Console commands
+:description: List of {project-name} text commands.
+
+The board understands *text commands*.
+You can type them:
+
+* in the *web interface console* (*Log* page);
+* in the PlatformIO *serial monitor* (speed `115200`), with the board plugged in over USB.
+
+TIP: In the web interface, the device chosen in the list is *added automatically* to the command.
+For example, blind "Living" selected + `position 40` is the same as typing `position Living 40` in the serial monitor.
+
+In the tables, `<blind>` is the blind's *description name* as found in `1W.json` (`description` field).
+
+== Controlling a blind (1W)
+
+[cols="2,3",options="header"]
+|===
+| Command | Effect
+
+| `open <blind>` | Open
+| `close <blind>` | Close
+| `stop <blind>` | Stop
+| `position <blind> <0-100>` | Go to a position (0 = closed, 100 = open)
+| `absolute <blind> <0-100>` | The blind's "raw" position (0 = open, 100 = closed)
+| `vent <blind>` | Ventilation position
+| `force <blind>` | Force opening
+| `mode1` … `mode4 <blind>` | Special modes of the blind
+|===
+
+== Managing blinds (1W)
+
+[cols="2,3",options="header"]
+|===
+| Command | Effect
+
+| `new1W <name>` | Create a blind (the name can contain spaces)
+| `edit1W <blind> <name>` | Rename a blind
+| `time1W <blind> <seconds>` | Set the travel time
+| `repeat1W <blind> <0\|1>` | Repeat the command if the blind does not respond (1 = yes)
+| `del1W <blind>` | Delete a blind
+| `list1W` | List the blinds
+| `pair <blind>` | Put the blind in pairing mode
+| `add <blind>` | Pair the board with the blind (as a remote)
+| `remove <blind>` | Unpair the board from the blind
+|===
+
+NOTE: `pair` and `remove` update the blind's `paired` field in `1W.json`.
+
+== Managing remotes
+
+[cols="2,3",options="header"]
+|===
+| Command | Effect
+
+| `newRemote <address> <name>` | Declare a remote (the name can contain spaces)
+| `editRemote <address> <name>` | Rename a remote
+| `linkRemote <address> <blind>` | Link a blind to the remote
+| `unlinkRemote <address> <blind>` | Remove the link
+| `delRemote <address>` | Delete the remote
+| `lastAddr` | Show the address of the last radio message received
+|===
+
+== Settings
+
+[cols="2,3",options="header"]
+|===
+| Command | Effect
+
+| `mqttIp <ip>` | MQTT server address
+| `mqttPort <port>` | MQTT server port
+| `mqttUser <user>` | MQTT user
+| `mqttPass <password>` | MQTT password
+| `mqttId <id>` | MQTT client ID
+| `mqttDiscovery <topic>` | Home Assistant discovery prefix
+| `wifiClear` | Forget the Wi-Fi and restart (the board reopens `{setup-ap}`)
+|===
+
+== Files and diagnostics
+
+[cols="2,3",options="header"]
+|===
+| Command | Effect
+
+| `help` | Show the list of commands
+| `ls` | List the board's files
+| `cat <file>` | Show a file
+| `rm <file>` | Delete a file (careful!)
+| `verbose` | Show more or fewer details about radio frames
+| `dump` | Show the radio chip registers
+|===
+
+[#commandes-2w]
+== 2W devices (experimental)
+
+These commands are for "two-way" devices (heaters, Sauter, Atlantic, Thermor water heaters…).
+
+WARNING: This part is *unstable*. Use it for testing only.
+
+[cols="2,3",options="header"]
+|===
+| Command | Effect
+
+| `powerOn` | Retrieve paired devices
+| `setTemp <7.0-28.0>` | Set the temperature (`0` = read the current temperature)
+| `setMode <auto\|prog\|manual\|off>` | Set the mode (`FF` = read the current mode)
+| `setPresence <on\|off>` | Presence
+| `setWindow <open\|close>` | Window open / closed
+| `midnight`, `associate` | Synchronise paired devices
+| `discovery` | Send a radio discovery
+| `getName` | Read a device's name
+| `scanMode`, `scanDump` | Scan, then show the result
+| `pairMode` | 2W pairing mode
+| `custom`, `custom60` | Test unknown commands
+|===

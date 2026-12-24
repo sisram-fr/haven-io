@@ -1,0 +1,60 @@
+<script src="{{{uiRootPath}}}/js/vendor/mermaid.min.js"></script>
+<script>
+  // Les blocs [source,mermaid] deviennent des schémas, dessinés par le navigateur.
+  // Ce script passe avant highlight.js, chargé ensuite.
+  (function () {
+    var codes = document.querySelectorAll('.doc code[data-lang="mermaid"]');
+    if (!codes.length || !window.mermaid) return;
+    codes.forEach(function (code) {
+      var block = code.closest('.listingblock');
+      var div = document.createElement('div');
+      div.className = 'mermaid';
+      div.textContent = code.textContent;
+      block.querySelector('.content').replaceWith(div);
+      block.classList.add('diagram');
+    });
+    window.mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      securityLevel: 'strict',
+      fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
+      themeVariables: {
+        fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
+        fontSize: '14px',
+        primaryColor: '#E0F2FE', primaryBorderColor: '#0084CB', primaryTextColor: '#0F172A',
+        secondaryColor: '#EEF2FF', secondaryBorderColor: '#818CF8',
+        tertiaryColor: '#F8FAFC', tertiaryBorderColor: '#CBD5E1',
+        lineColor: '#64748B', textColor: '#0F172A',
+        clusterBkg: '#F8FAFC', clusterBorder: '#CBD5E1', edgeLabelBackground: '#FFFFFF',
+        actorBkg: '#0F172A', actorTextColor: '#FFFFFF', actorBorder: '#0F172A', actorLineColor: '#94A3B8',
+        signalColor: '#334155', signalTextColor: '#0F172A',
+        noteBkgColor: '#E0F2FE', noteBorderColor: '#38BDF8',
+        activationBkgColor: '#BAE6FD', sequenceNumberColor: '#FFFFFF'
+      },
+      flowchart: { curve: 'basis', padding: 12 },
+      sequence: { mirrorActors: false }
+    });
+    window.mermaid.run({ querySelector: '.doc .listingblock.diagram .mermaid' });
+
+    // Clic sur un schéma : copie plein écran ; clic ou Échap pour refermer
+    document.addEventListener('click', function (e) {
+      var open = document.querySelector('.mermaid-zoom');
+      if (open) { open.remove(); return; }
+      var diagram = e.target.closest && e.target.closest('.doc .listingblock.diagram .mermaid');
+      if (!diagram || !diagram.querySelector('svg')) return;
+      var zoom = document.createElement('div');
+      zoom.className = 'mermaid-zoom';
+      zoom.appendChild(diagram.querySelector('svg').cloneNode(true));
+      document.body.appendChild(zoom);
+    });
+    document.addEventListener('keydown', function (e) {
+      var open = document.querySelector('.mermaid-zoom');
+      if (open && e.key === 'Escape') open.remove();
+    });
+  })();
+</script>
+<script id="site-script" src="{{{uiRootPath}}}/js/site.js" data-ui-root-path="{{{uiRootPath}}}"></script>
+<script async src="{{{uiRootPath}}}/js/vendor/highlight.js"></script>
+{{#if env.SITE_SEARCH_PROVIDER}}
+{{> search-scripts}}
+{{/if}}

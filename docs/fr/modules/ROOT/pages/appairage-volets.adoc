@@ -1,0 +1,77 @@
+= Appairer un volet
+:description: Ajouter {project-name} comme télécommande d'un volet ou d'un screen io-homecontrol.
+
+« Appairer », c'est apprendre au volet à obéir à la carte {project-name}, *en plus* de sa télécommande d'origine.
+Votre télécommande actuelle continue de fonctionner.
+
+== Ce qu'il vous faut
+
+* La carte {project-name} allumée, avec l'interface web ouverte.
+* La *télécommande d'origine* du volet, qui fonctionne déjà.
+* Être assez près du volet pour le voir bouger.
+
+== Étapes
+
+. *Créez le volet dans l'interface.*
+Page *Appareils*, cliquez sur *(+)*, donnez-lui un nom (par exemple « Salon »), validez.
+Le nom peut contenir des espaces.
+
+. *Ouvrez sa fiche.*
+Cliquez sur *Modifier* (crayon) sur la ligne du nouveau volet.
+
+. *Mettez le volet en mode appairage avec la télécommande d'origine.*
+Maintenez appuyé le *bouton de programmation* (« PROG »), le petit bouton au dos de la télécommande.
+Relâchez dès que le volet fait un *petit aller-retour* : il est en attente.
+
+. *Associez-le.*
+Dans la fiche du volet, cliquez sur *Associer*.
+Le volet fait de nouveau un petit aller-retour : c'est réussi.
+
+. *Testez* avec les boutons ▲ ■ ▼.
+
+[source,mermaid]
+.L'appairage en un coup d'œil
+----
+sequenceDiagram
+  actor U as Vous
+  participant T as Télécommande d'origine
+  participant V as Volet
+  participant C as Carte
+  U->>C: (+) créer le volet
+  U->>T: appui long sur PROG
+  T->>V: passe en mode appairage
+  V-->>U: petit aller-retour
+  U->>C: Associer
+  C->>V: « ajoute-moi comme télécommande »
+  V-->>U: petit aller-retour : c'est fait
+----
+
+TIP: Pas d'accès facile au volet ? Ce n'est pas un problème : l'appairage se fait depuis la télécommande, il suffit de voir le volet bouger.
+
+NOTE: Une fois appairé, le volet est marqué « Paired : Yes » dans sa fiche.
+Cet état est enregistré dans le fichier `1W.json` de la carte.
+
+[#temps-de-course]
+== Régler le temps de course
+
+Les volets io-homecontrol simples ne disent *pas* où ils en sont.
+La carte *estime* donc la position à partir du temps écoulé.
+
+. Chronométrez une ouverture complète du volet, de fermé à ouvert.
+. Dans sa fiche, entrez cette durée en secondes dans *Timing*, puis *Enregistrer*.
+
+Sans réglage, la carte utilise *10 secondes*.
+Avec un temps correct, Home Assistant affiche les états « en ouverture » / « en fermeture » et une position réaliste.
+
+TIP: Les *screens solaires* sont aussi pris en charge, avec un timing amélioré par rapport au projet d'origine.
+
+== Retirer un volet
+
+. Ouvrez la fiche du volet.
+. Si le verrou *Active* est coché, décochez-le.
+. Cliquez sur *Dissocier*.
+S'il ne réagit pas, mettez-le d'abord en mode appairage avec la télécommande d'origine (bouton PROG), puis réessayez.
+. Une fois dissocié, cliquez sur *Supprimer*.
+
+WARNING: Ne supprimez pas un volet encore associé.
+Le volet garderait en mémoire une télécommande qui n'existe plus.

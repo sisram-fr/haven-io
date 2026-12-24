@@ -1,0 +1,26 @@
+* xref:index.adoc[Home]
+* Getting started
+** xref:materiel.adoc[Supported hardware]
+** xref:installation.adoc[Installation guide]
+** xref:premier-demarrage.adoc[First boot and Wi-Fi]
+* Using {project-name}
+** xref:interface-web.adoc[The web interface]
+** xref:appairage-volets.adoc[Pairing a blind]
+** xref:telecommandes.adoc[Linking a remote]
+** xref:home-assistant.adoc[Home Assistant and MQTT]
+* Maintenance
+** xref:mises-a-jour.adoc[Updates and backups]
+** xref:depannage.adoc[Troubleshooting]
+** xref:faq.adoc[FAQ]
+* Reference
+** xref:configuration-avancee.adoc[Advanced configuration]
+** xref:commandes.adoc[Console commands]
+** xref:brochage.adoc[Board pinout]
+** xref:api.adoc[HTTP API]
+* The fork
+** xref:fork.adoc[About this fork]
+** xref:personnaliser-fork.adoc[Customising the fork]
+** xref:publier-fork.adoc[Putting the fork on GitHub]
+** xref:suivre-upstream.adoc[Following the upstream project]
+** xref:documentation.adoc[This documentation]
+* xref:communaute.adoc[Help and community]

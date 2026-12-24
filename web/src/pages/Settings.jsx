@@ -1,0 +1,413 @@
+// haven-io : écran « Réglages » : Intégration (MQTT, écran, syslog), Réseau (Wi-Fi, adresse, secours), Système.
+import { useEffect, useState } from "preact/hooks";
+import { Cpu, Download, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
+import { api } from "../api.js";
+import { useI18n } from "../i18n/index.js";
+import { formatUptime, useApp } from "../store.jsx";
+import { Button, Card, Field, FilePicker, Modal, Notice, PasswordInput, Spinner, TextInput, Toggle } from "../components/ui.jsx";
+
+// Charge un réglage depuis la carte ; null tant que ce n'est pas arrivé.
+function useConfig(url, read) {
+  const [value, setValue] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    api.get(url).then((d) => setValue(read(d || {}))).catch((e) => { setError(e); setValue(read({})); });
+  }, []);
+  return [value, (patch) => setValue((v) => ({ ...v, ...patch })), error];
+}
+
+function Loading() {
+  return <div class="flex justify-center py-6 text-slate-400"><Spinner size={22} /></div>;
+}
+
+function Row({ children }) {
+  return <div class="grid gap-x-3 sm:grid-cols-2">{children}</div>;
+}
+
+function MqttCard() {
+  const { t } = useI18n();
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/mqtt", (d) => ({
+    server: d.server || "", port: d.port || "", user: d.user || "", password: d.password || "", discovery: d.discovery || "",
+  }));
+  const save = async () => { setBusy(true); await act(() => api.post("/api/mqtt", c), t("common.saved")); setBusy(false); };
+  return (
+    <Card title={t("mqtt.title")} icon={Server}>
+      {!c ? <Loading /> : (
+        <>
+          <Row>
+            <Field label={t("mqtt.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder="192.168.1.10" /></Field>
+            <Field label={t("mqtt.port")}><TextInput type="number" value={c.port} onValue={(v) => set({ port: v })} placeholder="1883" /></Field>
+            <Field label={t("mqtt.user")}><TextInput value={c.user} onValue={(v) => set({ user: v })} autoComplete="off" /></Field>
+            <Field label={t("mqtt.password")}><PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" /></Field>
+          </Row>
+          <Field label={t("mqtt.discovery")}><TextInput value={c.discovery} onValue={(v) => set({ discovery: v })} placeholder="homeassistant" /></Field>
+          <Button class="mt-5" busy={busy} onClick={save}>{t("common.save")}</Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function DisplayCard() {
+  const { t } = useI18n();
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/display", (d) => ({ enabled: d.enabled !== false }));
+  // Changement enregistré tout de suite.
+  const change = async (enabled) => {
+    set({ enabled });
+    setBusy(true);
+    const r = await act(() => api.post("/api/display", { enabled }));
+    setBusy(false);
+    set({ enabled: r ? r.enabled !== false : !enabled });
+  };
+  return (
+    <Card title={t("display.title")} icon={Monitor}>
+      {!c ? <Loading /> : (
+        <>
+          <Toggle label={t("display.enable")} checked={c.enabled} disabled={busy} onChange={change} />
+          <p class="text-xs text-slate-500 dark:text-slate-400">{c.enabled ? t("display.on") : t("display.off")}</p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function SyslogCard() {
+  const { t } = useI18n();
+  const { act } = useApp();
+  const [busy, setBusy] = useState(null);
+  const [c, set] = useConfig("/api/syslog", (d) => ({ enabled: d.enabled !== false, server: d.server || "", port: d.port || "", tag: d.tag || "" }));
+  const save = async () => {
+    setBusy("save");
+    const r = await act(() => api.post("/api/syslog", { ...c, port: parseInt(c.port, 10) || 514 }), t("common.saved"));
+    if (r) set({ enabled: r.enabled !== false, server: r.server ?? c.server, port: r.port ?? c.port, tag: r.tag ?? c.tag });
+    setBusy(null);
+  };
+  const test = async () => {
+    setBusy("test");
+    const r = await act(() => api.post("/api/syslog/test", {}).then((x) => {
+      if (x.success === false) throw new Error(x.message || "test");
+      return { message: t("syslog.testSent") };
+    }));
+    setBusy(null);
+    return r;
+  };
+  return (
+    <Card title={t("syslog.title")} icon={Send}>
+      {!c ? <Loading /> : (
+        <>
+          <Toggle label={t("syslog.enable")} checked={c.enabled} onChange={(v) => set({ enabled: v })} />
+          <Row>
+            <Field label={t("syslog.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder="192.168.1.10" /></Field>
+            <Field label={t("syslog.port")}><TextInput type="number" value={c.port} onValue={(v) => set({ port: v })} placeholder="514" /></Field>
+          </Row>
+          <Field label={t("syslog.tag")}><TextInput value={c.tag} onValue={(v) => set({ tag: v })} placeholder={t("syslog.tagHint")} /></Field>
+          <Notice><ShieldCheck size={14} class="mr-1.5 inline -translate-y-px" />{t("syslog.privacy")}</Notice>
+          <div class="mt-5 flex flex-wrap gap-2">
+            <Button busy={busy === "save"} onClick={save}>{t("common.save")}</Button>
+            <Button variant="ghost" icon={Send} busy={busy === "test"} onClick={test}>{t("syslog.test")}</Button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+// Liste des réseaux Wi-Fi visibles (un seul par nom, le plus fort), triés du plus fort au plus faible.
+export function cleanNetworks(result) {
+  const list = Array.isArray(result) ? result : (result && result.networks) || [];
+  const best = new Map();
+  list.forEach((n) => { if (n && n.ssid && (!best.has(n.ssid) || best.get(n.ssid).rssi < n.rssi)) best.set(n.ssid, n); });
+  return [...best.values()].sort((a, b) => b.rssi - a.rssi);
+}
+
+export function SignalBars({ rssi }) {
+  const level = rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
+  return (
+    <span class="flex h-4 items-end gap-0.5" aria-label={rssi + " dBm"}>
+      {[1, 2, 3, 4].map((i) => (
+        <span key={i} class={"w-1 rounded-sm " + (i <= level ? "bg-brand dark:bg-sky-accent" : "bg-slate-300 dark:bg-slate-700")} style={{ height: i * 25 + "%" }} />
+      ))}
+    </span>
+  );
+}
+
+export function NetworkList({ networks, onPick, selected }) {
+  const { t } = useI18n();
+  return (
+    <ul class="max-h-72 space-y-1.5 overflow-y-auto">
+      {networks.map((n) => (
+        <li key={n.ssid}>
+          <button type="button" onClick={() => onPick(n.ssid)}
+            class={"flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition " + (selected === n.ssid
+              ? "border-sky-accent bg-sky-500/10"
+              : "border-slate-200 hover:border-sky-accent dark:border-slate-800 dark:bg-slate-950/50")}>
+            <SignalBars rssi={n.rssi} />
+            <span class="flex-1 truncate font-semibold">{n.ssid}</span>
+            {n.secure === false ? <span class="text-xs text-slate-500">{t("wifi.open")}</span> : <Lock size={14} class="text-slate-400" />}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ScanModal({ onPick }) {
+  const { t } = useI18n();
+  const { closeModal, errText } = useApp();
+  const [networks, setNetworks] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    api.get("/api/wifi-scan").then((r) => setNetworks(cleanNetworks(r))).catch((e) => { setError(errText(e)); setNetworks([]); });
+  }, []);
+  return (
+    <Modal title={t("wifi.networks")} onClose={closeModal}>
+      {!networks ? (
+        <div class="flex items-center justify-center gap-3 py-8 text-sm text-slate-500"><Spinner size={20} />{t("wifi.scanning")}</div>
+      ) : networks.length === 0 ? (
+        <Notice tone={error ? "error" : "warn"}>{error || t("wifi.noNetworks")}</Notice>
+      ) : (
+        <div class="mt-3"><NetworkList networks={networks} onPick={(ssid) => { onPick(ssid); closeModal(); }} /></div>
+      )}
+    </Modal>
+  );
+}
+
+function ConfirmModal({ text, label, onYes, danger }) {
+  const { t } = useI18n();
+  const { closeModal } = useApp();
+  return (
+    <Modal title={label} onClose={closeModal}
+      footer={[<Button key="c" variant="ghost" onClick={closeModal}>{t("common.cancel")}</Button>,
+        <Button key="y" variant={danger ? "danger" : "primary"} onClick={() => { closeModal(); onYes(); }}>{t("common.confirm")}</Button>]}>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{text}</p>
+    </Modal>
+  );
+}
+
+function WifiCard() {
+  const { t } = useI18n();
+  const { act, openModal } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [c, set] = useConfig("/api/wifi", (d) => ({ ssid: d.ssid || d.currentSsid || "", password: "", connected: !!d.connected, current: d.currentSsid || d.ssid || "" }));
+  const save = () => {
+    if (!c.ssid.trim()) return act(() => Promise.reject(new Error(t("wifi.needSsid"))));
+    openModal(<ConfirmModal label={t("common.saveReboot")} text={t("system.rebootConfirm")} onYes={async () => {
+      setBusy(true);
+      const r = await act(() => api.post("/api/wifi", { ssid: c.ssid.trim(), password: c.password }), t("wifi.saved"));
+      setBusy(false);
+      if (r) setDone(true);
+    }} />);
+  };
+  return (
+    <Card title={t("wifi.title")} icon={Wifi}>
+      {!c ? <Loading /> : (
+        <>
+          <Notice tone={c.connected ? "ok" : "warn"}>{c.connected ? t("wifi.connected", { ssid: c.current }) : t("wifi.disconnected")}</Notice>
+          <Field label={t("wifi.ssid")}>
+            <div class="flex gap-2">
+              <TextInput value={c.ssid} onValue={(v) => set({ ssid: v })} autoCapitalize="off" maxLength={32} />
+              <Button variant="ghost" icon={Search} title={t("wifi.scan")} aria-label={t("wifi.scan")} onClick={() => openModal(<ScanModal onPick={(ssid) => set({ ssid })} />)} />
+            </div>
+          </Field>
+          <Field label={t("wifi.password")} hint={t("wifi.passwordKeep")}>
+            <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
+          </Field>
+          <Button class="mt-5" icon={Power} busy={busy} disabled={done} onClick={save}>{t("common.saveReboot")}</Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function NetworkCard() {
+  const { t } = useI18n();
+  const { act, openModal } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/network", (d) => ({
+    hostname: d.hostname || "", dhcp: d.dhcp !== false, ip: d.ip || "", mask: d.mask || "", gateway: d.gateway || "",
+    dns1: d.dns1 || "", dns2: d.dns2 || "", sntp: d.sntp || "",
+  }));
+  const save = () => openModal(<ConfirmModal label={t("common.saveReboot")} text={t("system.rebootConfirm")} onYes={async () => {
+    setBusy(true);
+    await act(() => api.post("/api/network", c), t("net.saved"));
+    setBusy(false);
+  }} />);
+  const ipField = (key, label, placeholder) => (
+    <Field label={label}><TextInput class="input mono" value={c[key]} onValue={(v) => set({ [key]: v })} placeholder={placeholder} inputMode="decimal" /></Field>
+  );
+  return (
+    <Card title={t("net.title")} icon={Network}>
+      {!c ? <Loading /> : (
+        <>
+          <Field label={t("net.hostname")} hint={c.hostname ? "http://" + c.hostname + ".local" : ""}>
+            <TextInput value={c.hostname} onValue={(v) => set({ hostname: v })} autoCapitalize="off" maxLength={32} />
+          </Field>
+          <div class="mt-2"><Toggle label={t("net.dhcp")} checked={c.dhcp} onChange={(v) => set({ dhcp: v })} /></div>
+          {!c.dhcp && (
+            <Row>
+              {ipField("ip", t("net.ip"), "192.168.1.50")}
+              {ipField("mask", t("net.mask"), "255.255.255.0")}
+              {ipField("gateway", t("net.gateway"), "192.168.1.1")}
+              {ipField("dns1", t("net.dns1"), "192.168.1.1")}
+              {ipField("dns2", t("net.dns2"), "1.1.1.1")}
+            </Row>
+          )}
+          <Field label={t("net.sntp")}><TextInput value={c.sntp} onValue={(v) => set({ sntp: v })} placeholder="pool.ntp.org" /></Field>
+          <Button class="mt-5" icon={Power} busy={busy} onClick={save}>{t("common.saveReboot")}</Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function FallbackCard() {
+  const { t } = useI18n();
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/fallback", (d) => ({
+    enabled: d.enabled !== false, retriesBoot: d.retriesBoot || 3, retriesRunning: d.retriesRunning || 3, timeout: d.timeout || 600,
+  }));
+  const save = async () => {
+    setBusy(true);
+    await act(() => api.post("/api/fallback", {
+      enabled: c.enabled, retriesBoot: Number(c.retriesBoot) || 3, retriesRunning: Number(c.retriesRunning) || 3, timeout: Number(c.timeout) || 600,
+    }), t("common.saved"));
+    setBusy(false);
+  };
+  return (
+    <Card title={t("fallback.title")} icon={LifeBuoy}>
+      {!c ? <Loading /> : (
+        <>
+          <Toggle label={t("fallback.enable")} checked={c.enabled} onChange={(v) => set({ enabled: v })} />
+          <div class="grid gap-x-3 sm:grid-cols-3">
+            <Field label={t("fallback.bootRetries")}><TextInput type="number" min="1" value={c.retriesBoot} onValue={(v) => set({ retriesBoot: v })} /></Field>
+            <Field label={t("fallback.runRetries")}><TextInput type="number" min="1" value={c.retriesRunning} onValue={(v) => set({ retriesRunning: v })} /></Field>
+            <Field label={t("fallback.timeout")}><TextInput type="number" min="30" value={c.timeout} onValue={(v) => set({ timeout: v })} /></Field>
+          </div>
+          <Button class="mt-5" busy={busy} onClick={save}>{t("common.save")}</Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function UploadRow({ label, url, accept, disabled, after }) {
+  const { t } = useI18n();
+  const { act, toast } = useApp();
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!file) return toast(t("update.noFile"), true);
+    setBusy(true);
+    toast(t("update.sending"), false, 4000);
+    const r = await act(() => api.upload(url, file), t("common.saved"));
+    setBusy(false);
+    if (r) { setFile(null); if (after) await after(); }
+  };
+  return (
+    <div class="mt-3">
+      <span class="label">{label}</span>
+      <div class="flex gap-2">
+        <FilePicker file={file} onFile={setFile} accept={accept} />
+        <Button icon={Upload} busy={busy} disabled={disabled || !file} onClick={send}>{t("update.send")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function SystemTab() {
+  const { t } = useI18n();
+  const { info, act, openModal, refreshDevices, refreshRemotes, toast } = useApp();
+  const noOta = info.otaAvailable === false;
+
+  const download = (url, name) => act(() => api.download(url, name));
+  const reboot = () => openModal(<ConfirmModal label={t("system.reboot")} text={t("system.rebootConfirm")} danger onYes={async () => {
+    const r = await act(() => api.post("/api/reboot", {}));
+    if (r) { toast(t("system.rebooting"), false, 15000); setTimeout(() => location.reload(), 15000); }
+  }} />);
+  const clearCache = async () => {
+    try {
+      if ("caches" in window) await Promise.all((await caches.keys()).map((n) => caches.delete(n)));
+      if ("serviceWorker" in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
+    } catch { /* rien à vider */ }
+    const url = new URL(location.href);
+    url.searchParams.set("refresh", Date.now());
+    location.replace(url.toString());
+  };
+
+  return (
+    <div class="grid gap-6 lg:grid-cols-2">
+      <Card title={t("system.title")} icon={Cpu}>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt class="label m-0">{t("system.version")}</dt><dd class="mono font-semibold">{info.version || "—"}</dd>
+          <dt class="label m-0">{t("system.build")}</dt><dd class="mono">{info.buildTime || "—"}</dd>
+          <dt class="label m-0">{t("system.uptime")}</dt><dd class="mono">{typeof info.uptimeSeconds === "number" ? formatUptime(info.uptimeSeconds, t("time.day")) : "—"}</dd>
+        </dl>
+        <div class="mt-5 flex flex-wrap gap-2">
+          <Button variant="danger" icon={Power} onClick={reboot}>{t("system.reboot")}</Button>
+          <Button variant="ghost" icon={RefreshCw} onClick={clearCache}>{t("system.clearCache")}</Button>
+        </div>
+        <p class="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800">{t("system.credits")}</p>
+      </Card>
+
+      <Card title={t("update.title")} icon={HardDriveDownload}>
+        {noOta && <Notice tone="warn">{t("update.otaUnavailable")}</Notice>}
+        <UploadRow label={t("update.firmware")} url="/api/firmware" accept=".bin" disabled={noOta} />
+        <UploadRow label={t("update.filesystem")} url="/api/filesystem" accept=".bin" />
+      </Card>
+
+      <Card title={t("backup.title")} icon={ShieldCheck} class="lg:col-span-2">
+        <Notice tone="warn">{t("backup.hint")}</Notice>
+        <div class="grid gap-x-6 lg:grid-cols-2">
+          {[["devices", "1W.json", t("backup.devices"), async () => { await refreshDevices(); await refreshRemotes(); }],
+            ["remotes", "RemoteMap.json", t("backup.remotes"), refreshRemotes]].map(([kind, file, label, after]) => (
+            <div key={kind} class="mt-2">
+              <UploadRow label={label + " — " + t("backup.restore")} url={"/api/upload/" + kind} accept=".json" after={after} />
+              <Button variant="ghost" class="mt-2" icon={Download} onClick={() => download("/api/download/" + kind, file)}>{t("backup.download")} {file}</Button>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+const TABS = ["integration", "network", "system"];
+
+export function SettingsPage() {
+  const { t } = useI18n();
+  const [tab, setTab] = useState(() => (TABS.includes(sessionStorage.getItem("tab")) ? sessionStorage.getItem("tab") : "integration"));
+  const choose = (name) => { setTab(name); try { sessionStorage.setItem("tab", name); } catch { /* ignore */ } };
+  return (
+    <div>
+      <div class="glass mb-6 inline-flex rounded-2xl p-1" role="tablist">
+        {TABS.map((name) => (
+          <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => choose(name)}
+            class={"rounded-xl px-4 py-2 text-sm font-bold transition " + (tab === name
+              ? "bg-brand text-white shadow dark:bg-sky-500 dark:text-slate-950"
+              : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-sky-accent")}>
+            {t("settings." + name)}
+          </button>
+        ))}
+      </div>
+      {tab === "integration" && (
+        <div class="grid gap-6 lg:grid-cols-2">
+          <MqttCard />
+          <div class="space-y-6"><DisplayCard /><SyslogCard /></div>
+        </div>
+      )}
+      {tab === "network" && (
+        <div class="grid gap-6 lg:grid-cols-2">
+          <div class="space-y-6"><WifiCard /><FallbackCard /></div>
+          <NetworkCard />
+        </div>
+      )}
+      {tab === "system" && <SystemTab />}
+    </div>
+  );
+}

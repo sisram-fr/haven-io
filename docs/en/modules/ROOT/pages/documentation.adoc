@@ -1,0 +1,94 @@
+= This documentation
+:description: How this documentation is written, built and customised.
+
+Written in *AsciiDoc* in the repository's `docs/` folder, in *French* and *English*, and built with https://antora.org[Antora] 3.2, the tool used by the Spring Boot documentation.
+
+== Build
+
+[source,mermaid]
+.From AsciiDoc page to site
+----
+flowchart LR
+  FR["docs/fr/<br/>French pages"] --> A
+  EN["docs/en/<br/>English pages"] --> A
+  P["antora-playbook.yml<br/>name, addresses, settings"] --> A
+  UI["Antora default UI<br/>+ docs/supplemental-ui"] --> A
+  A["Antora 3.2<br/>+ Lunr search"] --> S["docs/build/site/"]
+  S --> W["Browser"]
+----
+
+[source,shell]
+----
+cd docs
+npm install      # the first time
+npm run build    # builds the site into docs/build/site/
+----
+
+Then open `docs/build/site/index.html`.
+
+On GitHub, the site is published *automatically* at https://sisram-fr.github.io/haven-io/ on every push to `develop` (default branch) that changes `docs/` (`pages.yml` workflow, see xref:publier-fork.adoc[]).
+
+IMPORTANT: Antora reads files from *Git*: the project folder must be a Git repository (a clone or your fork).
+Changes not yet committed are taken into account.
+
+* The *search* (at the top) is the Lunr extension, in French and English, with no external service.
+* The font and Mermaid are served by the site itself: nothing is loaded from the Internet while reading.
+
+== File layout
+
+[cols="2,3",options="header"]
+|===
+| File or folder | Purpose
+
+| `antora-playbook.yml` | The site recipe, and the fork settings ("FORK" blocks).
+| `fr/`, `en/` | One language per folder. The Antora "version" is used as a language switcher.
+| `fr/modules/ROOT/nav.adoc` | The left menu (same for `en/`).
+| `fr/modules/ROOT/pages/` | The pages (same for `en/`).
+| `supplemental-ui/` | The theme: colours (`css/sqidram.css`), header, footer, font, Mermaid.
+|===
+
+== Writing a page
+
+. Create `docs/en/modules/ROOT/pages/<page>.adoc`, with the title on the first line (`= Title`).
+. Create the same page in French: `docs/fr/modules/ROOT/pages/<page>.adoc`, *with the same file name*.
+. Add it to both menus: `docs/fr/modules/ROOT/nav.adoc` and `docs/en/modules/ROOT/nav.adoc`.
+. Link another page with `xref:installation.adoc[]` or `xref:installation.adoc#methode-b[Method B]`.
+
+IMPORTANT: The *same file name* in both languages is essential: it is what lets the *Français / English* switcher open the right page.
+
+Values available in all pages (defined in `antora-playbook.yml`):
+`\{project-name}`, `\{repo-url}`, `\{releases-url}`, `\{issues-url}`, `\{upstream-name}`, `\{upstream-url}`, `\{mdns-host}`, `\{setup-ap}`, `\{gateway-name}`.
+
+In a code block, add `subs="attributes+"` so these values are replaced:
+
+[source,asciidoc]
+....
+[source,shell,subs="attributes+"]
+----
+curl http://{mdns-host}/api/info
+----
+....
+
+== Diagrams
+
+Diagrams are written in *Mermaid* in a code block, then drawn by the browser.
+Clicking a diagram enlarges it full screen.
+
+[source,asciidoc]
+....
+[source,mermaid]
+.Diagram title
+----
+flowchart LR
+  A["Browser"] -->|"HTTP"| B["ESP32 board"]
+----
+....
+
+Useful types: `flowchart` (architecture, flows), `sequenceDiagram` (exchanges over time), `stateDiagram-v2`.
+Put labels in quotes as soon as they contain spaces, colons, slashes or parentheses.
+
+== Licences of the site components
+
+* https://antora.org[Antora] and its default UI: MPL-2.0.
+* https://mermaid.js.org[Mermaid]: MIT.
+* https://fonts.google.com/specimen/Plus+Jakarta+Sans[Plus Jakarta Sans] font: SIL Open Font License.

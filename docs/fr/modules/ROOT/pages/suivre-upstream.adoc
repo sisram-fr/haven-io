@@ -1,0 +1,101 @@
+= Suivre le projet d'origine
+:description: Reporter dans {project-name} les correctifs de rspaargaren/iohomecontrol.
+
+Le projet d'origine ({upstream-name}) continue d'évoluer : corrections, nouvelles cartes, nouvelles fonctions.
+Dans Git, le dépôt d'origine s'appelle traditionnellement *upstream*.
+
+IMPORTANT: {project-name} a été *réorganisé* : dossiers, noms de fichiers, topics MQTT et interface web sont différents de l'original.
+Une fusion automatique (`git merge`) n'est donc *plus possible*.
+Les nouveautés de l'original se *reportent à la main*, une par une : on lit le changement, puis on le refait au bon endroit.
+
+[source,mermaid,subs="attributes+"]
+.Reporter un correctif de l'original
+----
+flowchart LR
+  U["upstream<br/>{upstream-name}"] -->|"git fetch upstream"| D["Lire le changement<br/>git show"]
+  D -->|"table de correspondance"| P["Refaire le changement<br/>dans firmware/src/…"]
+  P -->|"tests + carte"| T["git push"]
+  T -->|"tag v…"| R["GitHub Actions<br/>publie la version"]
+----
+
+== Une seule fois : déclarer le dépôt d'origine
+
+[source,shell,subs="attributes+"]
+----
+git remote add upstream {upstream-url}.git
+git remote -v        # vérifie : origin = votre dépôt, upstream = l'original
+----
+
+== À chaque fois : voir les nouveautés
+
+[source,shell,subs="attributes+"]
+----
+git fetch upstream                                       # télécharge, sans rien changer chez vous
+git log --oneline --since=2026-12-24 upstream/{upstream-branch}  # ce qui est nouveau (adaptez la date)
+git show <commit>                                        # le détail d'un changement
+----
+
+Pour chaque changement utile :
+
+. Trouvez le fichier correspondant dans la table ci-dessous.
+. Refaites la modification à la main (sur une branche à part : `git checkout -b report-<sujet>`).
+. Si le changement touche un topic MQTT `iown/…`, utilisez le préfixe `MQTT_PREFIX` (topics `havenio/…`).
+. Si le changement touche l'interface web (`extras/web_interface_data/js/…`), refaites-le dans `web/src/` (voir xref:installation.adoc#interface-web[]).
+. Lancez les tests (`cd firmware && pio test -e native`), compilez les 3 cartes, puis testez sur une vraie carte.
+. Notez dans le message du commit d'où vient le changement, par exemple : `Repris de rspaargaren/iohomecontrol, commit abc1234`.
+. Ajoutez une ligne dans `CHANGELOG.md`.
+
+[#correspondance]
+== Table de correspondance des fichiers
+
+Dans l'original, le code est dans `src/<nom>.cpp` et `include/<nom>.h`.
+Dans {project-name}, chaque `.h` est à côté de son `.cpp`.
+
+[cols="1,2",options="header"]
+|===
+| Original | {project-name}
+
+| `iohcRadio` | `firmware/src/radio/iohc_radio`
+| `SX1276Helpers` | `firmware/src/radio/sx1276`
+| `sx1276Regs-Fsk` | `firmware/src/radio/sx1276_regs_fsk`
+| `debug_resisters` | `firmware/src/radio/sx1276_register_dump`
+| `TickerUsESP32` | `firmware/src/radio/ticker_us`
+| `iohcPacket` | `firmware/src/protocol/iohc_packet`
+| `iohcCryptoHelpers` | `firmware/src/protocol/iohc_crypto`
+| `crypto2Wutils` | `firmware/src/protocol/crypto_2w_utils`
+| `Aes` | `firmware/src/protocol/aes`
+| `iohcRemote1W` | `firmware/src/devices/remote_1w`
+| `iohcCozyDevice2W` | `firmware/src/devices/cozy_2w`
+| `iohcOtherDevice2W` | `firmware/src/devices/other_2w`
+| `iohcDevice` | `firmware/src/devices/iohc_device`
+| `iohcObject` | `firmware/src/devices/iohc_object`
+| `iohcRemoteMap` | `firmware/src/devices/remote_map`
+| `iohcSystemTable` | `firmware/src/devices/system_table`
+| `blind_position` | `firmware/src/devices/blind_position`
+| `wifi_helper` | `firmware/src/network/wifi_connection`
+| `web_server_handler` | `firmware/src/network/web_server`
+| `mqtt_handler` | `firmware/src/network/mqtt`
+| `syslog_helper` | `firmware/src/network/syslog_client`
+| `version_info` | `firmware/src/network/version_info`
+| `oled_display` | `firmware/src/display/oled`
+| `display_helpers` | `firmware/src/display/text_scroller`
+| `interact` | `firmware/src/core/console`
+| `log_buffer` | `firmware/src/core/log_buffer`
+| `nvs_helpers` | `firmware/src/core/nvs`
+| `fileSystemHelpers` | `firmware/src/core/file_system`
+| `utils` | `firmware/src/core/utils`
+| `Delegate` | `firmware/src/core/delegate`
+| `tokens` | `firmware/src/core/tokens`
+| `firmware_version` | `firmware/src/core/firmware_version`
+| `main` | `firmware/src/main`
+| `include/user_config.h`, `include/board-config.h` | `firmware/include/user_config.h`, `firmware/include/board_config.h`
+| `extras/` | `firmware/data/`
+| `extras/web_interface_data/` | `web/` (réécrite)
+| `platformio.ini` | `firmware/platformio.ini`
+|===
+
+Les *classes* et *fonctions* gardent leur nom d'origine (par exemple `iohcRadio`) : une recherche dans le code les retrouve directement.
+
+== Proposer vos corrections au projet d'origine
+
+Si vous corrigez un bug qui existe aussi dans l'original, proposez la correction au projet d'origine avec une *pull request*, en adaptant les chemins avec la table ci-dessus.

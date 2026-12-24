@@ -1,0 +1,117 @@
+= Mises à jour et sauvegardes
+:description: Mettre à jour {project-name} (patchs, nouvelles versions) sans perdre sa configuration.
+
+Les nouvelles versions (corrections, patchs, nouvelles fonctions) sont publiées sur la page {releases-url}[Releases] du projet.
+Chaque version liste ses changements.
+
+== Savoir si une mise à jour existe
+
+* Sur la page {releases-url}[Releases] : la version tout en haut est la plus récente.
+* Dans Home Assistant : l'appareil *{gateway-name}* indique la *dernière version* publiée et si une *mise à jour est disponible*.
+  Seulement avec la carte *Heltec* : sur les LilyGo T3 et T3S3, cette vérification est retirée pour gagner de la place (elles se mettent à jour par câble USB). Consultez alors la page Releases.
+* La version installée s'affiche dans *Réglages → Système* et en bas de chaque page de l'interface web.
+
+NOTE: Les versions marquées *Pre-release* sont des versions de test.
+Les versions du projet d'origine sont publiées séparément, sur {upstream-releases-url}[sa propre page] : ne les installez pas sur une carte {project-name}, vous perdriez les changements du fork.
+
+[source,mermaid]
+.Les étapes d'une mise à jour
+----
+flowchart LR
+  S["1. Sauvegarder<br/>1W.json + RemoteMap.json"] --> D["2. Télécharger<br/>firmware + filesystem"]
+  D --> F["3a. Envoyer<br/>le firmware"]
+  F --> R1["Redémarrage<br/>automatique"]
+  R1 --> FS["3b. Envoyer<br/>le système de fichiers"]
+  FS --> RE["3c. Restaurer<br/>les sauvegardes"]
+  RE --> OK["Volets OK"]
+----
+
+== Étape 1 : toujours sauvegarder d'abord
+
+Une mise à jour peut effacer la liste de vos volets et de vos télécommandes.
+Sauvegardez-les *avant chaque mise à jour* :
+
+. Ouvrez *Réglages → Système*.
+. Cliquez sur *Télécharger appareils* : vous obtenez le fichier `1W.json`.
+. Cliquez sur *Télécharger télécommandes* : vous obtenez le fichier `RemoteMap.json`.
+. Rangez ces deux fichiers en lieu sûr.
+
+IMPORTANT: Le fichier `1W.json` contient les *clés de sécurité* qui relient la carte à vos volets.
+Sans lui, il faudrait réappairer tous les volets. Gardez-le précieusement et ne le partagez pas.
+
+== Étape 2 : télécharger les fichiers de la nouvelle version
+
+Sur la page {releases-url}[Releases], téléchargez les deux fichiers de votre carte :
+
+[cols="2,2,2",options="header"]
+|===
+| Votre carte | Firmware | Système de fichiers
+
+| Heltec WiFi LoRa 32 V2 | `HeltecLoraV2ESP32_firmware.bin` | `HeltecLoraV2ESP32_filesystem.bin`
+| LilyGo LoRa32 T3 V1.6.1 | `LilyGoLoraESP32_firmware.bin` | `LilyGoLoraESP32_filesystem.bin`
+| LilyGo T3S3 | `LilyGoT3S3_firmware.bin` | `LilyGoT3S3_filesystem.bin`
+|===
+
+== Étape 3 : installer la mise à jour
+
+=== Par l'interface web (sans câble)
+
+. Ouvrez *Réglages → Système → Mise à jour*.
+. *Firmware* : choisissez le fichier `…_firmware.bin`, puis cliquez sur *Upload Firmware*.
+Attendez : la carte redémarre toute seule.
+. Rechargez la page, retournez dans *Réglages → Système*.
+. *Système de fichiers* : choisissez le fichier `…_filesystem.bin`, puis cliquez sur *Upload Filesystem*.
+. *Restaurez vos sauvegardes* : *Uploader appareils* avec votre `1W.json`, puis *Uploader télécommandes* avec votre `RemoteMap.json`.
+
+WARNING: Le système de fichiers est remplacé *en entier*.
+Après l'étape 4, la liste des volets est celle du fichier de la version, pas la vôtre.
+L'étape 5 (restauration) est donc *indispensable*.
+
+CAUTION: *Cartes LilyGo* (T3 V1.6.1 et T3S3) : pour gagner de la place, le projet utilise sur ces cartes une table de mémoire *sans emplacement de mise à jour* (`no_ota.csv`).
+La mise à jour du *firmware* par l'interface web risque donc d'échouer.
+Dans ce cas, mettez à jour le firmware *par câble USB* (ci-dessous).
+
+=== Par câble USB
+
+*Avec PlatformIO* : récupérez la nouvelle version du code (`git pull`), puis refaites les étapes *Upload* et *Upload Filesystem Image* du xref:installation.adoc#methode-b[guide d'installation].
+Restaurez ensuite vos sauvegardes depuis l'interface web.
+
+*Avec esptool* : envoyez seulement le firmware, ce qui garde vos réglages :
+
+[source,shell]
+----
+# Heltec V2
+esptool --chip esp32 --port COM3 write-flash 0x10000 HeltecLoraV2ESP32_firmware.bin
+
+# LilyGo T3 V1.6.1
+esptool --chip esp32 --port COM3 write-flash 0x10000 LilyGoLoraESP32_firmware.bin
+
+# LilyGo T3S3
+esptool --chip esp32s3 --port COM3 write-flash 0x10000 LilyGoT3S3_firmware.bin
+----
+
+Puis envoyez le système de fichiers depuis l'interface web, et restaurez vos sauvegardes.
+
+WARNING: Le fichier *complet* (`HeltecLoraV2ESP32.bin`…) écrit à l'adresse `0x0` efface *tout* : Wi-Fi, MQTT, volets, télécommandes.
+Réservez-le à une première installation ou à une remise à zéro.
+
+== Ce qui est conservé
+
+[cols="2,1,1",options="header"]
+|===
+| Donnée | Mise à jour du firmware | Mise à jour du système de fichiers
+
+| Wi-Fi, réseau, MQTT, écran, syslog | Conservé | Conservé
+| Liste des volets (`1W.json`) | Conservé | *Remplacée* : restaurez-la
+| Liste des télécommandes (`RemoteMap.json`) | Conservé | *Remplacée* : restaurez-la
+| Compteurs de séquence radio | Conservé | Conservé
+|===
+
+NOTE: Les *compteurs de séquence* (un numéro qui augmente à chaque ordre radio) sont aussi gardés dans la mémoire interne de la carte.
+Au démarrage, la carte garde la valeur la plus haute entre `1W.json` et sa mémoire.
+Vos volets continuent donc d'obéir, même après une restauration d'un ancien fichier.
+
+== Si la carte ne démarre plus après une mise à jour
+
+Si la carte redémarre en boucle : réinstallez-la avec le fichier *complet*, comme dans le xref:installation.adoc[guide d'installation].
+Reconfigurez ensuite le Wi-Fi, puis restaurez vos sauvegardes `1W.json` et `RemoteMap.json`.

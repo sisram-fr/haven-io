@@ -1,0 +1,91 @@
+= Troubleshooting
+:description: Solutions to common problems with {project-name}.
+
+For each problem: what you see, then what to do.
+
+== Installation and boot
+
+The computer does not see the board::
+* Try another USB cable: many cables only charge.
+* Install the USB-serial driver (*CP210x* or *CH340/CH9102* depending on the board).
+* On some boards, hold the *BOOT* (or *PRG*) button down when the copy starts.
+
+The board keeps restarting after installation::
+Reinstall it with the *full* file (xref:installation.adoc#methode-a[method A]), then set up Wi-Fi again.
+
+The web interface shows a blank page or a 404 error::
+The *filesystem* was not uploaded.
+Redo the "Upload Filesystem Image" step (xref:installation.adoc#methode-b[method B]), or install the full file.
+
+The screen stays black or shows garbage::
+* Check that you chose the *right environment* for your board (Heltec ≠ LilyGo).
+* See xref:brochage.adoc[] to compare the pins.
+* Your board has no screen? Disable it (xref:configuration-avancee.adoc[]).
+
+== Wi-Fi
+
+The `{setup-ap}` network does not appear::
+The board already knows a Wi-Fi network.
+To forget it, type the `wifiClear` command in the console (*Log* page) or in the serial monitor: the board erases the Wi-Fi and restarts.
+
+The board only connects after a restart::
+Known issue on some versions, improved in recent versions.
+Press *RST* or update.
+
+`{mdns-host}` does not open::
+Use the board's IP address (see xref:premier-demarrage.adoc[]).
+
+== MQTT and Home Assistant
+
+The blinds do not appear in Home Assistant::
+* Check the server address, user and password in *Settings → Integration → MQTT*.
+* Look at the *Mosquitto logs*: a refused connection shows up there.
+* Check that the *Discovery topic* is `homeassistant`.
+
+The MQTT connection keeps dropping ("flapping")::
+* Save the MQTT user and password again.
+* Check this user's permissions (ACL) on the broker.
+* Check that your network (VLAN, firewall) lets port `1883` through.
+* August/September 2025 versions and later fix most reconnection issues.
+
+Home Assistant shows "open" too early::
+Set the blind's xref:appairage-volets.adoc#temps-de-course[travel time].
+
+The position does not change when I use the original remote::
+xref:telecommandes.adoc[Link the remote] to the blind.
+
+== Blinds
+
+The blind does not react::
+* Move the board closer to the blind to test: radio range depends on walls.
+* Check in the blind's card that it is *paired* ("Paired: Yes").
+* Turn on the *Repeat command if shutter does not respond* option in the blind's card.
+* Look at the *Log* page: the command sent and any errors are shown there.
+
+The Unpair and Delete buttons are greyed out::
+Untick the *Active* lock in the blind's card.
+
+[#avant-aide]
+== Before asking for help
+
+. *Back up* your `1W.json` and `RemoteMap.json` files (*Settings → System*).
+. Note the *firmware version* (bottom of every page, or *Settings → System*) and the *board model*.
+. Copy the *logs* from the *Log* page, or from the serial monitor (speed 115200).
+
+Then see xref:communaute.adoc[].
+
+[#syslog]
+== Sending logs to a server (syslog)
+
+For long-term troubleshooting, the board can send its events to a *syslog* server.
+Setting: *Settings → Integration → Syslog*.
+
+* Tick *Enable syslog forwarding*.
+* Enter the *server* and the *port* (default `5144`).
+* Optional: a *tag* (for example `myhome`) to recognise your messages.
+* The *Send test* button sends a test message.
+
+NOTE: Only the board's events are sent: no credentials and no IP addresses.
+
+IMPORTANT: Forwarding is *off* by default.
+The *server* field is empty by default: nothing is sent until you enter your own server.

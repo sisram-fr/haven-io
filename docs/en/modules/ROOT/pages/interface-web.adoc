@@ -1,0 +1,116 @@
+= The web interface
+:description: Guided tour of the {project-name} web interface.
+
+The web interface opens at `http://{mdns-host}` (or `http://<board IP address>`).
+It works on computers, tablets and phones, *without Internet*: everything is stored in the board (including the font).
+
+The menu gives access to three pages.
+On a computer it is at the top; on a phone it is *at the bottom of the screen*.
+
+* *Devices*: your blinds and your remotes;
+* *Log*: what the board does, live, and the command console;
+* *Settings*: MQTT, Wi-Fi, updates…
+
+At the top right:
+
+* a *green dot* when the live link with the board works (grey otherwise);
+* the *language* choice: French, English, German, Dutch or Italian;
+* the *☀ / ☾* button to switch between light and dark theme (dark by default).
+
+== The Devices page
+
+=== Blinds
+
+Each blind has its own card, with:
+
+* a small *drawing of the blind*: the striped part shows the closed part;
+* its *estimated position* ("35 % open") and, if needed, the *Not paired* label;
+* three buttons: *˄* open, *■* stop, *˅* close.
+
+While the blind moves, the drawing and the position update by themselves.
+
+The *pencil* button opens the blind settings:
+
+[cols="1,3",options="header"]
+|===
+| Item | Role
+
+| Name | The name shown in the interface and in Home Assistant.
+| Full opening time | The *travel time* in seconds. Used to estimate the position. See xref:appairage-volets.adoc#temps-de-course[Setting the travel time].
+| Repeat the command if the blind does not react | Sends the order again if the blind did not seem to react.
+| Pair / Unpair | Adds or removes the board as a remote of the blind. See xref:appairage-volets.adoc[].
+| Protection | *Safety lock.* While it is on, *Unpair* and *Delete* are blocked.
+| Delete | Removes the blind from the list, after confirmation. Use it *only* when the blind is no longer paired.
+|===
+
+The *+* button adds a new blind, and the *?* button recalls the pairing steps.
+
+=== Remotes
+
+The *Remotes* card lists your known physical remotes (ID, name, linked blinds).
+The *+* button adds one: the *last received address* is suggested as its ID.
+The pencil lets you rename it, *link* or *unlink* blinds, or delete it.
+See xref:telecommandes.adoc[].
+
+== The Log page
+
+This page (called *Help* in older versions) shows live what the board does: orders sent, radio frames received, errors.
+
+* The *All / Info / Warnings / Errors* buttons filter the messages.
+* The eraser clears the view (not the board's log).
+* *Last received address* shows the radio address of the last message received, with a button to copy it.
+Handy to find the ID of a remote.
+* The *console* sends a text command: pick a blind (if the command needs one), type the command, then *Send*.
+The small buttons (`ls`, `add`…) add the most common commands.
+The full list is in xref:commandes.adoc[].
+
+== The Settings page
+
+Settings are grouped in three tabs.
+
+=== Integration tab
+
+[cols="1,3",options="header"]
+|===
+| Block | Role
+
+| MQTT (Home Assistant) | Connection to your MQTT server. See xref:home-assistant.adoc[].
+| OLED screen | Turns the board's screen on or off. The change is saved right away.
+| Remote log (syslog) | Sends the board's events to a syslog server, for troubleshooting. See xref:depannage.adoc#syslog[Syslog].
+|===
+
+=== Network tab
+
+[cols="1,3",options="header"]
+|===
+| Block | Role
+
+| Wi-Fi | Change the Wi-Fi network. The magnifier lists the visible networks. Password left empty = current password kept (same network only).
+| Network address | Board name on the network, automatic (DHCP) or fixed IP address, DNS servers, time server (SNTP).
+| Fallback network | The Wi-Fi xref:premier-demarrage.adoc#mode-secours[fallback mode].
+|===
+
+The *Wi-Fi* and *Network address* blocks ask for confirmation, because the board restarts.
+
+CAUTION: If you set a fixed IP address, double-check it: with a mistake, the board becomes unreachable.
+You will then have to wait for the `{setup-ap}` fallback network, or reinstall the board.
+
+=== System tab
+
+* *Board*: version, build date, uptime ("running for");
+** *Restart the board*: after confirmation; the page reloads 15 seconds later.
+** *Clear the interface cache*: use it if the page still shows the old interface after an update.
+* *Update*: send a new firmware or a new filesystem.
+On LilyGo boards, a message reminds you that the firmware cannot be updated over Wi-Fi (not enough space): use USB or the web flasher.
+* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`).
+
+Everything is explained in xref:mises-a-jour.adoc[].
+
+The version and uptime are also shown at the bottom of every page.
+An unexpected restart is therefore visible right away; its reason is written at the start of the log ("Boot reset reason" line).
+
+== Limits to know
+
+* *No password* and *no HTTPS*: any device on your network can control your blinds.
+This is on purpose, the ESP32 being too limited for HTTPS.
+* Tip: put the board in a *separate network for connected devices* (IoT VLAN), and *never* expose it on the Internet.

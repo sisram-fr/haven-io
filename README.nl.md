@@ -1,0 +1,40 @@
+# Haven-io
+
+[English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Nederlands** · [Italiano](README.it.md)
+
+Haven-io is een gateway voor thuis, op een ESP32-bord met een SX1276-radio. Het bedient uw **io-homecontrol**-apparaten
+(rolluiken en dakramen van Somfy, Velux…) via een webinterface en via **Home Assistant**, waar ze vanzelf verschijnen (MQTT-discovery).
+Alles blijft thuis: geen cloud, geen account, de interface werkt zonder internet.
+
+📖 **Documentatie:** https://sisram-fr.github.io/haven-io/ (binnenkort online; zie in de tussentijd de map [`docs/`](docs/))
+
+## Vereisten
+
+**Om het te gebruiken**
+- Een ESP32-bord met een SX1276-radio op **868 MHz**: Heltec WiFi LoRa 32 V2, LilyGo T3 V1.6.1 of LilyGo T3-S3.
+- io-homecontrol-apparaten (1W-rolluiken en -ramen) en hun originele afstandsbediening, om te koppelen.
+- Home Assistant met een MQTT-broker (bijvoorbeeld de Mosquitto-add-on). Optioneel: de webinterface werkt ook zelfstandig.
+- Een USB-kabel en een computer voor de eerste installatie.
+
+**Om het te compileren**
+- [PlatformIO](https://platformio.org/) (firmware), Node.js 20.19 of nieuwer (webinterface en documentatie).
+
+## Bijdragen
+
+Bijdragen zijn welkom: foutmeldingen, ideeën, code, vertalingen.
+
+1. Meld een fout of stel een idee voor in de [issues](https://github.com/sisram-fr/haven-io/issues).
+2. Voor een wijziging: fork de repository, maak een branch en open daarna een pull request.
+3. Controleer voor het insturen of alles bouwt: `cd firmware && pio test -e native && pio run`, en `cd web && npm run lint && npm run build`. Dezelfde controles draaien automatisch bij elke pull request.
+4. Een zichtbare wijziging? Werk de documentatie bij (Frans **en** Engels) en voeg een regel toe aan [`CHANGELOG.md`](CHANGELOG.md).
+5. Zet nooit een wachtwoord, sleutel of token in de code: alles is openbaar.
+
+De vertalingen van de interface staan in [`web/src/i18n/`](web/src/i18n/) (Frans is de referentie).
+
+## Dankwoord en licentie
+
+Haven-io is een product van [sqidram](https://github.com/sisram-fr). Het is gebaseerd op het werk van
+[rspaargaren](https://github.com/rspaargaren/iohomecontrol), [djbenbe](https://github.com/djbenbe/miopen.io),
+[cridp](https://github.com/cridp/iown-homecontrol-esp32sx1276) en [Velocet](https://github.com/Velocet/iown-homecontrol). Dank aan hen.
+
+Licentie [Apache 2.0](LICENSE). Niet verbonden aan Somfy of Velux.

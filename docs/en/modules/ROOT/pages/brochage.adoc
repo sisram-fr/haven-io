@@ -1,0 +1,32 @@
+= Board pinout
+:description: Pins used by {project-name} on each board.
+
+These values come from the `firmware/include/board_config.h` file.
+They are chosen automatically according to the PlatformIO environment.
+You only need them to wire a separate SX1276 module or to check a board.
+
+[cols="2,1,1,1",options="header"]
+|===
+| Function | Heltec V2 (`HeltecLoraV2ESP32`) | LilyGo T3 V1.6.1 (`LilyGoLoraESP32`) | LilyGo T3S3 (`LilyGoT3S3`)
+
+4+h| SX1276 radio (SPI bus)
+| SCK | 5 | 5 | 5
+| MISO | 19 | 19 | 3
+| MOSI | 27 | 27 | 6
+| CS / NSS | 18 | 18 | 7
+| RESET | 14 | 14 | 8
+| DIO0 | 26 | 26 | 9
+| DIO1 | 35 | 33 | 33
+| DIO2 | 34 | 32 | 34
+
+4+h| OLED screen (I2C bus)
+| SDA | 4 | 21 | 18
+| SCL | 15 | 22 | 17
+| Screen RESET | 16 | – | –
+
+4+h| Other
+| LED | 25 | 25 | 37
+|===
+
+TIP: For the T3S3, the values come from the https://wiki.lilygo.cc/get_started/en/LoRa_GPS/T3S3/T3S3.html[official LilyGo documentation] (SX1276/SX1278 variants).
+If your T3S3 has no screen, turn off `SSD1306_DISPLAY` (see xref:configuration-avancee.adoc[]).

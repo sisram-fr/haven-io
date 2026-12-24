@@ -1,0 +1,117 @@
+= Advanced configuration
+:description: Build options and configuration files of {project-name}.
+
+This page is for people who build the firmware themselves (xref:installation.adoc#methode-b[method B]).
+For normal use, the web interface is enough.
+
+== The `firmware/include/user_config.h` file
+
+This file holds the options chosen *at build time*.
+To turn an option off, comment out its line by adding `//` in front.
+
+[cols="2,3",options="header"]
+|===
+| Option | Purpose
+
+| `#define MQTT` | Turns on MQTT and Home Assistant.
+| `#define SSD1306_DISPLAY` | Turns on the OLED screen. *Comment it out if the board has no screen.*
+| `#define WEBSERVER` | Turns on the web interface.
+| `#define SYSLOG` | Turns on sending logs to a syslog server.
+| `#define REQUIRE_MINIMUM_WPA2_PSK` | Refuses Wi-Fi less secure than WPA2. Comment it out to allow WEP/WPA1 (not recommended).
+|===
+
+Default values, which can be changed later in the web interface:
+
+[cols="2,2,3",options="header"]
+|===
+| Variable | Default | Purpose
+
+| `mqtt_server` | _(empty)_ | MQTT server address
+| `mqtt_port` | `1883` | MQTT port
+| `mqtt_user` | `mosquitto` | MQTT user
+| `mqtt_password` | _(empty)_ | MQTT password
+| `mqtt_client_id` | `{mqtt-client-id}` | MQTT client ID
+| `mqtt_discovery_topic` | `homeassistant` | Home Assistant discovery prefix
+| `syslog_port` | `5144` | Syslog port
+| `TIME_ZONE` | Paris time (`CET-1CEST,M3.5.0,M10.5.0/3`) | Board time zone (POSIX format), for log timestamps
+| `github_release_owner` / `github_release_repo` | `sisram-fr` / `haven-io` | GitHub repository used to check for a new version
+|===
+
+NOTE: Wi-Fi is *not* set in this file: it is set up at first boot (xref:premier-demarrage.adoc[]).
+
+== Where are settings stored?
+
+[cols="2,3",options="header"]
+|===
+| Place | Content
+
+| Internal memory (NVS) | Wi-Fi, network, fallback mode, MQTT, display, syslog, sequence counters
+| Filesystem (LittleFS) | Web interface, `1W.json` (blinds), `RemoteMap.json` (remotes), 2W files
+|===
+
+As a result: uploading the filesystem again *does not erase* Wi-Fi or MQTT, but *replaces* the list of blinds.
+See xref:mises-a-jour.adoc[].
+
+== The blinds file: `1W.json`
+
+One object per blind. The key is the board's radio address for this blind.
+
+[source,json]
+----
+{
+  "b60d1a": {
+    "key": "49563873417a63334e7a636b52644853",
+    "sequence": "25c0",
+    "type": [0, 0],
+    "manufacturer_id": 2,
+    "description": "IZY1",
+    "name": "Living room",
+    "travel_time": 25,
+    "paired": true
+  }
+}
+----
+
+[cols="1,3",options="header"]
+|===
+| Field | Meaning
+
+| `key` | Security key shared with the blind. *Secret: do not share it.*
+| `sequence` | Counter that goes up with each command sent
+| `description` | Short identifier, used in xref:commandes.adoc[commands]
+| `name` | Displayed name (web interface, Home Assistant). Default: the description.
+| `travel_time` | Travel time in seconds. Default: `10`.
+| `paired` | `true` if the blind is paired. Default: `false`.
+| `repeatOnNoResponse` | `true` to repeat the command if the blind does not respond
+|===
+
+If `name`, `travel_time` or `paired` are missing, the board adds the default values and saves the file again.
+
+NOTE: The `sequence` counter is also kept in internal memory.
+At boot, the board keeps the higher of the two values: commands continue without interruption, even after uploading the filesystem again.
+
+== The remotes file: `RemoteMap.json`
+
+The key is the physical remote's address. `devices` lists the descriptions of the linked blinds.
+
+[source,json]
+----
+{
+  "FD316F": { "name": "Living room remote", "devices": ["SUNS"] },
+  "B4F36C": { "name": "Garage remote", "devices": ["SUNG"] }
+}
+----
+
+== 2W files (experimental)
+
+`Cozy2W.json` and `Other2W.json` describe 2W devices (gateway, master, slave).
+This part is unstable; see xref:commandes.adoc#commandes-2w[the 2W commands].
+
+== Notes for developers
+
+* Keep the `CONFIG_ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD` option *enabled* in `sdkconfig`: the radio timers need it.
+* The new-version check queries the GitHub API over HTTPS, with a root certificate pinned in `firmware/certs/github-ca.pem`.
+Only change it if the connection to `api.github.com` fails: the procedure is in `firmware/certs/github-ca.md`.
+* Versions are published automatically by GitHub Actions (`.github/workflows/build_and_release.yml`) on each `v*` tag.
+The full, firmware and filesystem files for the three boards are attached to the release.
+* The project does *not* use RadioLib: the SX1276 driver is hand-written, to be as fast as possible.

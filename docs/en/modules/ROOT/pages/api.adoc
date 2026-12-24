@@ -1,0 +1,84 @@
+= HTTP API
+:description: The HTTP endpoints used by the {project-name} web interface.
+
+The web interface talks to the board through a small *HTTP API* (JSON responses).
+You can use it in your own scripts.
+The examples assume the board answers at `http://{mdns-host}`.
+
+WARNING: This API has *no protection* (no password, no HTTPS).
+Never expose it to the Internet.
+
+== Controlling a blind
+
+[source,shell,subs="attributes+"]
+----
+# Open the blind with ID b60d1a (actions: open, close, stop)
+curl -X POST http://{mdns-host}/api/action \
+     -H "Content-Type: application/json" \
+     -d '{"deviceId":"b60d1a","action":"open"}'
+
+# Run a console command, here go to 40%
+curl -X POST http://{mdns-host}/api/command \
+     -H "Content-Type: application/json" \
+     -d '{"deviceId":"b60d1a","command":"position 40"}'
+----
+
+With `/api/command`, if `deviceId` is given, the blind's description is inserted automatically after the command name.
+See xref:commandes.adoc[].
+
+== List of endpoints
+
+[cols="1,2,3",options="header"]
+|===
+| Method | Endpoint | Purpose
+
+| GET | `/api/info` | Firmware version
+| GET | `/api/devices` | List of blinds
+| GET | `/api/remotes` | List of remotes
+| GET | `/api/logs` | Latest logs
+| GET | `/api/lastaddr` | Last radio address received
+| POST | `/api/action` | Open / close / stop a blind
+| POST | `/api/command` | Run a console command
+| GET / POST | `/api/wifi` | Read / change Wi-Fi
+| GET | `/api/wifi-scan` | Scan Wi-Fi networks
+| GET / POST | `/api/network` | Read / change network settings
+| GET / POST | `/api/fallback` | Read / change fallback mode
+| GET / POST | `/api/mqtt` | Read / change MQTT
+| GET / POST | `/api/display` | Read / change the display
+| GET / POST | `/api/syslog` | Read / change syslog
+| POST | `/api/syslog/test` | Send a test syslog message
+| POST | `/api/firmware` | Upload a firmware (`.bin` file)
+| POST | `/api/filesystem` | Upload a filesystem (`.bin` file)
+| GET | `/api/download/devices` | Download `1W.json`
+| GET | `/api/download/remotes` | Download `RemoteMap.json`
+| POST | `/api/upload/devices` | Restore `1W.json`
+| POST | `/api/upload/remotes` | Restore `RemoteMap.json`
+|===
+
+[#mode-configuration]
+== In setup mode (`{setup-ap}` network)
+
+When the board opens its `{setup-ap}` setup network (address `192.168.4.1`), this network has no password.
+For safety, devices connected to *this network* can only reach:
+
+* the `/setup.html` page and its files (`/a/…`: scripts, style, font);
+* `/api/wifi`, `/api/wifi-scan`, `/api/network` and `/api/info`.
+
+Other API endpoints answer `403`, and other pages redirect to `/setup.html`.
+From your usual network, the whole API stays available.
+
+After `POST /api/wifi` in setup mode, the board saves the network, replies, then restarts after 3 seconds.
+
+== Live events (WebSocket)
+
+The `ws://{mdns-host}/ws` endpoint sends live JSON messages:
+
+[cols="1,3",options="header"]
+|===
+| `type` | Content
+
+| `log` | A log line (`message`)
+| `position` | A blind's position (`id`, `position`)
+| `lastaddr` | The last address received (`address`)
+| `init` | The list of blinds has changed
+|===

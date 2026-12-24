@@ -1,0 +1,91 @@
+= Dépannage
+:description: Solutions aux problèmes courants avec {project-name}.
+
+Pour chaque problème : ce que vous voyez, puis quoi faire.
+
+== Installation et démarrage
+
+L'ordinateur ne voit pas la carte::
+* Essayez un autre câble USB : beaucoup de câbles ne font que charger.
+* Installez le pilote USB-série (*CP210x* ou *CH340/CH9102* selon la carte).
+* Sur certaines cartes, maintenez le bouton *BOOT* (ou *PRG*) appuyé au moment où la copie commence.
+
+La carte redémarre en boucle après l'installation::
+Réinstallez-la avec le fichier *complet* (xref:installation.adoc#methode-a[méthode A]), puis reconfigurez le Wi-Fi.
+
+L'interface web affiche une page vide ou une erreur 404::
+Le *système de fichiers* n'a pas été envoyé.
+Refaites l'étape « Upload Filesystem Image » (xref:installation.adoc#methode-b[méthode B]), ou installez le fichier complet.
+
+L'écran reste noir ou affiche n'importe quoi::
+* Vérifiez que vous avez choisi le *bon environnement* pour votre carte (Heltec ≠ LilyGo).
+* Voir xref:brochage.adoc[] pour comparer les broches.
+* Votre carte n'a pas d'écran ? Désactivez-le (xref:configuration-avancee.adoc[]).
+
+== Wi-Fi
+
+Le réseau `{setup-ap}` n'apparaît pas::
+La carte connaît déjà un Wi-Fi.
+Pour l'oublier, tapez la commande `wifiClear` dans la console (page *Journal*) ou dans le moniteur série : la carte efface le Wi-Fi et redémarre.
+
+La carte ne se connecte qu'après un redémarrage::
+Problème connu sur certaines versions, amélioré dans les versions récentes.
+Appuyez sur *RST* ou mettez à jour.
+
+`{mdns-host}` ne s'ouvre pas::
+Utilisez l'adresse IP de la carte (voir xref:premier-demarrage.adoc[]).
+
+== MQTT et Home Assistant
+
+Les volets n'apparaissent pas dans Home Assistant::
+* Vérifiez l'adresse du serveur, l'utilisateur et le mot de passe dans *Réglages → Intégration → MQTT*.
+* Regardez les *journaux de Mosquitto* : un refus de connexion y est indiqué.
+* Vérifiez que le *Topic Discovery* est bien `homeassistant`.
+
+La connexion MQTT se coupe sans arrêt (« flapping »)::
+* Ré-enregistrez l'utilisateur et le mot de passe MQTT.
+* Vérifiez les droits (ACL) de cet utilisateur sur le broker.
+* Vérifiez que votre réseau (VLAN, pare-feu) laisse passer le port `1883`.
+* Les versions d'août/septembre 2025 et suivantes corrigent la plupart des problèmes de reconnexion.
+
+Home Assistant affiche « ouvert » trop tôt::
+Réglez le xref:appairage-volets.adoc#temps-de-course[temps de course] du volet.
+
+La position ne change pas quand j'utilise la télécommande d'origine::
+xref:telecommandes.adoc[Liez la télécommande] au volet.
+
+== Volets
+
+Le volet ne réagit pas::
+* Rapprochez la carte du volet pour tester : la portée radio dépend des murs.
+* Vérifiez dans la fiche du volet qu'il est bien *associé* (« Paired : Yes »).
+* Activez l'option *Répéter si pas de réponse* dans la fiche du volet.
+* Regardez la page *Journal* : l'ordre envoyé et les éventuelles erreurs y sont affichés.
+
+Les boutons Dissocier et Supprimer sont grisés::
+Décochez le verrou *Active* dans la fiche du volet.
+
+[#avant-aide]
+== Avant d'appeler à l'aide
+
+. *Sauvegardez* vos fichiers `1W.json` et `RemoteMap.json` (*Réglages → Système*).
+. Notez la *version du firmware* (en bas de chaque page, ou *Réglages → Système*) et le *modèle de carte*.
+. Copiez les *journaux* de la page *Journal*, ou ceux du moniteur série (vitesse 115200).
+
+Puis voir xref:communaute.adoc[].
+
+[#syslog]
+== Envoyer les journaux à un serveur (syslog)
+
+Pour un diagnostic sur la durée, la carte peut envoyer ses événements vers un serveur *syslog*.
+Réglage : *Réglages → Intégration → Syslog*.
+
+* Cochez *Activer le transfert syslog*.
+* Indiquez le *serveur* et le *port* (par défaut `5144`).
+* Facultatif : un *tag* (par exemple `mamaison`) pour reconnaître vos messages.
+* Le bouton *Envoyer test* envoie un message d'essai.
+
+NOTE: Seuls les événements de la carte sont envoyés : aucun identifiant ni adresse IP.
+
+IMPORTANT: Le transfert est *désactivé* par défaut.
+Le champ *serveur* est vide par défaut : rien n'est envoyé tant que vous n'indiquez pas votre propre serveur.

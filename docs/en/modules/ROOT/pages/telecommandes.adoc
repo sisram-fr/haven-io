@@ -1,0 +1,33 @@
+= Linking a remote
+:description: Make your physical remotes known to {project-name}.
+
+When you use the original remote, the blind moves… but Home Assistant does not know it.
+By *linking* the remote to a blind, the {project-name} board "listens" to this remote and updates the blind's position.
+
+NOTE: Linking a remote changes nothing on the remote itself or on the blind.
+The board only listens.
+
+== Steps
+
+. *Find the remote's ID.*
+Press a button on the physical remote.
+On the *Log* page, the *Last received address* field shows its ID, for example `FD316F`.
+
+. *Add the remote.*
+On the *Devices* page, *Remotes* block, click *(+)*.
+Enter the ID you found and a name (for example "Living room remote").
+
+. *Link it to a blind.*
+Click *Edit* on the remote's line.
+Choose the blind in the list, then click *Link*.
+
+. Repeat step 3 for each blind controlled by this remote.
+
+To remove a link, open the remote and click *Unlink*.
+
+TIP: One remote can be linked to several blinds.
+Links are saved in the board's `RemoteMap.json` file.
+
+WARNING: Remote management is still *in development*.
+Adding, removing or choosing the blind may sometimes misbehave.
+If you run into trouble, see xref:depannage.adoc[].
