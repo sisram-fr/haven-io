@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : fuite de mémoire corrigée dans sent(), vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io (audit) : plus de message série à chaque changement d'état radio ; trame reçue libérée s'il n'y a pas de fonction de rappel.
 // Modifié par sqidram (2026) pour Haven-io : verrou sur la file d'envoi radio,
 // délai de sécurité en émission, mémoire de la tâche de rappel.
 // Modifié par sqidram (2026) pour Haven-io : code jamais compilé ou jamais appelé retiré (radio CC1101, ESP8266, i_preamble, i_payload,
@@ -214,7 +215,6 @@ namespace IOHC {
                     Radio::setRx();
                     radio->setRadioState(iohcRadio::RadioState::RX);
                 }
-                // radio->sent(radio->packets2send[radio->txCounter]); // Put after Workaround to permit MQTT sending. No more needed
                 return;
             }
             // if in RX mode?
@@ -471,7 +471,7 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         iohc->decode(true);
         addLogMessage(String(iohc->decodeToString(true).c_str()));
 
-        if (rxCB && !queueCallback(&rxCB, iohc)) {
+        if (!rxCB || !queueCallback(&rxCB, iohc)) {
             delete iohc;
         }
         digitalWrite(RX_LED, false);
@@ -492,7 +492,5 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
 
     void IRAM_ATTR iohcRadio::setRadioState(RadioState newState) {
         radioState = newState;
-        // Optional debug:
-        ets_printf("State: %s\n", radioStateToString(newState));
     }
 }

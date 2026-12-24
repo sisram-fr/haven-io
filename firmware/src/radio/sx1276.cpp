@@ -161,7 +161,6 @@ void setPreambleLength(uint16_t preambleLen) {
         writeByte(
             REG_DIOMAPPING1,
             RF_DIOMAPPING1_DIO0_00 | RF_DIOMAPPING1_DIO1_01 | RF_DIOMAPPING1_DIO2_11 | RF_DIOMAPPING1_DIO3_01); // Org
-        //        writeByte(REG_DIOMAPPING1, RF_DIOMAPPING1_DIO0_00 | RF_DIOMAPPING1_DIO1_01 | RF_DIOMAPPING1_DIO2_10 | RF_DIOMAPPING1_DIO3_01); // timeout on DIO2 for test
         writeByte(REG_DIOMAPPING2, RF_DIOMAPPING2_MAP_PREAMBLEDETECT | RF_DIOMAPPING2_DIO4_11 | RF_DIOMAPPING2_DIO5_10);
         // Preamble on DIO4
 
@@ -340,7 +339,6 @@ void setPreambleLength(uint16_t preambleLen) {
                 out[0] = (tmpVal & 0x0000ff00) >> 8;
                 out[1] = (tmpVal & 0x000000ff);
                 writeBytes(REG_FDEVMSB, out, 2);
-            //                writeByte(REG_BITRATEFRAC, 5); // Little more precision
                 break;
             case Carrier::Modulation:
                 switch (value) {

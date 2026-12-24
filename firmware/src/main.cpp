@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io (audit) : la boucle principale rend la main 10 ms (le cœur 1 tournait à 100 %).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : réception des trames découpée en petites fonctions (msgRcvd), vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : fuseau horaire et raison du démarrage dans le journal.
 // Modifié par sqidram (2026) pour Haven-io : plus d'adresse ni de nom en dur dans les réponses 2W (adresse de la carte, GATEWAY_NAME) ;
@@ -711,4 +712,6 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
 
 void loop() {
     loopWebServer();
+    // haven-io : rendre la main 10 ms. Sans pause, cette boucle occupait le cœur 1 à 100 %.
+    vTaskDelay(pdMS_TO_TICKS(10));
 }

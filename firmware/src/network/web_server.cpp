@@ -255,7 +255,6 @@ void handleApiDevices(AsyncWebServerRequest *request, JsonArray &root) {
 
   // Provide a generic command interface as last entry
 
-  // log_i("Sent device list"); // Requires a logging library
 }
 
 void handleApiRemotes(AsyncWebServerRequest *request, JsonArray &root) {

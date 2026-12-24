@@ -32,6 +32,10 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 ### Corrigé
 - Appareils 2W : plus aucune adresse en dur. Chaque carte a sa propre adresse 2W, tirée de son adresse MAC (avant : `BA11AD`, la même pour toutes) ; le nom envoyé est `GATEWAY_NAME` (avant : « MY_GATEWAY »). Les radiateurs sont gardés dans `Cozy2W.json` (livré vide) et gérés par `new2W`, `del2W`, `list2W` ; leurs commandes prennent une adresse facultative. `getName`, `custom` et `custom60` prennent l'adresse de l'appareil visé.
 - Appareils découverts : commande `discovered` (dans le *Journal*). Le fichier `sysTable.json` s'abîmait à la 2e découverte (écrit à la suite au lieu d'être remplacé).
+- La boucle principale occupait un cœur du processeur à 100 % : elle fait maintenant une pause de 10 ms.
+- Radio : plus de message sur le port série à chaque changement d'état (il ralentissait la réception).
+- Bibliothèque MQTT (fork HeMan) figée sur un commit précis : la compilation ne change plus quand ce dépôt bouge.
+- Volet inconnu dans une commande : signalé dans le *Journal* (avant : port série seulement).
 - Commande `scanMode` : elle visait l'adresse d'un appareil de l'auteur d'origine écrite dans le code ; elle prend maintenant l'adresse à tester (`scanMode 1a2b3c`). Le résultat de `scanDump` s'affiche aussi dans le *Journal* de l'interface web (avant : câble USB seulement).
 - Durée de fonctionnement : l'abréviation du jour suit maintenant la langue de l'interface (elle restait « j » partout).
 - Lecture des objets enregistrés : un texte trop long dans le fichier ne peut plus écrire hors de la mémoire prévue.

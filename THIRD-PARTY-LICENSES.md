@@ -17,7 +17,7 @@ with the source code); links are given for reference.
 | ArduinoJson | 7.4.3 | MIT | © 2014-2026 Benoit Blanchon — https://github.com/bblanchon/ArduinoJson |
 | AsyncTCP | 3.6.1 | LGPL-3.0 | Hristo Gochkov, ESP32Async — https://github.com/ESP32Async/AsyncTCP |
 | ESPAsyncWebServer | 3.12.1 | LGPL-3.0 | Hristo Gochkov, ESP32Async — https://github.com/ESP32Async/ESPAsyncWebServer |
-| AsyncMqttClient (fork HeMan) | 2.1.0 | MIT | © 2015 Marvin Roger — https://github.com/HeMan/async-mqtt-client |
+| AsyncMqttClient (fork HeMan) | 2.1.0 (commit d7c5f97) | MIT | © 2015 Marvin Roger — https://github.com/HeMan/async-mqtt-client |
 | AsyncTCP (esphome, needed by AsyncMqttClient) | 2.1.4 | LGPL-3.0 | Hristo Gochkov, esphome — https://github.com/esphome/AsyncTCP |
 | Adafruit SSD1306 | 2.5.18 | BSD-3-Clause | © 2012 Adafruit Industries — https://github.com/adafruit/Adafruit_SSD1306 |
 | Adafruit GFX Library | 2.0.1 | BSD-2-Clause | © 2012 Adafruit Industries — https://github.com/adafruit/Adafruit-GFX-Library |

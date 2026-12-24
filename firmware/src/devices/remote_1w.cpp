@@ -1,6 +1,7 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : cmd() découpée en petites fonctions communes (paquet, séquence, signature 1W), vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : option « répéter si pas de réponse » appliquée à l'envoi.
+// Modifié par sqidram (2026) pour Haven-io (audit) : volet inconnu signalé dans le Journal.
 // Modifié par sqidram (2026) pour Haven-io : champ lock (jamais lu) et variable inutilisée retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
@@ -19,6 +20,7 @@
  */
 
 #include "devices/remote_1w.h"
+#include "core/log_buffer.h"
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 
@@ -233,7 +235,7 @@ namespace IOHC {
               } );
 
         if (it == remotes.end()) {
-            printf("ERROR %s NOT IN JSON", description.c_str());
+            addLogMessage(String("1W device not found: ") + description.c_str());
             return;
         }
 
@@ -566,7 +568,6 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
         if (updateFile) {
             this->save();
         }
-        // _sequence = 0x1402;    // DEBUG
         return true;
     }
    bool iohcRemote1W::save() {
