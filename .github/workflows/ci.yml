@@ -90,7 +90,8 @@ jobs:
     steps:
       - name: SonarQube secrets missing
         if: env.SONAR_TOKEN == ''
-        run: echo "::warning::SONAR_TOKEN missing for this repository (organisation secret not shared with haven-io?): analysis skipped"
+        run: |
+          echo "::warning::SONAR_TOKEN missing for this repository (organisation secret not shared with haven-io?): analysis skipped"
       - uses: actions/checkout@v7
         if: env.SONAR_TOKEN != ''
         with:
