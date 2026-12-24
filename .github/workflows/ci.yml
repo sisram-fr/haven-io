@@ -108,6 +108,27 @@ jobs:
       - name: compile_commands.json
         if: env.SONAR_TOKEN != ''
         run: pio run -e HeltecLoraV2ESP32 -t compiledb
+      # C++ reports imported by the sonar-cxx plugin (sonar-project.properties)
+      - name: cppcheck report
+        if: env.SONAR_TOKEN != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
+          mkdir -p reports
+          cppcheck --quiet --inline-suppr --std=c++17 --language=c++ \
+            -I firmware/src -I firmware/include -D ARDUINO -D ESP32 -j "$(nproc)" \
+            --enable=warning,style,performance,portability --suppress=missingIncludeSystem \
+            --xml --xml-version=2 firmware/src 2> reports/cppcheck.xml
+      - name: clang-tidy report
+        if: env.SONAR_TOKEN != ''
+        run: |
+          mkdir -p reports
+          pio check -e HeltecLoraV2ESP32 --skip-packages --json-output \
+            | python3 .github/scripts/clang_tidy_report.py reports/clang-tidy.txt
+      - uses: actions/upload-artifact@v7
+        if: env.SONAR_TOKEN != ''
+        with:
+          name: cpp-reports
+          path: reports/
       - name: SonarQube
         if: env.SONAR_TOKEN != ''
         uses: ./.github/actions/sonarqube
@@ -118,6 +139,13 @@ jobs:
           cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           quality-gate: 'false'
+      # Result page in the GitHub run (job summary): quality gate, measures, dashboard link
+      - name: SonarQube summary
+        if: env.SONAR_TOKEN != ''
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/sonar_summary.sh
 
   docs:
     name: Documentation (Antora)

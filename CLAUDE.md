@@ -60,6 +60,7 @@ docs/              documentation Antora FR + EN
   ```
 - Sous Windows directement, la **T3S3 échoue** (commande du compilateur > 32 767 caractères). Ce n'est pas un bug du code.
 - Système de fichiers : `pio run -e <carte> -t buildfs` (après `npm run build` dans `web/` si l'interface a changé).
+- clang-tidy : `pio check -e HeltecLoraV2ESP32 --skip-packages` (règles dans `.clang-tidy`, seulement bugs, sécurité, performance). Rapports pour Sonar (plugin sonar-cxx) : `.github/scripts/`.
 - Lint C++ (comme la CI, dans `firmware/`) : `cppcheck --quiet --inline-suppr --std=c++17 --language=c++ -I src -I include -D ARDUINO -D ESP32 --suppress=missingIncludeSystem --error-exitcode=1 src` ; un faux positif se masque avec `// cppcheck-suppress <id>` juste au-dessus de la ligne, avec un commentaire qui explique.
 - Tests unitaires : `pio test -e native` (sans carte, aussi dans la CI) (il faut `g++`). 12 tests (AES, signature 1W, position des volets). Ajouter un test quand on touche à ces calculs.
 - **Versions figées** : `espressif32@7.0.1` + `framework-arduinoespressif32@~3.20017.0` (Arduino 2.0.17), bibliothèques avec `@ ~x.y.z`. Ne pas monter à 7.1.0+ (Arduino 3.x) sans porter le code (`mbedtls/aes.h` introuvable).

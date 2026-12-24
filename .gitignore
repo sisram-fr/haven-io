@@ -24,3 +24,7 @@ Thumbs.db
 
 # Analyse SonarQube
 .scannerwork/
+
+# haven-io: CI analysis outputs
+compile_commands.json
+reports/

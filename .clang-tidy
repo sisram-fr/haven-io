@@ -1,0 +1,25 @@
+# haven-io: clang-tidy checks (used by "pio check" and imported into SonarQube).
+# Only checks that find real problems: bugs, security (CERT), performance, portability,
+# and the clang static analyzer (path-sensitive analysis). Style-only families are off.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-reserved-identifier,
+  cert-*,
+  -cert-dcl37-c,
+  -cert-dcl51-cpp,
+  -cert-dcl58-cpp,
+  -cert-err58-cpp,
+  clang-analyzer-*,
+  performance-*,
+  portability-*,
+  misc-redundant-expression,
+  misc-unused-parameters,
+  misc-unused-using-decls,
+  modernize-use-nullptr,
+  modernize-use-override,
+  readability-misleading-indentation,
+  readability-redundant-declaration,
+  readability-non-const-parameter
+HeaderFilterRegex: 'firmware/(src|include)/'
