@@ -1,13 +1,13 @@
-// haven-io : tests automatiques lancés sur PC (sans carte ESP32).
+// haven-io: automatic tests run on the PC (no ESP32 board).
 // Lancer :  pio test -e native
-// Ils vérifient les calculs qui ne dépendent pas du matériel : AES, CRC des trames,
-// conversions hexadécimales, valeur initiale et signature 1W, estimation de position des volets.
+// They check the computations that do not depend on the hardware: AES,
+// hex conversions, 1W initial value and signature, blind position estimate.
 #include <unity.h>
 #include <string.h>
 #include <string>
 #include <vector>
 
-// Les fichiers testés sont compilés directement ici (ils n'ont pas besoin de la carte).
+// The tested files are compiled directly here (they do not need the board).
 #include "../../src/protocol/iohc_crypto.cpp"
 #include "../../src/devices/blind_position.cpp"
 
@@ -30,7 +30,7 @@ void test_aes_fips197() {
     TEST_ASSERT_EQUAL_STRING("69c4e0d86a7b0430d8cdb78070b4c55a", bytesToHexString(block.data(), 16).c_str());
 }
 
-// --- Conversions hexadécimales ---
+// --- Hex conversions ---
 void test_hex_round_trip() {
     uint8_t bytes[3];
     TEST_ASSERT_EQUAL_UINT8(3, hexStringToBytes("b60d1a", bytes));
@@ -45,16 +45,16 @@ void test_hex_odd_length_rejected() {
     TEST_ASSERT_EQUAL_UINT8(0, hexStringToBytes("abc", bytes));
 }
 
-// --- Valeur initiale (IV) utilisée pour la signature 1W ---
+// --- Initial value (IV) used for the 1W signature ---
 void test_1w_initial_value_layout() {
-    std::vector<uint8_t> frame = {0x2e, 0x00};  // commande 0x2E + donnée
+    std::vector<uint8_t> frame = {0x2e, 0x00};  // command 0x2E + data
     uint8_t seq[2] = {0x12, 0x34};
     auto iv = iohcCrypto::constructInitialValue(frame, nullptr, seq);
     TEST_ASSERT_EQUAL_size_t(16, iv.size());
     TEST_ASSERT_EQUAL_HEX8(0x2e, iv[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, iv[1]);
     for (int i = 2; i < 8; i++) TEST_ASSERT_EQUAL_HEX8(0x55, iv[i]);   // remplissage
-    TEST_ASSERT_EQUAL_HEX8(0x12, iv[10]);                               // séquence
+    TEST_ASSERT_EQUAL_HEX8(0x12, iv[10]);                               // sequence
     TEST_ASSERT_EQUAL_HEX8(0x34, iv[11]);
     for (int i = 12; i < 16; i++) TEST_ASSERT_EQUAL_HEX8(0x55, iv[i]);
 }
@@ -64,7 +64,7 @@ void test_initial_value_needs_a_mode() {
     TEST_ASSERT_TRUE(iohcCrypto::constructInitialValue(frame, nullptr, nullptr).empty());
 }
 
-// --- Signature 1W = AES(clé, IV) ; les 6 premiers octets partent dans la trame ---
+// --- 1W signature = AES(key, IV); the first 6 bytes go into the frame ---
 void test_1w_hmac_is_aes_of_initial_value() {
     auto key = hex("000102030405060708090a0b0c0d0e0f");
     std::vector<uint8_t> frame = {0x00, 0x01, 0x43, 0xd2, 0x00, 0x00, 0x00};
@@ -89,7 +89,7 @@ void test_1w_hmac_changes_with_sequence() {
     TEST_ASSERT_FALSE(memcmp(a, b, 6) == 0);
 }
 
-// --- Chiffrement de la clé 1W (commande 0x30) : chiffrer deux fois redonne la clé ---
+// --- 1W key encryption (command 0x30): encrypting twice gives the key back ---
 void test_1w_key_encryption_round_trip() {
     const uint8_t node[3] = {0xB6, 0x0D, 0x1A};
     auto original = hex("00112233445566778899aabbccddeeff");
@@ -100,9 +100,9 @@ void test_1w_key_encryption_round_trip() {
     TEST_ASSERT_EQUAL_HEX8_ARRAY(original.data(), key.data(), 16);
 }
 
-// --- Estimation de la position d'un volet ---
+// --- Blind position estimate ---
 void test_blind_opens_with_time() {
-    IOHC::BlindPosition p(10);  // 10 s pour s'ouvrir complètement
+    IOHC::BlindPosition p(10);  // 10 s to open fully
     p.startOpening();
     g_fakeTimeUs += 5 * 1000000LL;
     p.update();
@@ -123,7 +123,7 @@ void test_blind_closes_and_stops() {
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 75.0f, p.getPosition());
     g_fakeTimeUs += 5 * 1000000LL;
     p.update();
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 75.0f, p.getPosition());  // arrêté : ne bouge plus
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 75.0f, p.getPosition());  // stopped: no longer moves
 }
 
 void test_blind_without_travel_time_does_not_move() {

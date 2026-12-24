@@ -1,7 +1,7 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : formats printf corrigés, contrôle du numéro de fabricant.
-// Modifié par sqidram (2026) pour Haven-io : corrections et nettoyage ; lecture d'un objet enregistré protégée contre un texte trop long.
-// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): printf formats fixed, manufacturer number check.
+// Modified by sqidram (2026) for Haven-io: fixes and cleanup; reading a saved object protected against too-long text.
+// Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -41,7 +41,7 @@ namespace IOHC {
     iohcObject::iohcObject(std::string serialized) {
         uint8_t eval[sizeof(object)] = {};
 
-        // Texte trop long (fichier abîmé) : on le coupe pour ne pas écrire après la fin de eval.
+        // Text too long (damaged file): cut it so as not to write past the end of eval.
         if (serialized.size() > 2 * sizeof(object))
             serialized.resize(2 * sizeof(object));
         hexStringToBytes(std::move(serialized), eval);
@@ -55,7 +55,7 @@ namespace IOHC {
     std::string iohcObject::describe() const {
         const unsigned type = ((object.actuator[0] << 8) + object.actuator[1]) >> 6;
         const unsigned subType = object.actuator[1] & 0x3f;
-        // Fabricant 0 (trame abîmée) : « Other », sans lire avant le début du tableau.
+        // Manufacturer 0 (damaged frame): "Other", without reading before the start of the table.
         const unsigned m = object.io_manufacturer;
         const char *manufacturer = (m >= 1 && m <= MAX_MANUFACTURER) ? kManufacturers[m - 1] : kManufacturers[MAX_MANUFACTURER - 1];
         char line[128];

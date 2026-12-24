@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : noms du fork pris dans user_config.h, vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : topics « havenio/… » et identifiants « havenio_… » réglables (user_config.h), renommage, retrait des services du projet d'origine et corrections de stabilité.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: configurable "havenio/..." topics and "havenio_..." IDs (user_config.h), renaming, removal of the original project's services and stability fixes.
 #include "network/mqtt.h"
 
 #if defined(MQTT)
@@ -36,7 +36,7 @@ static const char VERSION_LATEST_TOPIC[] = MQTT_PREFIX "info/version/latest";
 static const char VERSION_CHECK_COMPLETED_TOPIC[] = MQTT_PREFIX "info/version/check_completed";
 static const char VERSION_CHECK_OK_TOPIC[] = MQTT_PREFIX "info/version/check_ok";
 static const char VERSION_UPDATE_AVAILABLE_TOPIC[] = MQTT_PREFIX "info/version/update_available";
-// haven-io : identifiants Home Assistant préfixés par MQTT_ID_PREFIX (« havenio_ ») pour éviter tout conflit.
+// haven-io: Home Assistant IDs prefixed with MQTT_ID_PREFIX ("havenio_") to avoid any clash.
 static const char GATEWAY_ID[] = MQTT_ID_PREFIX "gateway";
 static const char VERSION_ENTITY_ID[] = MQTT_ID_PREFIX "version";
 static const char VERSION_LATEST_ENTITY_ID[] = MQTT_ID_PREFIX "latest_version";
@@ -47,7 +47,7 @@ static std::atomic<uint32_t> s_nextHeartbeatAtMs{0};
 static uint32_t s_lastMqttConnectAttemptMs = 0;
 static constexpr uint32_t MQTT_RECONNECT_INTERVAL_MS = 5000;
 static TaskHandle_t s_mqttPostConnectTask = nullptr;
-// haven-io : protège le test « tâche déjà lancée ? » (repris de djbenbe, commit 1e7d70c)
+// haven-io: protects the "task already started?" test (from djbenbe, commit 1e7d70c)
 static portMUX_TYPE s_connectMux = portMUX_INITIALIZER_UNLOCKED;
 
 static void mqttSchedulerTask(void*);
@@ -117,7 +117,7 @@ void initMqtt() {
     }
 }
 
-// L'identifiant d'un volet est son adresse radio (6 caractères) : on la préfixe pour Home Assistant.
+// A blind's ID is its radio address (6 characters): it is prefixed for Home Assistant.
 static std::string haId(const std::string &id) { return MQTT_ID_PREFIX + id; }
 
 static JsonDocument createDeviceObject(const std::string &id, const std::string &name, const std::string &key = "") {
@@ -132,7 +132,7 @@ static JsonDocument createDeviceObject(const std::string &id, const std::string 
         device["serial_number"] = key;
     }
     if (!isGateway) {
-        device["via_device"] = GATEWAY_ID;  // les volets passent par la passerelle
+        device["via_device"] = GATEWAY_ID;  // blinds go through the gateway
     }
     return device;
 }
@@ -337,12 +337,12 @@ void publishCoverPosition(const std::string &id, float position) {
 // ==== IMPORTANT: scheduler that moves the heavy work into its own task ====
 void handleMqttConnect() {
     if (mqttStatus != ConnState::Connected) return;
-    // Tester et réserver en une seule opération : deux appels simultanés
-    // ne doivent pas lancer deux tâches.
+    // Test and reserve in a single operation: two simultaneous calls
+    // must not start two tasks.
     taskENTER_CRITICAL(&s_connectMux);
     const bool shouldSpawn = (s_mqttPostConnectTask == nullptr);
     if (shouldSpawn) {
-        s_mqttPostConnectTask = reinterpret_cast<TaskHandle_t>(1); // réservé
+        s_mqttPostConnectTask = reinterpret_cast<TaskHandle_t>(1); // reserved
     }
     taskEXIT_CRITICAL(&s_connectMux);
     if (!shouldSpawn) return; // already running

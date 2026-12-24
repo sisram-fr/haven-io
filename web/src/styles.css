@@ -1,4 +1,4 @@
-/* haven-io : style de l'interface, d'après la charte graphique sqidram
+/* haven-io: interface style, based on the sqidram brand guidelines
    (fond sombre slate, bleu #0084CB, accent ciel #38BDF8, indigo #818CF8, police Plus Jakarta Sans). */
 @import "tailwindcss";
 
@@ -28,7 +28,7 @@
   button:disabled { cursor: default; }
 }
 
-/* Panneau « verre » de la charte */
+/* "Glass" panel from the brand guidelines */
 @utility glass { @apply border border-slate-200 bg-white/80 backdrop-blur-xl dark:border-white/5 dark:bg-slate-900/60; }
 @utility card { @apply glass rounded-3xl p-5 shadow-sm; }
 @utility card-title { @apply mb-4 flex items-center gap-2 text-base font-bold tracking-tight; }

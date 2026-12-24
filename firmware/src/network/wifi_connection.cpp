@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (portail) : portail Wi-Fi maison à la place de WiFiManager.
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : noms du fork pris dans user_config.h, vieux code en commentaire retiré.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (portal): home-made Wi-Fi portal instead of WiFiManager.
+// Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -16,7 +16,7 @@
    See the License for the specific language governing permissions and
    limitations under the License.
 
-   Modifié par sqidram (2026) pour Haven-io : renommage, retrait des services du projet d'origine et corrections de stabilité.
+   Modified by sqidram (2026) for Haven-io: renaming, removal of the original project's services and stability fixes.
 */
 
 #include "network/wifi_connection.h"
@@ -31,7 +31,7 @@
 #include "network/syslog_client.h"
 #endif
 #include <DNSServer.h>
-#include <esp_wifi.h>   // était inclus par WiFiManager
+#include <esp_wifi.h>   // was included by WiFiManager
 #include <ESPmDNS.h>
 #include "radio/ticker_us.h"
 #include <tuple>
@@ -56,11 +56,11 @@ TaskHandle_t wifiWorkerTaskHandle = NULL;
 bool mdnsStarted = false;
 bool webServerStarted = false;
 
-// haven-io : portail de configuration Wi-Fi « maison », servi par le serveur web principal.
-// Il remplace WiFiManager (~100 Ko de firmware en moins) et utilise la même API que l'interface.
+// haven-io: home-made Wi-Fi setup portal, served by the main web server.
+// It replaces WiFiManager (~100 KB less firmware) and uses the same API as the interface.
 static const IPAddress SETUP_AP_IP(192, 168, 4, 1);
 static constexpr uint8_t SETUP_AP_CHANNEL = 6;
-static constexpr uint32_t SETUP_STA_RETRY_MS = 30000;  // réessayer le Wi-Fi enregistré toutes les 30 s
+static constexpr uint32_t SETUP_STA_RETRY_MS = 30000;  // retry the saved Wi-Fi every 30 s
 static DNSServer s_setupDns;
 static std::atomic<bool> s_setupPortalActive{false};
 
@@ -112,9 +112,9 @@ static void onMqttAfterWifi() {
 #endif
 }
 
-// haven-io : synchroniser l'horloge dès que le Wi-Fi est connecté.
-// Avant, le serveur SNTP des réglages réseau était enregistré mais jamais utilisé :
-// l'horloge restait en 1970 (journaux et syslog mal datés).
+// haven-io: synchronise the clock as soon as Wi-Fi is connected.
+// Before, the SNTP server from the network settings was saved but never used:
+// the clock stayed in 1970 (wrongly dated logs and syslog).
 static void startTimeSync() {
     static char sntpServer[128] = "pool.ntp.org";   // doit rester valide : SNTP garde ce pointeur
     std::string saved;
@@ -215,8 +215,8 @@ void saveWiFiCredentials(const String &ssid, const String &password) {
     wifi_config_t conf {};
     esp_wifi_get_config(WIFI_IF_STA, &conf);
 
-    // Mot de passe vide = garder l'ancien, mais seulement pour le même réseau
-    // (sinon, c'est un réseau ouvert).
+    // Empty password = keep the old one, but only for the same network
+    // (otherwise it is an open network).
     String passwordToSave = password;
     if (passwordToSave.length() == 0 && ssid == String(reinterpret_cast<const char*>(conf.sta.ssid))) {
         passwordToSave = String(reinterpret_cast<const char*>(conf.sta.password));
@@ -224,9 +224,9 @@ void saveWiFiCredentials(const String &ssid, const String &password) {
 
     WiFi.persistent(true);
     if (isSetupPortalActive()) {
-        // haven-io : en mode configuration, enregistrer sans se connecter tout de suite,
-        // pour ne pas couper le réseau « setup » avant que la page ait reçu la réponse.
-        // La carte redémarre ensuite et se connecte au nouveau réseau.
+        // haven-io: in setup mode, save without connecting right away,
+        // so as not to cut the "setup" network before the page got the answer.
+        // The board then restarts and connects to the new network.
         memset(conf.sta.ssid, 0, sizeof(conf.sta.ssid));
         memset(conf.sta.password, 0, sizeof(conf.sta.password));
         memcpy(conf.sta.ssid, ssid.c_str(), std::min<size_t>(ssid.length(), sizeof(conf.sta.ssid)));
@@ -365,12 +365,12 @@ static std::tuple<int, int> millisToMinutesAndSeconds(long millis) {
 }
 
 static void startSetupAccessPoint() {
-    WiFi.mode(WIFI_AP_STA);  // garder le Wi-Fi « client » pour pouvoir rejoindre le réseau enregistré
+    WiFi.mode(WIFI_AP_STA);  // keep the "client" Wi-Fi to be able to join the saved network
     WiFi.softAPConfig(SETUP_AP_IP, SETUP_AP_IP, IPAddress(255, 255, 255, 0));
-    // Réseau ouvert, comme avant avec WiFiManager. En mode configuration, l'API est limitée
-    // au Wi-Fi et au réseau (voir web_server_handler.cpp, setupPortalGuard).
+    // Open network, as before with WiFiManager. In setup mode, the API is limited
+    // to Wi-Fi and network (see web_server.cpp, setupPortalGuard).
     WiFi.softAP(SETUP_AP_SSID, nullptr, SETUP_AP_CHANNEL);
-    // Toutes les adresses mènent à la carte : le téléphone ouvre la page tout seul (portail captif).
+    // Every address leads to the board: the phone opens the page by itself (captive portal).
     s_setupDns.setErrorReplyCode(DNSReplyCode::NoError);
     s_setupDns.start(53, "*", SETUP_AP_IP);
     s_setupPortalActive = true;
@@ -395,9 +395,9 @@ static void runConfigPortal(const std::string& ssid, bool hasWifiConfiguration) 
     }
 
     applyAdvancedWiFiSettings();
-    // haven-io : au tout premier démarrage (aucun Wi-Fi enregistré), le réseau de configuration
-    // reste ouvert sans limite de temps ; avant, il pouvait se fermer avant qu'on ait fini.
-    // Canal fixe (6) : réseau plus facile à trouver. (Idées reprises de djbenbe, commit 18ad229.)
+    // haven-io: on the very first boot (no saved Wi-Fi), the setup network
+    // stays open with no time limit; before, it could close before you were done.
+    // Fixed channel (6): network easier to find. (Ideas from djbenbe, commit 18ad229.)
     const uint32_t portalTimeoutMs = hasWifiConfiguration ? readFallbackTimeoutMs() : 0;
     startSetupAccessPoint();
 
@@ -426,8 +426,8 @@ static void runConfigPortal(const std::string& ssid, bool hasWifiConfiguration) 
             }
         }
 
-        // Le réseau enregistré est peut-être revenu : réessayer de temps en temps,
-        // mais pas quand quelqu'un est connecté au réseau « setup » (la recherche change de canal).
+        // The saved network may be back: retry from time to time,
+        // but not when someone is connected to the "setup" network (scanning changes the channel).
         if (hasWifiConfiguration && WiFi.status() != WL_CONNECTED &&
             WiFi.softAPgetStationNum() == 0 && millis() - lastStaRetry >= SETUP_STA_RETRY_MS) {
             lastStaRetry = millis();

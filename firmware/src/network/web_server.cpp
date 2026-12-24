@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : une seule fonction de redémarrage (scheduleRestart), noms du fork pris dans user_config.h ; filtre du portail de configuration (setupPortalGuard) ; interface Preact compressée (.gz, dossier /a/).
-// Modifié par sqidram (2026) pour Haven-io : renommage, retrait des services du projet d'origine et corrections de stabilité.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): a single restart function (scheduleRestart), fork names taken from user_config.h; setup portal filter (setupPortalGuard); compressed Preact interface (.gz, /a/ folder).
+// Modified by sqidram (2026) for Haven-io: renaming, removal of the original project's services and stability fixes.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -47,8 +47,8 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
                       AwsEventType type, void *arg, uint8_t *data,
                       size_t len) {
   if (type == WS_EVT_CONNECT) {
-    // haven-io : les positions sont déjà mises à jour par la minuterie de iohcRemote1W ;
-    // les recalculer ici (tâche web) créait des accès simultanés (repris de djbenbe, commit 97979be).
+    // haven-io: positions are already updated by the iohcRemote1W timer;
+    // recomputing them here (web task) caused simultaneous access (from djbenbe, commit 97979be).
 
     // Build a compact init message containing only device information
     JsonDocument doc;
@@ -80,10 +80,10 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
   }
 }
 
-// haven-io : les messages vers la page web passent par une file et une tâche dédiée.
-// Avant, la tâche qui écrivait le journal (souvent la radio) envoyait elle-même sur le réseau
-// et pouvait rester bloquée. Si la file est pleine, le message est abandonné.
-// (idée reprise de djbenbe/miopen.io, commit 3ae26ca)
+// haven-io: messages to the web page go through a queue and a dedicated task.
+// Before, the task writing the log (often the radio) sent on the network itself
+// and could get stuck. If the queue is full, the message is dropped.
+// (idea from djbenbe/miopen.io, commit 3ae26ca)
 static QueueHandle_t s_wsSendQueue = nullptr;
 static constexpr UBaseType_t WS_SEND_QUEUE_LEN = 32;
 
@@ -114,11 +114,11 @@ static void startWsSendTask() {
 }
 
 static void queueWsText(const String &payload) {
-  if (!s_wsSendQueue) return;          // serveur web pas encore démarré : personne à prévenir
+  if (!s_wsSendQueue) return;          // web server not started yet: nobody to notify
   char *copy = strdup(payload.c_str());
   if (!copy) return;
   if (xQueueSend(s_wsSendQueue, &copy, 0) != pdTRUE) {
-    free(copy);                        // file pleine : on abandonne plutôt que de bloquer
+    free(copy);                        // queue full: drop rather than block
   }
 }
 
@@ -249,7 +249,7 @@ void handleApiDevices(AsyncWebServerRequest *request, JsonArray &root) {
     deviceObj["position"] = r.positionTracker.getPosition();
     deviceObj["travel_time"] = r.travelTime;
     deviceObj["paired"] = r.paired;
-    deviceObj["active"] = r.paired;  // haven-io : lu par l'interface (case « Actif »)
+    deviceObj["active"] = r.paired;  // haven-io: read by the interface ("Active" checkbox)
     deviceObj["repeatOnNoResponse"] = r.repeatOnNoResponse;
   }
 
@@ -444,8 +444,8 @@ void handleApiAction(AsyncWebServerRequest *request, JsonObject &doc, JsonObject
 
 void handleApiInfo(AsyncWebServerRequest *request, JsonObject &root) {
   appendVersionInfo(root);
-  // haven-io : durée de fonctionnement, date de compilation et possibilité de mise à jour web
-  // (repris de djbenbe/miopen.io, commits f1e4767 et 4a0f955).
+  // haven-io: uptime, build date and whether web update is possible
+  // (from djbenbe/miopen.io, commits f1e4767 and 4a0f955).
   root["uptimeSeconds"] = static_cast<uint32_t>(esp_timer_get_time() / 1000000ULL);
 #ifdef FIRMWARE_BUILD_TIME
   root["buildTime"] = FIRMWARE_BUILD_TIME;
@@ -473,8 +473,8 @@ void handleApiLastAddr(AsyncWebServerRequest *request, JsonObject &root) {
   root["address"] = bytesToHexString(addr.b, sizeof(addr.b)).c_str();
 }
 
-// haven-io : une seule fonction pour « répondre, attendre, puis redémarrer »
-// (avant : le même bloc recopié pour le firmware et le système de fichiers).
+// haven-io: a single function to "answer, wait, then restart"
+// (before: the same block copied for the firmware and the filesystem).
 static void scheduleRestart(const char *taskName, uint32_t delayMs = 3000) {
   static std::atomic<bool> rebootScheduled{false};
   static uint32_t s_restartDelayMs = 3000;
@@ -602,8 +602,8 @@ void handleApiWifiGet(AsyncWebServerRequest *request, JsonObject &root) {
 
 void handleApiWifiScan(AsyncWebServerRequest *request, JsonObject &root) {
   WiFi.scanDelete();
-  // haven-io : ne pas couper le réseau de configuration pendant la recherche
-  // (avant : WiFi.mode(WIFI_STA), qui fermait le point d'accès).
+  // haven-io: do not cut the setup network during the scan
+  // (before: WiFi.mode(WIFI_STA), which closed the access point).
   WiFi.enableSTA(true);
 
   int count = WiFi.scanNetworks(false, false);
@@ -900,7 +900,7 @@ void handleApiMqttSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
 }
 #endif
 
-// haven-io : contrôles de la mise à jour par l'interface (repris de djbenbe, commit 4a0f955)
+// haven-io: update controls from the interface (from djbenbe, commit 4a0f955)
 static bool s_firmwareUploadFailed = false;
 static char s_firmwareUploadError[160] = "";
 static uint32_t s_firmwareTargetAddress = 0;
@@ -1005,19 +1005,19 @@ void handleFilesystemUpload(AsyncWebServerRequest *request, String filename,
   }
 }
 
-// haven-io : bouton « Redémarrer » de l'interface (repris de djbenbe, commit d33b10d)
+// haven-io: interface "Restart" button (from djbenbe, commit d33b10d)
 void handleApiReboot(AsyncWebServerRequest *request) {
   addLogMessage("Reboot requested from web interface");
   request->send(200, "application/json", "{\"success\":true,\"message\":\"Rebooting\"}");
   scheduleRestart("api-reboot");
 }
 
-// haven-io : en mode configuration (réseau SETUP_AP_SSID ouvert, sans mot de passe),
-// les visiteurs de ce réseau n'ont accès qu'à la page de configuration et à l'API Wi-Fi/réseau.
-// Toute autre adresse (tests de connexion des téléphones, autres sites) est redirigée vers
-// la page : c'est ce qui l'ouvre automatiquement (« portail captif »).
+// haven-io: in setup mode (open SETUP_AP_SSID network, no password),
+// visitors of this network can only reach the setup page and the Wi-Fi/network API.
+// Any other address (phone connectivity checks, other sites) is redirected to
+// the page: this is what opens it automatically ("captive portal").
 static bool isSetupPortalPathAllowed(const String &url) {
-  // « /a/ » : fichiers de l'interface (scripts, style, police), partagés avec la page principale.
+  // "/a/": interface files (scripts, style, font), shared with the main page.
   return url == "/setup.html" || url.startsWith("/a/") ||
          url == "/api/wifi" || url == "/api/wifi-scan" ||
          url == "/api/network" || url == "/api/info";
@@ -1026,7 +1026,7 @@ static bool isSetupPortalPathAllowed(const String &url) {
 static void setupPortalGuard(AsyncWebServerRequest *request, ArMiddlewareNext next) {
   if (!isSetupPortalActive() || request->client() == nullptr ||
       request->client()->localIP() != setupPortalIP()) {
-    next();  // fonctionnement normal (réseau de la maison)
+    next();  // normal operation (home network)
     return;
   }
 
@@ -1055,7 +1055,7 @@ void setupWebServer() {
   // Ensure this path matches where your platformio.ini places data files
   // or how you upload them (e.g., SPIFFS, LittleFS).
   // The path "/" serves index.html from the data directory.
-  // haven-io : l'interface est livrée compressée (index.html.gz) : le serveur envoie le .gz tel quel.
+  // haven-io: the interface is shipped compressed (index.html.gz): the server sends the .gz as is.
   if (!LittleFS.exists("/web_interface_data/index.html") &&
       !LittleFS.exists("/web_interface_data/index.html.gz")) {
     Serial.println("Warning: /web_interface_data/index.html(.gz) not found");
@@ -1111,8 +1111,8 @@ void setupWebServer() {
   server.addHandler(&ws);
   startWsSendTask();
 
-  // haven-io : la page principale n'est jamais mise en cache, pour que le navigateur
-  // affiche la nouvelle interface après une mise à jour (repris de djbenbe, commit 4a0f955).
+  // haven-io: the main page is never cached, so that the browser
+  // shows the new interface after an update (from djbenbe, commit 4a0f955).
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     auto *response = request->beginResponse(LittleFS, "/web_interface_data/index.html", "text/html");
     response->addHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
@@ -1135,9 +1135,9 @@ void setupWebServer() {
 }
 
 void loopWebServer() {
-  // haven-io : nettoyer en continu bloquait la tâche réseau et figeait l'interface
-  // après une longue durée de fonctionnement. Une fois par seconde suffit
-  // (repris de djbenbe/miopen.io, commit 97979be).
+  // haven-io: cleaning up continuously blocked the network task and froze the interface
+  // after a long uptime. Once per second is enough
+  // (from djbenbe/miopen.io, commit 97979be).
   static uint32_t lastCleanupMs = 0;
   const uint32_t nowMs = millis();
   if (nowMs - lastCleanupMs >= 1000) {

@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : clés d'essai jamais utilisées retirées (system_key, setgo, device_key en commentaire).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: never-used test keys removed (system_key, setgo, commented-out device_key).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -23,7 +23,7 @@
 #include <vector>
 
 /* Crypto Part */
-// Clé de transfert publique de la norme io-homecontrol (la même pour tous les appareils).
+// Public transfer key of the io-homecontrol standard (the same for all devices).
 inline uint8_t transfert_key[16] = {0x34, 0xc3, 0x46, 0x6e, 0xd8, 0x8f, 0x4e, 0x8e, 0x16, 0xaa, 0x47, 0x39, 0x49, 0x88, 0x43, 0x73};
 
 inline AES_ctx ctx;

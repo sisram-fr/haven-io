@@ -1,4 +1,4 @@
-// haven-io : petits éléments d'interface réutilisés partout (carte, champ, interrupteur, fenêtre).
+// haven-io: small interface elements reused everywhere (card, field, switch, dialog).
 import { useEffect, useState } from "preact/hooks";
 import { X, Eye, EyeOff, Upload } from "lucide-preact";
 import { useI18n } from "../i18n/index.js";
@@ -68,10 +68,10 @@ export function Spinner({ size = 16 }) {
   return <span class="inline-block animate-spin rounded-full border-2 border-current border-t-transparent" style={{ width: size, height: size }} />;
 }
 
-// Noms de classe écrits en entier : Tailwind ne garde que les classes qu'il voit dans le code.
+// Class names written in full: Tailwind only keeps the classes it sees in the code.
 const VARIANTS = { primary: "btn-primary", ghost: "btn-ghost", danger: "btn-danger" };
 
-// Bouton qui affiche une roue pendant une action.
+// Button that shows a spinner during an action.
 export function Button({ variant = "primary", busy, icon: Icon, children, class: cls = "", ...rest }) {
   return (
     <button type="button" class={`${VARIANTS[variant]} ${cls}`} disabled={busy || rest.disabled} {...rest}>
@@ -91,7 +91,7 @@ export function Notice({ tone = "info", children }) {
   return <p class={`mt-3 rounded-xl border px-3.5 py-2.5 text-sm ${tones[tone]}`}>{children}</p>;
 }
 
-// Choix d'un fichier, avec un bouton stylé à la place du champ du navigateur.
+// File picker, with a styled button instead of the browser field.
 export function FilePicker({ file, onFile, accept }) {
   const { t } = useI18n();
   return (

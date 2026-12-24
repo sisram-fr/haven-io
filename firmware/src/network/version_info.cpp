@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : vérification des versions retirée sur les cartes sans OTA (NO_UPDATE_CHECK). Certificat GitHub déplacé dans certs/. Note pour cppcheck. Nom du certificat intégré suivant son chemin depuis la racine.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: version check removed on boards without OTA (NO_UPDATE_CHECK). GitHub certificate moved to certs/. Note for cppcheck. Embedded certificate name follows its path from the root.
 #include "network/version_info.h"
 
 #include "core/firmware_version.h"
@@ -7,8 +7,8 @@
 #include "network/wifi_connection.h"
 
 #include <ArduinoJson.h>
-// haven-io : sur les cartes sans mise à jour par Wi-Fi (LilyGo T3 et T3S3, option NO_UPDATE_CHECK),
-// la vérification des nouvelles versions sur GitHub est retirée : la connexion HTTPS coûte ~170 Ko.
+// haven-io: on boards without Wi-Fi updates (LilyGo T3 and T3S3, NO_UPDATE_CHECK option),
+// the GitHub new-version check is removed: the HTTPS connection costs ~170 KB.
 #if !defined(NO_UPDATE_CHECK)
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -56,7 +56,7 @@ VersionInfoState s_versionInfoState;
 std::string s_globalCaPem;
 
 // See certs/github-ca.md for how to refresh and validate this pinned CA.
-// Le nom vient du chemin du fichier intégré (board_build.embed_txtfiles = firmware/certs/github-ca.pem).
+// The name comes from the embedded file's path (board_build.embed_txtfiles = firmware/certs/github-ca.pem).
 extern const uint8_t _binary_firmware_certs_github_ca_pem_start[] asm("_binary_firmware_certs_github_ca_pem_start");
 extern const uint8_t _binary_firmware_certs_github_ca_pem_end[] asm("_binary_firmware_certs_github_ca_pem_end");
 
@@ -146,7 +146,7 @@ void publishVersionInfoUpdate() {
 const char *githubCaPem() {
   const auto *bundleStart = _binary_firmware_certs_github_ca_pem_start;
   const auto *bundleEnd = _binary_firmware_certs_github_ca_pem_end;
-  // Début et fin du certificat placés par l'éditeur de liens dans le même bloc : la soustraction est correcte.
+  // Start and end of the certificate are placed by the linker in the same block: the subtraction is correct.
   // cppcheck-suppress [comparePointers,subtractPointers]
   const auto bundleSize = static_cast<unsigned int>(bundleEnd - bundleStart);
   if (bundleSize == 0) {
@@ -338,7 +338,7 @@ void initVersionInfo() {
   }
 
 #if defined(NO_UPDATE_CHECK)
-  // Pas de vérification sur cette carte : elle se met à jour par câble USB.
+  // No check on this board: it is updated over USB.
   s_versionInfoState.error = "Update check disabled on this board (no OTA): update over USB";
   Serial.println("Version check disabled on this board (no OTA).");
 #else

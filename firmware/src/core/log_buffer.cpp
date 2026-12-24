@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : verrou contre les écritures simultanées
-// (repris de djbenbe/miopen.io, commit 4655381).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: lock against simultaneous writes
+// (from djbenbe/miopen.io, commit 4655381).
 #include <deque>
 #include <vector>
 #include <Arduino.h>
@@ -20,8 +20,8 @@ namespace {
     std::deque<String> logDeque;
     const size_t MAX_LOG_ENTRIES = 50;
 
-    // Radio, Wi-Fi, MQTT et la page web peuvent écrire en même temps : sans verrou,
-    // la file des messages peut être corrompue (crash). Créé au démarrage, avant les tâches.
+    // Radio, Wi-Fi, MQTT and the web page can write at the same time: without a lock,
+    // the message queue can be corrupted (crash). Created at boot, before the tasks.
     SemaphoreHandle_t logMutex = xSemaphoreCreateMutex();
 
 #if defined(WEBSERVER)
@@ -79,7 +79,7 @@ void addLogMessage(const String &msg) {
 #endif
     xSemaphoreGive(logMutex);
 
-    // Les envois vers l'extérieur restent hors du verrou : ils peuvent eux-mêmes journaliser.
+    // Outgoing sends stay outside the lock: they may log themselves.
 #if defined(WEBSERVER)
     if (broadcast) {
         broadcastLog(msg);

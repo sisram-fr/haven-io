@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -26,8 +26,8 @@
 #define IOHC_SYS_TABLE  "/sysTable.json"
 
 /*
-    Table des appareils qui ont répondu à une découverte radio (trame 0x2B),
-    gardée dans /sysTable.json. Commande « discovered » pour l'afficher.
+    Table of the devices that answered a radio discovery (0x2B frame),
+    kept in /sysTable.json. Use the "discovered" command to show it.
 */
 namespace IOHC {
     class iohcSystemTable {
@@ -38,7 +38,7 @@ namespace IOHC {
             virtual ~iohcSystemTable();
 
             bool addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags);
-            void dump() const;   // dans le Journal
+            void dump() const;   // to the Log
 
         private:
             iohcSystemTable();

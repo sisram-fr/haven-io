@@ -1,4 +1,4 @@
-/* Thème de la documentation, inspiré de la charte sqidram (site sqid-server).
+/* Documentation theme, inspired by the sqidram brand guidelines (sqid-server site).
    Couleurs : Primary Blue #0084CB · Sky Accent #38BDF8 · Glass Indigo #818CF8 · Slate Dark #0F172A
    Police : Plus Jakarta Sans, servie depuis ../font/ (licence SIL OFL) */
 
@@ -22,7 +22,7 @@
   --sq-slate-100: #f1f5f9;
   --sq-slate-50: #f8fafc;
 
-  /* Variables de l'UI Antora par défaut */
+  /* Default Antora UI variables */
   --body-font-family: "Plus Jakarta Sans", system-ui, sans-serif;
   --body-font-color: #1e293b;
   --body-font-weight: 500;
@@ -62,12 +62,12 @@
 
 body { font-family: var(--body-font-family); font-weight: 500; color: var(--body-font-color); }
 
-/* En-tête : fond Slate Dark, logo MiOpen.IO */
+/* Header: Slate Dark background, product logo */
 .navbar { background: var(--sq-slate-900); border-bottom: 1px solid var(--sq-slate-800); }
 .navbar-brand .navbar-item.brand { display: flex; align-items: center; gap: .6rem; padding-left: 1rem; }
 .brand svg { width: 1.9rem; height: 1.9rem; flex: none; }
 .brand .wordmark { font-weight: 800; font-size: 1.35rem; letter-spacing: -.06em; color: #fff; line-height: 1; }
-.brand .wordmark span { padding: 0 !important; margin: 0 !important; }   /* l'UI par défaut espace les span de l'en-tête */
+.brand .wordmark span { padding: 0 !important; margin: 0 !important; }   /* the default UI spaces the header spans */
 .brand .wordmark .q { color: var(--sq-sky); }
 .brand .wordmark .ram { font-weight: 600; color: var(--sq-slate-400); }
 .brand .wordmark .io { margin-left: .35rem !important; font-weight: 800; color: var(--sq-sky); }
@@ -113,7 +113,7 @@ body { font-family: var(--body-font-family); font-weight: 500; color: var(--body
 .doc table.tableblock th.tableblock { background: var(--sq-slate-100); color: var(--sq-slate-900); font-weight: 700; }
 .doc .hdlist1, .doc .dlist dt { font-weight: 700; color: var(--sq-slate-900); }
 
-/* Encadrés : couleurs de la charte */
+/* Admonitions: brand colours */
 .doc .admonitionblock > table { border-radius: .6rem; }
 .doc .admonitionblock.note > table, .doc .admonitionblock.tip > table { border-left: 4px solid var(--sq-sky); }
 .doc .admonitionblock.important > table { border-left: 4px solid var(--sq-indigo); }
@@ -138,10 +138,10 @@ body footer.footer { background-color: #0f172a; color: #94a3b8; border-top: 1px 
 .toc .toc-menu h3 { font-weight: 700; color: var(--sq-slate-900); }
 .toc .toc-menu a.is-active { color: var(--sq-primary); border-left-color: var(--sq-primary); font-weight: 600; }
 
-/* Sélecteur de langue (menu des « versions ») */
+/* Language picker ("versions" menu) */
 .page-versions .version-menu-toggle { font-weight: 700; color: var(--sq-primary); }
 
-/* Schémas Mermaid : cliquer pour agrandir */
+/* Mermaid diagrams: click to enlarge */
 .doc .listingblock.diagram { margin: 1.25rem 0; }
 .doc .listingblock.diagram .mermaid {
   background: #fff; border: 1px solid var(--sq-slate-200); border-radius: .8rem;

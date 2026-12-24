@@ -1,7 +1,7 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : adresse testée par scanMode (scanTarget) ; plus d'adresse en dur ;
-//   discover2A, fake0, ack, pairMode et Other2W.json (jamais utilisés) retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: address tested by scanMode (scanTarget); no more hard-coded address;
+//   discover2A, fake0, ack, pairMode and Other2W.json (never used) removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -28,7 +28,7 @@
 #include "core/tokens.h"
 
 namespace IOHC {
-    /// Commandes d'essai pour les appareils 2W (découverte, nom, scan des commandes).
+    /// Test commands for 2W devices (discovery, name, command scan).
     enum class Other2WButton {
         discovery,
         getName,
@@ -43,8 +43,8 @@ namespace IOHC {
         static iohcOtherDevice2W *getInstance();
         ~iohcOtherDevice2W() override = default;
 
-        address gateway{};    // adresse de la carte (iohcDevice::gatewayAddress)
-        address scanTarget{}; // appareil testé par scanMode (donné dans la commande)
+        address gateway{};    // board address (iohcDevice::gatewayAddress)
+        address scanTarget{}; // device tested by scanMode (given in the command)
 
         Memorize memorizeOther2W; //2W only
 

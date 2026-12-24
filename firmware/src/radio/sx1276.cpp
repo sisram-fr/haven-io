@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : code jamais appelé ou en commentaire retiré (calibrate vide, readBurst, preambleDetected, syncedAddress).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: never-called or commented-out code removed (empty calibrate, readBurst, preambleDetected, syncedAddress).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -227,19 +227,19 @@ void setPreambleLength(uint16_t preambleLen) {
 
     // Clears FIFO at startup to avoid dirty reads
     void clearBuffer() {
-        // Taille du buffer FIFO du SX1276
+        // SX1276 FIFO buffer size
         const uint8_t bufferSize = 64;
 
-        // Lire le buffer par paquets de 32 octets
+        // Read the buffer in chunks of 32 bytes
         for (uint8_t i = 0; i < bufferSize; i += 32) {
-            uint8_t buffer[32]; // Tableau temporaire pour stocker les octets lus
-            readBytes(REG_FIFO, buffer, sizeof(buffer)); // Lire 32 octets à la fois
+            uint8_t buffer[32]; // Temporary array for the bytes read
+            readBytes(REG_FIFO, buffer, sizeof(buffer)); // Read 32 bytes at a time
         }
     }
 
     void IRAM_ATTR clearFlags() {
         uint16_t flags = readWord(REG_IRQFLAGS1);
-        flags &= ~0xFFFF; // Efface tous les drapeaux
+        flags &= ~0xFFFF; // Clears all flags
         writeWord(REG_IRQFLAGS1, flags);
     }
 

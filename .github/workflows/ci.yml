@@ -1,6 +1,6 @@
-# haven-io : vérification de chaque envoi de code et de chaque demande de fusion (pull request).
-# Lint (web + C++), tests sur PC, interface web, firmware des 3 cartes, documentation, SonarQube.
-# Rien n'est publié ici (voir build_and_release.yml et pages.yml).
+# haven-io: checks every code push and every pull request.
+# Lint (web + C++), PC tests, web interface, firmware for the 3 boards, documentation, SonarQube.
+# Nothing is published here (see build_and_release.yml and pages.yml).
 name: CI
 
 on:
@@ -47,13 +47,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Installer cppcheck
         run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
-      # Bloquant : seulement les vraies erreurs (pointeur invalide, dépassement…).
+      # Blocking: real errors only (invalid pointer, overflow...).
       - name: cppcheck (erreurs)
         run: >
           cppcheck --quiet --inline-suppr --std=c++17 --language=c++
           -I src -I include -D ARDUINO -D ESP32 -j "$(nproc)"
           --suppress=missingIncludeSystem --error-exitcode=1 src
-      # Pour information : avertissements et conseils de performance (ne bloque pas).
+      # For information: warnings and performance advice (not blocking).
       - name: cppcheck (avertissements, non bloquant)
         continue-on-error: true
         run: >
@@ -76,25 +76,25 @@ jobs:
           restore-keys: ${{ runner.os }}-pio-
       - name: Tests sur PC
         run: pio test -e native
-      - name: Compilation des 3 cartes
+      - name: Build the 3 boards
         run: pio run
 
-  # Analyse SonarQube (serveur de l'organisation, joint par Cloudflare Access).
-  # Secrets et variables de l'organisation sisram-fr ; ignorée s'ils sont absents (fork).
-  # Pour l'instant non bloquante : le code repris de l'original a encore beaucoup de remarques.
+  # SonarQube analysis (organisation server, reached through Cloudflare Access).
+  # sisram-fr organisation secrets and variables; skipped when they are missing (fork).
+  # Not blocking for now: the code taken from the original still has many issues.
   sonarqube:
     name: SonarQube
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      - name: Secrets SonarQube absents
+      - name: SonarQube secrets missing
         if: env.SONAR_TOKEN == ''
-        run: echo "::warning::SONAR_TOKEN absent pour ce dépôt (secret d'organisation non partagé avec haven-io ?) : analyse ignorée"
+        run: echo "::warning::SONAR_TOKEN missing for this repository (organisation secret not shared with haven-io?): analysis skipped"
       - uses: actions/checkout@v7
         if: env.SONAR_TOKEN != ''
         with:
-          fetch-depth: 0   # historique complet : Sonar sait quel code est nouveau
+          fetch-depth: 0   # full history: Sonar knows which code is new
       - uses: n-vr/setup-platformio-action@v1
         if: env.SONAR_TOKEN != ''
       - uses: actions/cache@v6
@@ -103,7 +103,7 @@ jobs:
           path: ~/.platformio
           key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
           restore-keys: ${{ runner.os }}-pio-
-      # Liste des commandes de compilation, lue par l'analyse C++
+      # List of compile commands, read by the C++ analysis
       - name: compile_commands.json
         if: env.SONAR_TOKEN != ''
         run: pio run -e HeltecLoraV2ESP32 -t compiledb
@@ -132,5 +132,5 @@ jobs:
           cache: npm
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
-      - name: Build (aucun avertissement accepté)
+      - name: Build (no warning accepted)
         run: npx antora antora-playbook.yml --log-failure-level=warn

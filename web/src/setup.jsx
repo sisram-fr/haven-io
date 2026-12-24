@@ -1,5 +1,5 @@
-// haven-io : page du portail de configuration Wi-Fi (réseau « haven-io-setup »).
-// Seules /api/wifi, /api/wifi-scan, /api/network et /api/info sont permises dans ce mode (voir setupPortalGuard).
+// haven-io: Wi-Fi setup portal page ("haven-io-setup" network).
+// Only /api/wifi, /api/wifi-scan, /api/network and /api/info are allowed in this mode (see setupPortalGuard).
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { CircleCheck, RefreshCw, Wifi } from "lucide-preact";

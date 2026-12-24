@@ -1,7 +1,7 @@
-// haven-io : faux serveur de la carte, pour tester l'interface sans matériel.
-// Lancer : « npm run build » puis « npm run mock » → http://localhost:8080
-// Il sert l'interface construite (firmware/data/web_interface_data, fichiers .gz comme la carte)
-// et répond à /api/* avec des données inventées (aucune clé, aucun vrai appareil).
+// haven-io: fake board server, to test the interface without hardware.
+// Run: "npm run build" then "npm run mock" -> http://localhost:8080
+// It serves the built interface (firmware/data/web_interface_data, .gz files like the board)
+// and answers /api/* with made-up data (no key, no real device).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,8 +15,8 @@ const devices = [
   { id: "0a1b2c", name: "Volet cuisine", description: "CUISINE", travel_time: 20, paired: false, active: false, repeatOnNoResponse: false, position: 100 },
 ];
 const remotes = [
-  { id: "fd316f", name: "Télécommande salon", devices: ["d4e5f6"] },
-  { id: "b4f36c", name: "Télécommande chambre", devices: ["a1b2c3", "0a1b2c"] },
+  { id: "fd316f", name: "Living room remote", devices: ["d4e5f6"] },
+  { id: "b4f36c", name: "Bedroom remote", devices: ["a1b2c3", "0a1b2c"] },
 ];
 
 const gets = {
@@ -55,7 +55,7 @@ http.createServer((req, res) => {
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
       let body = {};
-      try { body = JSON.parse(raw || "{}"); } catch { /* formulaire d'envoi de fichier */ }
+      try { body = JSON.parse(raw || "{}"); } catch { /* file upload form */ }
       const data = req.method === "GET" ? (gets[url] ? gets[url]() : {}) : post(url, body);
       console.log(req.method, url, req.method === "GET" ? "" : raw.slice(0, 120));
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -66,7 +66,7 @@ http.createServer((req, res) => {
   const file = path.join(ROOT, url === "/" ? "index.html" : decodeURIComponent(url));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   const type = MIME[path.extname(file)] || "application/octet-stream";
-  // Comme la carte : si le fichier n'existe pas, envoyer sa version .gz.
+  // Like the board: if the file does not exist, send its .gz version.
   fs.readFile(file, (err, buf) => {
     if (!err) { res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" }); return res.end(buf); }
     fs.readFile(file + ".gz", (err2, gz) => {
@@ -75,4 +75,4 @@ http.createServer((req, res) => {
       res.end(gz);
     });
   });
-}).listen(PORT, () => console.log(`Haven-io (démo) : http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`Haven-io (demo): http://localhost:${PORT}`));

@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : symbole Haven-io sur l'écran ; nom de télécommande renvoyé par copie (pointeur invalide) ; fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : noms du fork pris dans user_config.h, vieux code en commentaire retiré, logo sqidram à la place du logo MiOpen.IO.
+// Modified by sqidram (2026) for Haven-io: Haven-io symbol on the screen; remote name returned by copy (invalid pointer); file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed, sqidram logo instead of the MiOpen.IO logo.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -15,7 +15,7 @@
    See the License for the specific language governing permissions and
    limitations under the License.
  
-   Modifié par sqidram (2026) pour Haven-io : renommage et retrait des services du projet d'origine.
+   Modified by sqidram (2026) for Haven-io: renaming and removal of the original project's services.
 */
 
 #include "user_config.h"
@@ -46,8 +46,8 @@ const int MILLIS_BETWEEN_DISPLAY_UPDATE_SLOW = 5000;
 const int MILLIS_BETWEEN_DISPLAY_UPDATE_FAST = 100;
 const int SECONDS_BEFORE_SCREENSAVER = 60;
 
-// Haven-io : symbole du produit (maison : toit + plaque sqidram + point), 11x12 pixels dans une grille 16x12.
-// Le logo MiOpen.IO (licence CC BY-NC-ND) n'est plus utilisé.
+// Haven-io: product symbol (house: roof + sqidram plate + dot), 11x12 pixels in a 16x12 grid.
+// The MiOpen.IO logo (CC BY-NC-ND licence) is no longer used.
 const uint8_t PROGMEM havenLogo[] =
 {
     B00000100, B00000000,   // .....#.....
@@ -192,7 +192,7 @@ int getSecondsSinceNoData() {
     return (esp_timer_get_time() - lastDataTime) / 1000000LL;;
 }
 
-// Renvoie une copie : l'ancien pointeur vers un texte temporaire n'était plus valable après le return.
+// Returns a copy: the old pointer to a temporary string was no longer valid after the return.
 std::string getRemoteName(const uint8_t *remote, const char *name) {
     if (name) return name;
 

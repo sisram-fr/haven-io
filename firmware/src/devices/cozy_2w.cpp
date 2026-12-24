@@ -1,8 +1,8 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON.
-// Modifié par sqidram (2026) pour Haven-io : plus d'adresse en dur : radiateur visé donné dans la commande ou lu dans Cozy2W.json ;
-//   ajout/retrait/liste des radiateurs ; envoi commun (sendTo) ; vérification des arguments.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: JSON read errors checked.
+// Modified by sqidram (2026) for Haven-io: no more hard-coded address: target heater given in the command or read from Cozy2W.json;
+//   add/remove/list heaters; shared sending (sendTo); argument checks.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -71,7 +71,7 @@ namespace IOHC {
         return !memcmp(gateway, nodeSrc, 3) || !memcmp(gateway, nodeDst, 3);
     }
 
-    // Radiateurs visés : l'adresse donnée en argument n° argIndex, sinon tous ceux de Cozy2W.json.
+    // Target heaters: the address given as argument number argIndex, otherwise all those in Cozy2W.json.
     std::vector<iohcCozyDevice2W::Address> iohcCozyDevice2W::targets(Tokens *data, size_t argIndex) const {
         std::vector<Address> out;
         if (data && data->size() > argIndex) {
@@ -93,7 +93,7 @@ namespace IOHC {
         return out;
     }
 
-    // Envoie la même commande à chaque radiateur visé, l'un après l'autre.
+    // Sends the same command to each target heater, one after the other.
     void iohcCozyDevice2W::sendTo(const std::vector<Address> &to, uint8_t command,
                                   const std::vector<uint8_t> &toSend, bool endFrame) {
         if (to.empty()) return;
@@ -121,14 +121,14 @@ namespace IOHC {
             Serial.println("NO RADIO INSTANCE");
             _radioInstance = IOHC::iohcRadio::getInstance();
         }
-        // Commandes avec une valeur : elle est obligatoire (avant : plantage si elle manquait).
+        // Commands with a value: it is required (before: crash when it was missing).
         const bool needsValue = cmd == DeviceButton::setTemp || cmd == DeviceButton::setMode ||
                                 cmd == DeviceButton::setPresence || cmd == DeviceButton::setWindow;
         if (needsValue && (!data || data->size() < 2)) {
             addLogMessage("Missing value, see the command list (help)");
             return;
         }
-        // Argument de l'adresse : après la valeur s'il y en a une.
+        // Address argument: after the value, if there is one.
         const size_t addressArg = needsValue ? 2 : 1;
         const uint8_t writePrivate = iohcDevice::SEND_WRITE_PRIVATE_0x20;
 
@@ -151,7 +151,7 @@ namespace IOHC {
             }
             case DeviceButton::setMode: {
                 const char *dat = data->at(1).c_str();
-                uint8_t mode = 0xFF;   // FF : lire le mode actuel
+                uint8_t mode = 0xFF;   // FF: read the current mode
                 if (strcasecmp(dat, "auto") == 0) mode = 0x00;
                 if (strcasecmp(dat, "manual") == 0) mode = 0x01;
                 if (strcasecmp(dat, "prog") == 0) mode = 0x02;
@@ -231,7 +231,7 @@ namespace IOHC {
         DeserializationError error = deserializeJson(doc, f);
         f.close();
 
-        // haven-io : ne pas continuer avec un fichier abîmé (repris de djbenbe, commit caf99c7)
+        // haven-io: do not go on with a damaged file (from djbenbe, commit caf99c7)
         if (error) {
             Serial.print("Failed to parse JSON: ");
             Serial.println(error.c_str());

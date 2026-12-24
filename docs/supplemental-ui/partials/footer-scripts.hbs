@@ -1,7 +1,7 @@
 <script src="{{{uiRootPath}}}/js/vendor/mermaid.min.js"></script>
 <script>
-  // Les blocs [source,mermaid] deviennent des schémas, dessinés par le navigateur.
-  // Ce script passe avant highlight.js, chargé ensuite.
+  // [source,mermaid] blocks become diagrams, drawn by the browser.
+  // This script runs before highlight.js, loaded afterwards.
   (function () {
     var codes = document.querySelectorAll('.doc code[data-lang="mermaid"]');
     if (!codes.length || !window.mermaid) return;
@@ -36,7 +36,7 @@
     });
     window.mermaid.run({ querySelector: '.doc .listingblock.diagram .mermaid' });
 
-    // Clic sur un schéma : copie plein écran ; clic ou Échap pour refermer
+    // Click on a diagram: full-screen copy; click or Esc to close
     document.addEventListener('click', function (e) {
       var open = document.querySelector('.mermaid-zoom');
       if (open) { open.remove(); return; }

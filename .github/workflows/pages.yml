@@ -1,6 +1,6 @@
-# haven-io : publie la documentation (FR + EN) sur GitHub Pages.
+# haven-io: publishes the documentation (FR + EN) on GitHub Pages.
 # https://sisram-fr.github.io/haven-io/
-# À faire une fois : Settings → Pages → Source : « GitHub Actions ».
+# To do once: Settings -> Pages -> Source: "GitHub Actions".
 name: Documentation (GitHub Pages)
 
 on:
@@ -14,14 +14,14 @@ permissions:
   pages: write
   id-token: write
 
-# Une seule publication à la fois ; on ne coupe pas celle en cours.
+# One publication at a time; the running one is not cancelled.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Construire le site
+    name: Build the site
     runs-on: ubuntu-latest
     defaults:
       run:

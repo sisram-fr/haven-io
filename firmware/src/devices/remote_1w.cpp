@@ -1,8 +1,8 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : cmd() découpée en petites fonctions communes (paquet, séquence, signature 1W), vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : option « répéter si pas de réponse » appliquée à l'envoi.
-// Modifié par sqidram (2026) pour Haven-io (audit) : volet inconnu signalé dans le Journal.
-// Modifié par sqidram (2026) pour Haven-io : champ lock (jamais lu) et variable inutilisée retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): cmd() split into small shared functions (packet, sequence, 1W signature), old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: "repeat if no response" option applied when sending.
+// Modified by sqidram (2026) for Haven-io (audit): unknown blind reported in the Log.
+// Modified by sqidram (2026) for Haven-io: lock field (never read) and unused variable removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -125,13 +125,13 @@ namespace IOHC {
 
     }
 
-    // ---- haven-io : aides pour construire et envoyer un paquet 1W ----
-    // Avant, ces étapes étaient recopiées dans chaque « case » de cmd() (6 calculs HMAC,
-    // 7 annonces MQTT identiques). Le contenu des paquets envoyés est inchangé.
+    // ---- haven-io: helpers to build and send a 1W packet ----
+    // Before, these steps were copied into each "case" of cmd() (6 HMAC computations,
+    // 7 identical MQTT announcements). The content of the packets sent is unchanged.
     namespace {
         using Remote = iohcRemote1W::remote;
 
-        // Nouveau paquet pour cette télécommande virtuelle : en-tête, cible broadcast, source = nous.
+        // New packet for this virtual remote: header, broadcast target, source = us.
         iohcPacket *newPacketFrom(const Remote &r) {
             auto *packet = new iohcPacket;
             iohcRemote1W::forgePacket(packet, r.type[0]);
@@ -145,13 +145,13 @@ namespace IOHC {
             sequence[1] = r.sequence & 0x00ff;
         }
 
-        // Le compteur de séquence avance après chaque envoi et est gardé en mémoire (NVS).
+        // The sequence counter moves on after each send and is kept in memory (NVS).
         void advanceSequence(Remote &r) {
             r.sequence += 1;
             nvs_write_sequence(r.node, r.sequence);
         }
 
-        // Signature 1W : HMAC calculé sur « commande + données » (frameLength octets à partir de cmd).
+        // 1W signature: HMAC computed over "command + data" (frameLength bytes from cmd).
         void sign1W(iohcPacket *packet, Remote &r, uint8_t *sequence, uint8_t *hmacOut, size_t frameLength) {
             const uint8_t *cmdStart = &packet->payload.packet.header.cmd;
             std::vector<uint8_t> frame(cmdStart, cmdStart + frameLength);
@@ -172,7 +172,7 @@ namespace IOHC {
             display1WPosition(r.node, r.positionTracker.getPosition(), r.name.c_str());
         }
 
-        // Annonce l'état du volet à Home Assistant (OPENING / CLOSING / STOP).
+        // Announces the blind state to Home Assistant (OPENING / CLOSING / STOP).
         void announceMovement(Remote &r, const char *state) {
 #if defined(MQTT)
             std::string id = bytesToHexString(r.node, sizeof(r.node));
@@ -185,7 +185,7 @@ namespace IOHC {
 #endif
         }
 
-        // Démarre l'estimation de mouvement vers une position cible (0 = fermé, 100 = ouvert).
+        // Starts the movement estimate towards a target position (0 = closed, 100 = open).
         void moveTowards(Remote &r, float target) {
             const float current = r.positionTracker.getPosition();
             if (target > current + 0.5f) {
@@ -209,7 +209,7 @@ namespace IOHC {
         }
     }
 
-    // Paquets 0x2E (appairage) et 0x39 (dissociation) : même forme, seul l'octet de commande change.
+    // 0x2E (pairing) and 0x39 (unpairing) packets: same shape, only the command byte changes.
     // 0x2e: 0x1120 + target broadcast + source + 0x2e00 + sequence + hmac
     // 0x39: 0x1c00 + target broadcast + source + 0x3900 + sequence + hmac
     static void sendLearnPacket(iohcRadio *radio, iohcRemote1W::remote &r, RemoteButton cmd, uint8_t cmdByte) {
@@ -255,7 +255,7 @@ namespace IOHC {
                 break;
 
             case RemoteButton::Add: {
-                // 0x30: 0x1100 + target broadcast + source + 0x3000 + ???  (envoi de notre clé, chiffrée)
+                // 0x30: 0x1100 + target broadcast + source + 0x3000 + ???  (sends our key, encrypted)
                 std::vector<iohcPacket *> packets2send;
                 auto *packet = newPacketFrom(r);
                 packets2send.push_back(packet);
@@ -318,7 +318,7 @@ namespace IOHC {
                         mainParam[0] = 0x64; mainParam[1] = 0x00;
                         break;
                     case RemoteButton::Position: {
-                        // Position « io » : 0 = ouvert ... 200 = fermé
+                        // "io" position: 0 = open ... 200 = closed
                         const int percent = percentArgument(data);
                         mainParam[0] = static_cast<uint8_t>((100 - percent) * 2);
                         mainParam[1] = 0x00;
@@ -374,8 +374,8 @@ namespace IOHC {
                     }
                     case RemoteButton::Mode3: {
                         // Light or up/down.
-                        // ATTENTION : aucune valeur « main » n'est écrite ici ; le paquet part avec main = 0x0000,
-                        // qui correspond à « ouvrir ». Comportement d'origine, conservé tel quel.
+                        // WARNING: no "main" value is written here; the packet goes out with main = 0x0000,
+                        // which means "open". Original behaviour, kept as is.
 /* 0x00 4x16 + 0x00 4x14 + 0x00 4x16
 11:26:26.903 > (24) 1W S 1 E 1  FROM B60D1A TO 0001BF CMD 00 >  DATA(16)  0143000080d300002262bcff22b0d713      SEQ 2262 MAC bcff22b0d713  Type Light  Org 1 Acei 43 Main 0 fp1 80 fp2 D3  Acei 2 0 1 1
 11:26:26.927 > (24) 1W S 1 E 1  FROM B60D1A TO 0001BF CMD 00 <  DATA(16)  0143000080d300002262bcff22b0d713      SEQ 2262 MAC bcff22b0d713  Type Light  Org 1 Acei 43 Main 0 fp1 80 fp2 D3  Acei 2 0 1 1
@@ -423,12 +423,12 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
                         }
                         break;
                     }
-                    default: // Commande non reconnue : rien n'est envoyé
+                    default: // Unknown command: nothing is sent
                         delete packet;
                         return;
                 }
 
-                // Longueur, séquence et signature selon la forme du paquet
+                // Length, sequence and signature depending on the packet shape
                 auto &header = packet->payload.packet.header;
                 auto &msg = packet->payload.packet.msg;
                 if (r.type[0] == 0 && (cmd == RemoteButton::Mode1 || cmd == RemoteButton::Mode2)) {
@@ -446,8 +446,8 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
                 }
                 advanceSequence(r);
 
-                // haven-io : le 1W n'a pas d'accusé de réception. Si l'option « répéter » est
-                // cochée pour ce volet, envoyer plus de répétitions (repris de djbenbe, commit a36e0a3).
+                // haven-io: 1W has no acknowledgement. If the "repeat" option is
+                // ticked for this blind, send more repeats (from djbenbe, commit a36e0a3).
                 if (r.repeatOnNoResponse) {
                     packet->repeat = 8;
                     packet->repeatTime = 40;
@@ -510,7 +510,7 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
             // Persist the highest value back to NVS
             nvs_write_sequence(r.node, r.sequence);
             JsonArray jarr = jobj["type"];
-            // Réservez de l'espace dans le vecteur pour éviter les allocations inutiles
+            // Reserve space in the vector to avoid useless allocations
 
             r.type.reserve(jarr.size());
 

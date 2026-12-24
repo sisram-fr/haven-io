@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : membres jamais utilisés retirés (send_lock, i_preamble, i_payload, états LOCKED/ERROR).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: never-used members removed (send_lock, i_preamble, i_payload, LOCKED/ERROR states).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -104,9 +104,9 @@ namespace IOHC {
             IohcPacketDelegate txCB = nullptr;
             std::vector<iohcPacket*> packets2send{};
             std::queue<std::vector<iohcPacket*>> sendQueue{};
-            // haven-io : verrou de la file d'envoi (MQTT, web et minuterie peuvent envoyer en même temps)
+            // haven-io: send queue lock (MQTT, web and timer can send at the same time)
             SemaphoreHandle_t sendQueueMutex = xSemaphoreCreateMutex();
-            uint64_t txStartedAtUs = 0;  // haven-io : heure du dernier envoi, pour détecter un blocage
+            uint64_t txStartedAtUs = 0;  // haven-io: time of the last send, to detect a stall
 
     };
 }

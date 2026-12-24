@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : adresse radio propre à chaque carte (gatewayAddress), membres jamais utilisés retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: radio address specific to each board (gatewayAddress), never-used members removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -52,8 +52,8 @@ namespace IOHC {
             RECEIVED_STATUS_0xFE = 0xfe, SEND_STATUS_0xFE = 0xfe,
         };
 
-        // haven-io : adresse radio 2W de la carte. Tirée de son adresse MAC, elle est différente
-        // sur chaque carte (avant : BA11AD, la même pour toutes, écrite dans le code).
+        // haven-io: 2W radio address of the board. Taken from its MAC address, it is different
+        // on each board (before: BA11AD, the same for all, written in the code).
         static void gatewayAddress(address out);
 
     protected:

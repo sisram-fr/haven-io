@@ -1,10 +1,10 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : fuite de mémoire corrigée dans sent(), vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io (audit) : plus de message série à chaque changement d'état radio ; trame reçue libérée s'il n'y a pas de fonction de rappel.
-// Modifié par sqidram (2026) pour Haven-io : verrou sur la file d'envoi radio,
-// délai de sécurité en émission, mémoire de la tâche de rappel.
-// Modifié par sqidram (2026) pour Haven-io : code jamais compilé ou jamais appelé retiré (radio CC1101, ESP8266, i_preamble, i_payload,
-//   mesures RSSI/SNR/AFC jamais lues, ancienne fonction send en commentaire, send_lock).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): memory leak fixed in sent(), old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io (audit): no serial message on every radio state change; received frame freed when there is no callback.
+// Modified by sqidram (2026) for Haven-io: lock on the radio send queue,
+// transmit safety timeout, callback task stack size.
+// Modified by sqidram (2026) for Haven-io: never-compiled or never-called code removed (CC1101 radio, ESP8266, i_preamble, i_payload,
+//   never-read RSSI/SNR/AFC measurements, old commented-out send function, send_lock).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -61,7 +61,7 @@ namespace IOHC {
         static uint32_t thread_notification;
         const TickType_t xMaxBlockTime = pdMS_TO_TICKS(655 * 4); // 218.4 );
         while (true) {
-            thread_notification = ulTaskNotifyTake(pdTRUE, xMaxBlockTime/*xNoDelay*/); // Attendre la notification
+            thread_notification = ulTaskNotifyTake(pdTRUE, xMaxBlockTime/*xNoDelay*/); // Wait for the notification
             if (thread_notification &&
                 (iohcRadio::radioState == iohcRadio::RadioState::PAYLOAD ||
                  iohcRadio::radioState == iohcRadio::RadioState::PREAMBLE)) {
@@ -118,14 +118,14 @@ namespace IOHC {
         Radio::setCarrier(Radio::Carrier::Bandwidth, 250);
         Radio::setCarrier(Radio::Carrier::Modulation, Radio::Modulation::FSK);
 
-        // Interruptions de la radio : DIO0 (paquet reçu / envoyé) et DIO2.
+        // Radio interrupts: DIO0 (packet received / sent) and DIO2.
 #if defined(RADIO_SX127X)
         attachInterrupt(RADIO_DIO0_PIN, handle_interrupt_fromisr, RISING);
         attachInterrupt(RADIO_DIO2_PIN, handle_interrupt_fromisr, RISING);
 #endif
 
         callbackQueue = xQueueCreate(20, sizeof(struct Callback *));
-        auto callbackTaskCode = xTaskCreatePinnedToCore(callbackTaskLoop, "CallbackTask", 8192 /* haven-io : 4096 trop juste (commit 3ae26ca) */, NULL, 5, &callbackTask, 0);
+        auto callbackTaskCode = xTaskCreatePinnedToCore(callbackTaskLoop, "CallbackTask", 8192 /* haven-io: 4096 too small (commit 3ae26ca) */, NULL, 5, &callbackTask, 0);
         if (callbackTaskCode != pdPASS || callbackQueue == NULL) {
             printf("ERROR: Can't create callback-task or corresponding queue %d\n", callbackTaskCode);
             return;
@@ -260,7 +260,7 @@ void iohcRadio::queueSend(std::vector<iohcPacket *> &iohcTx) {
     if (iohcTx.empty()) {
         return;
     }
-    // haven-io : file protégée par un verrou (repris de djbenbe/miopen.io, commit 31577c2)
+    // haven-io: queue protected by a lock (from djbenbe/miopen.io, commit 31577c2)
     xSemaphoreTake(sendQueueMutex, portMAX_DELAY);
     sendQueue.push(std::move(iohcTx));
     const auto queueDepth = sendQueue.size();
@@ -269,8 +269,8 @@ void iohcRadio::queueSend(std::vector<iohcPacket *> &iohcTx) {
 }
 
 void iohcRadio::startQueuedSend() {
-    // Prendre le lot suivant sous verrou : deux appels simultanés ne doivent pas
-    // prendre le même lot ni démarrer deux envois en même temps.
+    // Take the next batch under the lock: two simultaneous calls must not
+    // take the same batch or start two sends at the same time.
     xSemaphoreTake(sendQueueMutex, portMAX_DELAY);
     if (radioState == RadioState::TX || packets2send.size() > 0 || sendQueue.empty()) {
         xSemaphoreGive(sendQueueMutex);
@@ -327,8 +327,8 @@ void iohcRadio::onTxTicker(void *arg) {
         Radio::writeByte(0x3F, 0x08); // Clear PacketSent bit
         iohcRadio::txComplete = true;
     }
-    // haven-io : si le signal « envoi terminé » se perd, ne pas rester bloqué en émission
-    // pour toujours : au bout de 2 s, considérer l'envoi comme fait (repris de djbenbe, commit 309cf59).
+    // haven-io: if the "send done" signal is lost, do not stay stuck in transmit
+    // forever: after 2 s, consider the send done (from djbenbe, commit 309cf59).
     if (!radio->txComplete &&
         esp_timer_get_time() - radio->txStartedAtUs > 2000000ULL) {
         ets_printf("TX: PacketSent timeout; forcing completion\n");
@@ -424,8 +424,8 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
             packet->decode(true);
             addLogMessage(String(packet->decodeToString(true).c_str()));
         }
-        // haven-io : le paquet est libéré ici s'il n'y a pas de fonction de rappel (avant : fuite de mémoire).
-        // Sinon, la tâche de rappel le libère après usage (callbackTaskLoop).
+        // haven-io: the packet is freed here when there is no callback (before: memory leak).
+        // Otherwise, the callback task frees it after use (callbackTaskLoop).
         if (!txCB || !queueCallback(&txCB, packet)) {
             delete packet;
         }

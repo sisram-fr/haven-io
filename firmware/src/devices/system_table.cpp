@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON.
-// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: JSON read errors checked.
+// Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -38,7 +38,7 @@ namespace IOHC {
         auto *obj = new iohcObject(node, backbone, actuator, manufacturer, flags);
         auto it = _objects.find(key);
         const bool inserted = it == _objects.end();
-        if (!inserted) delete it->second;   // avant : l'ancien objet n'était jamais libéré
+        if (!inserted) delete it->second;   // before: the old object was never freed
         _objects[key] = obj;
         addLogMessage(String("Discovered: ") + obj->describe().c_str());
         this->save();
@@ -68,14 +68,14 @@ namespace IOHC {
         DeserializationError error = deserializeJson(doc, f);
         f.close();
 
-        // haven-io : ne pas continuer avec un fichier abîmé (repris de djbenbe, commit caf99c7)
+        // haven-io: do not go on with a damaged file (from djbenbe, commit caf99c7)
         if (error) {
             Serial.print("Failed to parse JSON: ");
             Serial.println(error.c_str());
             return false;
         }
 
-        // { "aabbcc": { "values": "<objet en hexadécimal>" }, ... }
+        // { "aabbcc": { "values": "<object in hex>" }, ... }
         for (JsonPair kv : doc.as<JsonObject>()) {
             const char *values = kv.value()["values"] | "";
             if (!*values) continue;
@@ -85,7 +85,7 @@ namespace IOHC {
     }
 
     bool iohcSystemTable::save()  {
-        // haven-io : "w" (remplacer) ; avant "a+" ajoutait un 2e objet JSON à la suite et cassait le fichier.
+        // haven-io: "w" (replace); before, "a+" appended a 2nd JSON object and broke the file.
         fs::File f = LittleFS.open(IOHC_SYS_TABLE, "w");
         if (!f) return false;
         JsonDocument doc;

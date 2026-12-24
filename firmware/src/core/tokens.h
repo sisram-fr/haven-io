@@ -1,4 +1,4 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 #ifndef TOKENS_H
 #define TOKENS_H
 #include <vector>

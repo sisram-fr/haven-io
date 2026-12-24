@@ -1,37 +1,37 @@
-# haven-io : analyse SonarQube (projet haven-io), reprise de l'action de dentiq-app.
+# haven-io: SonarQube analysis (haven-io project), taken from the dentiq-app action.
 #
-# Le serveur (192.168.1.14) est joint par Cloudflare Access : SONAR_CI_HOSTNAME est publié en TCP
-# (tunnel sqid-devops, partagé avec les autres projets), cloudflared ouvre sur le runner un tunnel
-# local 127.0.0.1:9000 avec le jeton de service, le scanner parle à 127.0.0.1.
-# Plugin multibranche installé sur le serveur : analyse de pull request sur une PR, de branche au
-# push. Entrée quality-gate : 'true' = l'étape échoue si la quality gate est rouge.
-name: Analyse SonarQube
-description: Analyse SonarQube via Cloudflare Access
+# The server (192.168.1.14) is reached through Cloudflare Access: SONAR_CI_HOSTNAME is published over TCP
+# (sqid-devops tunnel, shared with the other projects), cloudflared opens on the runner a local
+# 127.0.0.1:9000 tunnel with the service token, the scanner talks to 127.0.0.1.
+# Multi-branch plugin installed on the server: pull request analysis on a PR, branch analysis on
+# push. quality-gate input: 'true' = the step fails when the quality gate is red.
+name: SonarQube analysis
+description: SonarQube analysis through Cloudflare Access
 
 inputs:
   project-dir:
-    description: Dossier du projet (contient sonar-project.properties)
+    description: Project folder (contains sonar-project.properties)
     required: true
   sonar-token:
     required: true
   sonar-hostname:
-    description: Nom d'hôte public de SonarQube (variable SONAR_CI_HOSTNAME)
+    description: Public SonarQube host name (SONAR_CI_HOSTNAME variable)
     required: true
   cf-access-client-id:
     required: true
   cf-access-client-secret:
     required: true
   quality-gate:
-    description: "'true' : attendre la quality gate et échouer si elle est rouge"
+    description: "'true': wait for the quality gate and fail when it is red"
     default: 'true'
 
 runs:
   using: composite
   steps:
-    - name: Tunnel Cloudflare Access
+    - name: Cloudflare Access tunnel
       shell: bash
       env:
-        # Même version et même empreinte que les autres projets du serveur
+        # Same version and checksum as the server's other projects
         CLOUDFLARED_VERSION: 2026.10.7
         CLOUDFLARED_SHA256: 1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
         SONAR_CI_HOSTNAME: ${{ inputs.sonar-hostname }}
@@ -42,25 +42,25 @@ runs:
           "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
         echo "${CLOUDFLARED_SHA256}  $RUNNER_TEMP/cloudflared" | sha256sum -c -
         chmod +x "$RUNNER_TEMP/cloudflared"
-        # cloudflared attend un nom d'hôte : la variable peut être une URL (https://hôte/)
+        # cloudflared expects a host name: the variable may be a URL (https://host/)
         host="${SONAR_CI_HOSTNAME#*://}"
         host="${host%%/*}"
         nohup "$RUNNER_TEMP/cloudflared" access tcp --hostname "$host" --url 127.0.0.1:9000 \
           --service-token-id "$CF_ACCESS_CLIENT_ID" --service-token-secret "$CF_ACCESS_CLIENT_SECRET" \
           > "$RUNNER_TEMP/cloudflared.log" 2>&1 &
         for _ in $(seq 1 30); do
-          # --max-time : le tunnel peut accepter la connexion sans jamais répondre
+          # --max-time: the tunnel may accept the connection without ever answering
           if curl -fs --max-time 5 http://127.0.0.1:9000/api/system/status | grep -q '"status":"UP"'; then
-            echo "SonarQube joignable"
+            echo "SonarQube reachable"
             exit 0
           fi
           sleep 2
         done
-        echo "::error::SonarQube injoignable par le tunnel Cloudflare Access ($host)"
+        echo "::error::SonarQube unreachable through the Cloudflare Access tunnel ($host)"
         cat "$RUNNER_TEMP/cloudflared.log"
         exit 1
 
-    - name: Analyse et quality gate
+    - name: Analysis and quality gate
       shell: bash
       working-directory: ${{ inputs.project-dir }}
       env:
@@ -78,12 +78,12 @@ runs:
           scope=(-Dsonar.branch.name="$BRANCH")
         fi
         if [ "$QUALITY_GATE" = true ]; then scope+=(-Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600); fi
-        # Scanner épinglé (même version que dentiq-app)
+        # Pinned scanner (same version as dentiq-app)
         npx --yes sonarqube-scanner@5.0.1 \
           -Dsonar.host.url=http://127.0.0.1:9000 \
           "${scope[@]}"
 
-    - name: Journal du tunnel
+    - name: Tunnel log
       if: failure()
       shell: bash
       run: cat "$RUNNER_TEMP/cloudflared.log" || true

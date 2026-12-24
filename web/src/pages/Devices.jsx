@@ -1,4 +1,4 @@
-// haven-io : écran « Appareils » : volets (ouvrir / arrêter / fermer, réglages) et télécommandes liées.
+// haven-io: "Devices" screen: blinds (open / stop / close, settings) and linked remotes.
 import { useEffect, useState } from "preact/hooks";
 import { Blinds, ChevronDown, ChevronUp, CircleHelp, Link, Pencil, Plus, Radio, Square, Trash2, Unlink } from "lucide-preact";
 import { api } from "../api.js";
@@ -8,7 +8,7 @@ import { Button, Card, Field, InfoList, Modal, Notice, TextInput, Toggle } from 
 
 const clampPos = (p) => Math.round(Math.min(100, Math.max(0, Number(p) || 0)));
 
-// Petit dessin du volet : la partie rayée est fermée.
+// Small blind drawing: the striped part is closed.
 function ShutterGauge({ pos }) {
   return (
     <div class="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-slate-300 bg-sky-100 dark:border-slate-600 dark:bg-sky-950/60" aria-hidden="true">
@@ -124,7 +124,7 @@ function DeviceEditModal({ device: initial }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(null);
 
-  // Relire le volet : la liste affichée peut dater un peu.
+  // Re-read the blind: the displayed list may be a bit old.
   useEffect(() => {
     api.get("/api/devices").then((list) => {
       const d = (list || []).find((x) => x.id === initial.id);

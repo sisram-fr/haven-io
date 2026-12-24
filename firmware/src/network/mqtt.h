@@ -1,10 +1,10 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
 #include <cstddef>
 
-// haven-io : début de tous les topics (« havenio/ ») et sa longueur, pour découper les topics reçus.
+// haven-io: start of all topics ("havenio/") and its length, to split received topics.
 #define MQTT_PREFIX MQTT_BASE_TOPIC "/"
 constexpr size_t MQTT_PREFIX_LEN = sizeof(MQTT_PREFIX) - 1;
 
@@ -28,8 +28,8 @@ void handleMqttConnect();
 void publishCoverState(const std::string &id, const char *state);
 void publishCoverPosition(const std::string &id, float position);
 namespace IOHC { class iohcPacket; }
-// haven-io : chaque trame radio reçue (RX) ou envoyée (TX) publiée sur « havenio/log »
-// et visible dans Home Assistant (entité événement). Repris de djbenbe, commit c527334.
+// haven-io: each radio frame received (RX) or sent (TX) is published on "havenio/log"
+// and visible in Home Assistant (event entity). From djbenbe, commit c527334.
 void publishRadioLogEvent(const IOHC::iohcPacket *packet, const char *direction);
 void publishVersionInfo();
 void removeDiscovery(const std::string &id);

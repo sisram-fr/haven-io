@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : init(), consoleTimer, macro LOG et includes en commentaire (jamais utilisés) retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: init(), consoleTimer, LOG macro and commented-out includes (never used) removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 

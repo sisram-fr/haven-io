@@ -1,6 +1,6 @@
-// haven-io : remplaçant minimal de « mbedtls/aes.h » pour les tests sur PC.
-// Il s'appuie sur l'AES déjà présent dans le projet (crypto2Wutils.h / tiny-AES),
-// vérifié dans les tests avec le vecteur officiel FIPS-197.
+// haven-io: minimal stand-in for "mbedtls/aes.h" for the PC tests.
+// It relies on the AES already in the project (crypto_2w_utils.h / tiny-AES),
+// checked in the tests with the official FIPS-197 vector.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

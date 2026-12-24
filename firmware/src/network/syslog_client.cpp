@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : renommage et retrait des services du projet d'origine.
-// Modifié par sqidram (2026) pour Haven-io : fonctions d'horodatage jamais appelées retirées (le serveur date les messages à l'arrivée).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: renaming and removal of the original project's services.
+// Modified by sqidram (2026) for Haven-io: never-called timestamp functions removed (the server dates messages on arrival).
 #include "network/syslog_client.h"
 #include "user_config.h"   // provides SYSLOG, syslog_server, syslog_port
 
@@ -20,7 +20,7 @@
 #endif
 
 #ifndef SYSLOG_APP
-#define SYSLOG_APP DEVICE_HOSTNAME   // haven-io : nom du programme vu par rsyslog (%PROGRAMNAME%)
+#define SYSLOG_APP DEVICE_HOSTNAME   // haven-io: program name seen by rsyslog (%PROGRAMNAME%)
 #endif
 
 

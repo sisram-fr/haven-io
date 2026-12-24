@@ -1,7 +1,7 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : vérification de longueur des paquets 1W.
-// Modifié par sqidram (2026) pour Haven-io : sens de la trame calculé sans source_originator (toujours vide) ; variable inutilisée retirée.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: 1W packet length check.
+// Modified by sqidram (2026) for Haven-io: frame direction computed without source_originator (always empty); unused variable removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -75,7 +75,7 @@ namespace IOHC {
 
         // 1W fields
         if (this->payload.packet.header.CtrlByte1.asStruct.Protocol) {
-            // haven-io : un paquet 1W trop court (parasite) n'est pas décodé (repris de djbenbe, commit 5067cc6)
+            // haven-io: a too-short 1W packet (noise) is not decoded (from djbenbe, commit 5067cc6)
             if (dataLen < 8) {
                 printf(" INVALID 1W DATA LENGTH %u (expected >=8)\n", dataLen);
                 return;
@@ -219,7 +219,7 @@ namespace IOHC {
 
     std::string iohcPacket::decodeToString(bool verbosity) {
         std::ostringstream ss;
-        // source_originator valait toujours 000000 : le sens par défaut était donc '<'.
+        // source_originator was always 000000: so the default direction was '<'.
         char dir = '<';
         if(this->payload.packet.header.CtrlByte1.asStruct.Protocol) dir = '>';
         else if (this->payload.packet.header.CtrlByte1.asStruct.StartFrame && !this->payload.packet.header.CtrlByte1.asStruct.EndFrame) dir = '>';

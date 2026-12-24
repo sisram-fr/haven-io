@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : clé de transfert prise dans crypto_2w_utils.h (elle était écrite deux fois) ; calcul du CRC retiré (fait par la puce radio) ; code ESP8266 et en commentaire retiré.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: transfer key taken from crypto_2w_utils.h (it was written twice); CRC computation removed (done by the radio chip); ESP8266 and commented-out code removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 

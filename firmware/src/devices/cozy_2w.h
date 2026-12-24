@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : plus d'adresse en dur (carte : gatewayAddress ; radiateurs : Cozy2W.json, ajoutés par new2W).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: no more hard-coded address (board: gatewayAddress; heaters: Cozy2W.json, added with new2W).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -29,7 +29,7 @@
 #define COZY_2W_FILE  "/Cozy2W.json"
 
 namespace IOHC {
-    /// Commandes envoyées aux radiateurs 2W (Atlantic, Sauter, Thermor…).
+    /// Commands sent to 2W heaters (Atlantic, Sauter, Thermor...).
     enum class DeviceButton {
         powerOn,
         setTemp,
@@ -47,9 +47,9 @@ namespace IOHC {
 
         Memorize memorizeSend; //2W only
 
-        address gateway{}; // adresse de la carte (iohcDevice::gatewayAddress)
+        address gateway{}; // board address (iohcDevice::gatewayAddress)
 
-        // La trame vient de la carte ou lui est adressée.
+        // The frame comes from the board or is addressed to it.
         bool involvesGateway(const address nodeSrc, const address nodeDst) const;
         void cmd(DeviceButton cmd, Tokens *data);
         bool load();

@@ -1,4 +1,4 @@
-# Version française. La « version » Antora sert de sélecteur de langue.
+# French version. The Antora "version" is used as the language picker.
 name: haven-io
 title: Haven-io
 version: fr

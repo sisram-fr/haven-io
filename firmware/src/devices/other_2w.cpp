@@ -1,8 +1,8 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON ; arguments de printf en trop retirés ; scanMode vise l'adresse donnée, résultat de scanDump dans le Journal web.
-// Modifié par sqidram (2026) pour Haven-io : plus d'adresse en dur (carte : gatewayAddress ; appareil visé : donné dans la commande) ;
-//   discover2A (rejeu d'une trame enregistrée chez l'auteur d'origine), fake0, ack et Other2W.json (jamais utilisés) retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: JSON read errors checked; extra printf arguments removed; scanMode targets the given address, scanDump result in the web Log.
+// Modified by sqidram (2026) for Haven-io: no more hard-coded address (board: gatewayAddress; target device: given in the command);
+//   discover2A (replay of a frame recorded at the original author's home), fake0, ack and Other2W.json (never used) removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -42,7 +42,7 @@ namespace IOHC {
         return _iohcOtherDevice2W;
     }
 
-    // Adresse de diffusion de la norme io-homecontrol (tous les appareils 2W).
+    // io-homecontrol standard broadcast address (all 2W devices).
     static const address kBroadcast = {0x00, 0xFF, 0xFB};
 
     void iohcOtherDevice2W::forgePacket(iohcPacket *packet, const std::vector<uint8_t> &toSend, size_t typn) {
@@ -57,7 +57,7 @@ namespace IOHC {
         packet->payload.packet.header.CtrlByte2.asByte = 0;
         packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
 
-        // Cible de groupe 0x0000xx (xx = typn) ; les commandes qui visent un appareil la remplacent.
+        // Group target 0x0000xx (xx = typn); commands that target a device replace it.
         packet->payload.packet.header.target[0] = 0x00;
         packet->payload.packet.header.target[1] = typn >> 8;
         packet->payload.packet.header.target[2] = typn & 0xff;
@@ -71,7 +71,7 @@ namespace IOHC {
         packet->repeat = 0;
     }
 
-    // Lit l'adresse (6 chiffres hexadécimaux) donnée en argument n° index ; message dans le Journal sinon.
+    // Reads the address (6 hex digits) given as argument number index; message in the Log otherwise.
     static bool readAddress(Tokens *data, size_t index, address out, const char *usage) {
         if (!data || data->size() <= index || hexStringToBytes(data->at(index), out) != sizeof(address)) {
             addLogMessage(String("Usage: ") + usage);
@@ -83,7 +83,7 @@ namespace IOHC {
     void iohcOtherDevice2W::cmd(Other2WButton cmd, Tokens *data) {
         switch (cmd) {
             case Other2WButton::discovery: {
-                // Demande 0x2A envoyée à chaque adresse de groupe 0x000000 à 0x0000FE.
+                // 0x2A request sent to each group address 0x000000 to 0x0000FE.
                 std::vector<iohcPacket *> packets2send;
                 for (size_t group = 0; group < 255; group++) {
                     auto *packet = new iohcPacket;
@@ -111,7 +111,7 @@ namespace IOHC {
                 break;
             }
             case Other2WButton::custom: {
-                // Essaie chaque code ACEI valide (commande 0x00) sur l'appareil donné.
+                // Tries each valid ACEI code (command 0x00) on the given device.
                 address target{};
                 if (!readAddress(data, 1, target, "custom <address>")) return;
 
@@ -140,7 +140,7 @@ namespace IOHC {
                 break;
             }
             case Other2WButton::custom60: {
-                // Écriture privée 0x60 avec une valeur (0 à 255) sur l'appareil donné.
+                // Private write 0x60 with a value (0 to 255) on the given device.
                 address target{};
                 if (!readAddress(data, 1, target, "custom60 <address> <value 0-255>")) return;
                 if (data->size() < 3) {
@@ -163,7 +163,7 @@ namespace IOHC {
                 break;
             }
             case Other2WButton::discover28: {
-                // Demande de découverte 0x28 envoyée 10 fois à l'adresse de diffusion.
+                // 0x28 discovery request sent 10 times to the broadcast address.
                 std::vector<iohcPacket *> packets2send;
                 for (size_t i = 0; i < 10; i++) {
                     auto *packet = new iohcPacket;
@@ -279,9 +279,9 @@ namespace IOHC {
     /**
     * @brief Dump the scan result to the console for debugging purposes.
     */
-    // haven-io : le résultat va aussi dans le Journal de l'interface web (avant : port série seulement).
-    // Pour chaque commande testée : réponse reçue (code), AUTH (l'appareil demande une authentification),
-    // NRDY (pas prêt), 00 (pas de réponse).
+    // haven-io: the result also goes to the web interface Log (before: serial port only).
+    // For each tested command: answer received (code), AUTH (the device asks for authentication),
+    // NRDY (not ready), 00 (no answer).
     void iohcOtherDevice2W::scanDump() {
         auto emit = [](const std::string &line) {
             Serial.println(line.c_str());

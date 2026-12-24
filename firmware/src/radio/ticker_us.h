@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : fonctions jamais appelées retirées (delay_ms, attach_us, setMaxIterations, active).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: never-called functions removed (delay_ms, attach_us, setMaxIterations, active).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -45,7 +45,7 @@ namespace TimersUS {
     template<typename TArg>
     void attach_ms(uint32_t milliseconds, void (*callback)(TArg), TArg arg) {
         static_assert(sizeof(TArg) <= sizeof(uint32_t), "attach_ms() callback argument size must be <= 4 bytes");
-        // C-cast : static_cast pour les petits entiers, reinterpret_cast pour les pointeurs
+        // C-cast: static_cast for small integers, reinterpret_cast for pointers
         auto arg32 = (uint32_t)arg;
         _attach_ms(milliseconds, true, reinterpret_cast<callback_with_arg_t>(callback), arg32);
     }

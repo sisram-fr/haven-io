@@ -1,4 +1,4 @@
-// haven-io : logos dessinés en SVG dans le code (pas de fichier image) : symbole sqidram (marque) et symbole Haven-io (produit).
+// haven-io: logos drawn in SVG in the code (no image file): sqidram symbol (brand) and Haven-io symbol (product).
 
 export function LogoMark({ class: cls = "size-9", id = "lg" }) {
   return (
@@ -20,7 +20,7 @@ export function LogoMark({ class: cls = "size-9", id = "lg" }) {
   );
 }
 
-// « sqidram » : s et id en blanc (ou foncé en thème clair), q en bleu ciel, ram plus léger.
+// "sqidram": s and id in white (or dark in light theme), q in sky blue, ram lighter.
 export function Wordmark({ class: cls = "text-xl", onDark = false }) {
   const main = onDark ? "text-white" : "text-slate-900 dark:text-white";
   return (
@@ -30,8 +30,8 @@ export function Wordmark({ class: cls = "text-xl", onDark = false }) {
   );
 }
 
-// Symbole Haven-io (piste 1 retenue) : le symbole sqidram devenu maison.
-// La plaque du haut est un toit ; la plaque du bas et le point sont ceux de sqidram.
+// Haven-io symbol (option 1 chosen): the sqidram symbol turned into a house.
+// The top plate is a roof; the bottom plate and the dot are those of sqidram.
 export function HavenMark({ class: cls = "size-9", id = "hv" }) {
   return (
     <svg class={cls} viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -52,7 +52,7 @@ export function HavenMark({ class: cls = "size-9", id = "hv" }) {
   );
 }
 
-// Nom du produit écrit comme « sqidram » : « haven » en gras, « -io » plus léger et gris.
+// Product name written like "sqidram": "haven" in bold, "-io" lighter and grey.
 export function ProductName({ class: cls = "text-2xl" }) {
   return (
     <span class={`font-extrabold tracking-tighter text-slate-900 dark:text-white ${cls}`}>

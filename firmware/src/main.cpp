@@ -1,9 +1,9 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (audit) : la boucle principale rend la main 10 ms (le cœur 1 tournait à 100 %).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : réception des trames découpée en petites fonctions (msgRcvd), vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : fuseau horaire et raison du démarrage dans le journal.
-// Modifié par sqidram (2026) pour Haven-io : plus d'adresse ni de nom en dur dans les réponses 2W (adresse de la carte, GATEWAY_NAME) ;
-//   msgArchive, txUserBuffer et déclarations jamais utilisées retirées ; champs de trame jamais lus (delayed, lock) retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit): the main loop yields for 10 ms (core 1 was running at 100%).
+// Modified by sqidram (2026) for Haven-io (cleanup): frame reception split into small functions (msgRcvd), old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: time zone and boot reason in the log.
+// Modified by sqidram (2026) for Haven-io: no more hard-coded address or name in 2W answers (board address, GATEWAY_NAME);
+//   msgArchive, txUserBuffer and never-used declarations removed; never-read frame fields (delayed, lock) removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -63,7 +63,7 @@ extern "C" {
 bool publishMsg(IOHC::iohcPacket *iohc);
 bool msgRcvd(IOHC::iohcPacket *iohc);
 
-// haven-io : trame envoyée -> événement « TX » sur MQTT, puis traitement habituel
+// haven-io: frame sent -> "TX" event on MQTT, then usual processing
 static bool publishTxMsg(IOHC::iohcPacket *iohc) {
 #if defined(MQTT)
     publishRadioLogEvent(iohc, "TX");
@@ -95,7 +95,7 @@ int log_to_buffer_and_serial(const char *format, va_list args) {
     return Serial.printf("%s", buf);           // Ook naar Serial
 }
 
-// haven-io : raison du dernier démarrage, notée dans le journal (repris de djbenbe, commit 705b405)
+// haven-io: reason for the last boot, written to the log (from djbenbe, commit 705b405)
 static const char *resetReasonName(esp_reset_reason_t reason) {
     switch (reason) {
         case ESP_RST_POWERON:   return "power on";
@@ -115,7 +115,7 @@ static const char *resetReasonName(esp_reset_reason_t reason) {
 void setup() {
 
     Serial.begin(115200);       //Start serial connection for debug and manual input
-    setenv("TZ", TIME_ZONE, 1);  // haven-io : fuseau horaire avant toute synchronisation
+    setenv("TZ", TIME_ZONE, 1);  // haven-io: time zone before any synchronisation
     tzset();
     esp_log_set_vprintf(log_to_buffer_and_serial);
     {
@@ -123,7 +123,7 @@ void setup() {
         addLogMessage(String("Boot reset reason: ") + resetReasonName(resetReason) +
                       " (code=" + String(static_cast<int>(resetReason)) + ")");
     }
-    esp_log_level_set("*", ESP_LOG_WARN);     // haven-io : était DEBUG ; mettre ESP_LOG_DEBUG pour diagnostiquer
+    esp_log_level_set("*", ESP_LOG_WARN);     // haven-io: was DEBUG; set ESP_LOG_DEBUG to diagnose
 
     Serial.printf("Firmware version: %s\n", firmwareVersion());
 
@@ -198,11 +198,11 @@ void IRAM_ATTR forgePacket(iohcPacket* packet, const std::vector<uint8_t> &toSen
     packet->repeat = 0;
 }
 
-// ---- haven-io : réception d'une trame radio ----
-// Avant, tout était dans un seul switch de 400 lignes dans msgRcvd(). Il est découpé
-// en petites fonctions par famille de commandes ; le comportement est inchangé.
+// ---- haven-io: radio frame reception ----
+// Before, everything was in a single 400-line switch in msgRcvd(). It is split
+// into small functions per command family; the behaviour is unchanged.
 
-// Note l'adresse de l'émetteur et écrit « Command received from … » dans le journal.
+// Records the sender's address and writes "Command received from ..." to the log.
 static void logIncomingFrame(IOHC::iohcPacket *iohc) {
     IOHC::Address3 lastFrom{};
     memcpy(lastFrom.b, iohc->payload.packet.header.source, sizeof(lastFrom.b));
@@ -232,14 +232,14 @@ static void logIncomingFrame(IOHC::iohcPacket *iohc) {
                   " (" + deviceName + ")");
 }
 
-// 2W : appairage d'un appareil (découverte, transfert de clé)
+// 2W: device pairing (discovery, key transfer)
 static void handle2WPairing(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case iohcDevice::RECEIVED_DISCOVER_0x28: {
             printf("2W Pairing Asked\n");
             if (!Cmd::pairMode) break;
 
-            // Réponse : ff c0, adresse de la carte, fabricant (0x0b OverKiz, 0x0c Atlantic), cc 00 00
+            // Answer: ff c0, board address, manufacturer (0x0b OverKiz, 0x0c Atlantic), cc 00 00
             const uint8_t *gw = cozyDevice2W->gateway;
             std::vector<uint8_t> toSend = {0xff, 0xc0, gw[0], gw[1], gw[2], 0x0b, 0xcc, 0x00, 0x00};
 
@@ -371,7 +371,7 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
     }
 }
 
-// 2W : écritures privées et réponse au « challenge » d'authentification
+// 2W: private writes and answer to the authentication "challenge"
 static void handle2WChallenge(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case iohcDevice::RECEIVED_WRITE_PRIVATE_0x20:  {
@@ -451,7 +451,7 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
     }
 }
 
-// Commandes 0x00/0x01/0x03/0x19 : télécommande 1W liée (RemoteMap) ou autre appareil 2W
+// Commands 0x00/0x01/0x03/0x19: linked 1W remote (RemoteMap) or other 2W device
 static void handleActuatorCommand(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case 0X00:
@@ -497,12 +497,12 @@ static void handleActuatorCommand(IOHC::iohcPacket *iohc) {
     }
 }
 
-// 2W : demande (0x50) et réponse (0x51) du nom de la passerelle
+// 2W: gateway name request (0x50) and answer (0x51)
 static void handleNameExchange(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case iohcDevice::RECEIVED_GET_NAME_0x50: {
             if (cozyDevice2W->involvesGateway(iohc->payload.packet.header.source, iohc->payload.packet.header.target)) {
-            // Nom de la passerelle (GATEWAY_NAME, 16 caractères au plus) ; avant « MY_GATEWAY » en dur.
+            // Gateway name (GATEWAY_NAME, 16 characters at most); before, "MY_GATEWAY" hard-coded.
             const char *name = GATEWAY_NAME;
             std::vector<uint8_t> toSend(name, name + std::min<size_t>(strlen(name), 16));
             toSend.resize(16);
@@ -539,7 +539,7 @@ static void handleNameExchange(IOHC::iohcPacket *iohc) {
     }
 }
 
-// 2W : réponses notées pendant le mode « scan »
+// 2W: answers recorded during "scan" mode
 static void handleScanAnswer(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case 0x04:
@@ -567,7 +567,7 @@ static void handleScanAnswer(IOHC::iohcPacket *iohc) {
     }
 }
 
-// 1W : apprentissage d'une télécommande (clé, mode appairage, contrôle du MAC)
+// 1W: remote learning (key, pairing mode, MAC check)
 static void handle1WLearning(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case 0x30: {
@@ -603,7 +603,7 @@ static void handle1WLearning(IOHC::iohcPacket *iohc) {
 
 bool msgRcvd(IOHC::iohcPacket *iohc) {
 #if defined(MQTT)
-    publishRadioLogEvent(iohc, "RX");  // haven-io : trame reçue -> événement « RX »
+    publishRadioLogEvent(iohc, "RX");  // haven-io: frame received -> "RX" event
 #endif
     logIncomingFrame(iohc);
 
@@ -712,6 +712,6 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
 
 void loop() {
     loopWebServer();
-    // haven-io : rendre la main 10 ms. Sans pause, cette boucle occupait le cœur 1 à 100 %.
+    // haven-io: yield for 10 ms. Without a pause, this loop kept core 1 at 100%.
     vTaskDelay(pdMS_TO_TICKS(10));
 }

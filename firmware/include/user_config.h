@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : noms du fork réunis ici (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): fork names gathered here (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -15,7 +15,7 @@
    See the License for the specific language governing permissions and
    limitations under the License.
 
-   Modifié par sqidram (2026) pour Haven-io : renommage, retrait des services du projet d'origine et corrections de stabilité.
+   Modified by sqidram (2026) for Haven-io: renaming, removal of the original project's services and stability fixes.
  */
 
 #ifndef IOHC_USER_H
@@ -24,14 +24,14 @@
 #include "board_config.h"
 #include <string>
 
-// ---- Identité du fork (haven-io) : à changer ici seulement ----
-#define DEVICE_HOSTNAME   "haven-io"            // nom sur le réseau et adresse mDNS (<nom>.local)
-#define SETUP_AP_SSID     "haven-io-setup"      // réseau Wi-Fi de configuration
-#define GATEWAY_NAME      "Haven-io Gateway"    // nom de la passerelle dans Home Assistant
+// ---- Fork identity (haven-io): change it here only ----
+#define DEVICE_HOSTNAME   "haven-io"            // network name and mDNS address (<name>.local)
+#define SETUP_AP_SSID     "haven-io-setup"      // setup Wi-Fi network
+#define GATEWAY_NAME      "Haven-io Gateway"    // gateway name in Home Assistant
 #define MDNS_URL          "http://" DEVICE_HOSTNAME ".local"
 #define MQTT_BASE_TOPIC   "havenio"               // topics MQTT : havenio/<id>/set, havenio/status…
-#define MQTT_ID_PREFIX    "havenio_"              // début des identifiants uniques dans Home Assistant
-#define OLED_TITLE        "Haven-io"            // texte à côté du logo sur l'écran OLED
+#define MQTT_ID_PREFIX    "havenio_"              // start of the unique IDs in Home Assistant
+#define OLED_TITLE        "Haven-io"            // text next to the logo on the OLED screen
 
 // WiFi credentials are set through the setup portal (network SETUP_AP_SSID, page /setup.html)
 #define WIFI_SSID ""
@@ -56,7 +56,7 @@ inline std::string github_release_owner = "sisram-fr";
 inline std::string github_release_repo = "haven-io";
 
 #define SYSLOG                       // Comment out to disable remote syslog
-// Fuseau horaire de la carte (format POSIX). Par défaut : heure de Paris, avec heure d'été.
+// Board time zone (POSIX format). Default: Paris time, with daylight saving.
 #define TIME_ZONE "CET-1CEST,M3.5.0,M10.5.0/3"
 #define SYSLOG_SECRET ""  // Optional shared token prepended to each message (set it if your server requires one)
 inline bool syslog_enabled = false;    // Allow runtime control of syslog forwarding

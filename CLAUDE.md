@@ -8,8 +8,12 @@
 - **Haven-io** (`haven-io`) : passerelle io-homecontrol (volets Somfy/Velux…) sur ESP32 + radio SX1276, pilotée par interface web et MQTT (découverte Home Assistant).
 - Repris de `rspaargaren/iohomecontrol` (MiOpen.IO), lui-même basé sur cridp et Velocet. Dépôt : `sisram-fr/haven-io`.
 - Projet **entièrement réorganisé et renommé** (décembre 2026) : plus de fusion automatique avec l'original, les correctifs se reportent à la main (table de correspondance dans `docs/*/modules/ROOT/pages/suivre-upstream.adoc`).
-- Licence **Apache 2.0** : garder `LICENSE` et les en-têtes de copyright, ajouter une ligne « // Modifié par sqidram (année)… » en tête de chaque fichier de code modifié. Pas d'obligation de crédit dans l'interface.
+- Licence **Apache 2.0** : garder `LICENSE` et les en-têtes de copyright, ajouter une ligne « // Modified by sqidram (année) for Haven-io: … » (en anglais) en tête de chaque fichier de code modifié. Pas d'obligation de crédit dans l'interface.
 - Le logo MiOpen.IO (CC BY-NC-ND) **ne doit pas** être réutilisé. Logos dans `web/src/components/Logo.jsx` : `HavenMark` (symbole du produit Haven-io : le symbole sqidram devenu maison) et `LogoMark` (symbole de la marque sqidram, pied de page) ; même symbole dans `docs/supplemental-ui/partials/header-content.hbs` et sur l'OLED (`havenLogo`) ; charte graphique : `D:\code_src\perso\DentiQ\charte graphique`.
+
+## Langue des fichiers
+- **Anglais par défaut** dans tout ce qui n'est pas de la documentation : en-têtes, commentaires du code, messages du firmware, GitHub Actions (noms d'étapes, commentaires), `platformio.ini`, commentaires de l'interface web. Commentaires propres au fork : `// haven-io: …`.
+- Restent en français (et dans les autres langues) : la doc `docs/fr`, les README traduits, les traductions `web/src/i18n/*.js`, les textes français du thème de la doc.
 
 ## Organisation du dépôt
 ```

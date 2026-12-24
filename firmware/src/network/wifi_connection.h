@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : accès à l'état du portail de configuration.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: access to the setup portal state.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -35,7 +35,7 @@ void clearWifi();
 String getConfiguredWiFiSSID();
 void saveWiFiCredentials(const String &ssid, const String &password);
 
-// haven-io : portail de configuration (réseau SETUP_AP_SSID ouvert quand le Wi-Fi manque)
+// haven-io: setup portal (open SETUP_AP_SSID network when Wi-Fi is missing)
 bool isSetupPortalActive();
 IPAddress setupPortalIP();
 

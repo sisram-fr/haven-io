@@ -1,4 +1,4 @@
-// haven-io : accès à l'API de la carte (/api/*). Même format que l'ancienne interface.
+// haven-io: access to the board API (/api/*). Same format as the old interface.
 
 async function readJson(response) {
   try {
@@ -40,7 +40,7 @@ export const api = {
     link.click();
     URL.revokeObjectURL(link.href);
   },
-  // Commande de la console (/api/command), utilisée pour la plupart des réglages des volets.
+  // Console command (/api/command), used for most blind settings.
   command: (command, extra = {}) => request("/api/command", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

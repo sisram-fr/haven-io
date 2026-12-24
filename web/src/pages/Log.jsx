@@ -1,4 +1,4 @@
-// haven-io : écran « Journal » (l'ancien menu « Aide ») : messages en direct, dernière adresse, console.
+// haven-io: "Log" screen (the old "Help" menu): live messages, last address, console.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, Copy, Eraser, ScrollText, Send, SquareTerminal } from "lucide-preact";
 import { api } from "../api.js";
@@ -24,7 +24,7 @@ export function LogPage() {
   const box = useRef(null);
   const shown = filter === "all" ? logs : logs.filter((l) => l.level === filter);
 
-  // Rester en bas de la liste quand un message arrive.
+  // Stay at the bottom of the list when a message arrives.
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [shown.length]);
 
   const copy = async () => {
@@ -32,7 +32,7 @@ export function LogPage() {
       await navigator.clipboard.writeText(lastAddr);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch { /* presse-papiers refusé (page en http) */ }
+    } catch { /* clipboard refused (page over http) */ }
   };
 
   const send = async (e) => {

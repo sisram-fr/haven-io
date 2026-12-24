@@ -1,4 +1,4 @@
-// haven-io : cadre de l'interface : en-tête, menu (en haut sur ordinateur, en bas sur téléphone), pied de page.
+// haven-io: interface frame: header, menu (top on desktop, bottom on phone), footer.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Blinds, Moon, ScrollText, Settings, Sun } from "lucide-preact";
 import { I18nContext, LANGUAGES, initialLanguage, loadLanguage, makeTranslator, useI18n } from "./i18n/index.js";
@@ -11,7 +11,7 @@ import { SettingsPage } from "./pages/Settings.jsx";
 const PAGES = { devices: [DevicesPage, Blinds], log: [LogPage, ScrollText], settings: [SettingsPage, Settings] };
 const pageFromHash = () => (location.hash.slice(1) in PAGES ? location.hash.slice(1) : "devices");
 
-// Langue + thème, partagés avec la page du portail Wi-Fi.
+// Language + theme, shared with the Wi-Fi portal page.
 export function I18nRoot({ children }) {
   const [lang, setLang] = useState(initialLanguage);
   const [texts, setTexts] = useState(null);

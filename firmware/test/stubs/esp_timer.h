@@ -1,4 +1,4 @@
-// haven-io : horloge factice pour les tests sur PC (le test avance le temps à la main).
+// haven-io: fake clock for the PC tests (the test moves time forward by hand).
 #pragma once
 #include <stdint.h>
 inline int64_t g_fakeTimeUs = 0;

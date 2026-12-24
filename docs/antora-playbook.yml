@@ -1,39 +1,39 @@
-# Génère le site de documentation (FR + EN) avec Antora, l'outil utilisé par Spring Boot.
+# Builds the documentation site (FR + EN) with Antora, the tool used by Spring Boot.
 # Builds the documentation site (FR + EN) with Antora, the tool used by Spring Boot.
 #
 #   cd docs && npm install && npm run build
 #
-# Résultat / output: docs/build/site/index.html
+# Output: docs/build/site/index.html
 #
 # ─────────────────────────────────────────────────────────────────────────────
-#  PERSONNALISER LE FORK : tout se règle dans les deux blocs marqués « FORK ».
 #  CUSTOMISING THE FORK: everything is set in the two blocks marked "FORK".
-#  Voir la page « Personnaliser le fork » / see the "Customising the fork" page.
+#  CUSTOMISING THE FORK: everything is set in the two blocks marked "FORK".
+#  See the "Customising the fork" page.
 # ─────────────────────────────────────────────────────────────────────────────
 site:
   title: Haven-io
-  # Adresse du site publié (GitHub Pages) / published site address
+  # Published site address (GitHub Pages)
   url: https://sisram-fr.github.io/haven-io
   start_page: fr@haven-io::index.adoc
-  # ── FORK (1/2) : bandeau et pied de page / header and footer ──────────────
+  # ── FORK (1/2): header and footer ──────────────
   keys:
     project_name: Haven-io
-    # Adresses du fork (dépôt à créer sur GitHub) / fork addresses (repository to create)
+    # Fork addresses (repository to create on GitHub)
     repo_url: https://github.com/sisram-fr/haven-io
     releases_url: https://github.com/sisram-fr/haven-io/releases
     issues_url: https://github.com/sisram-fr/haven-io/issues
-    # Communauté (laisser vide pour masquer le lien) / community (empty = hidden)
+    # Community (leave empty to hide the link)
     community_url: ''
     community_label: Discord
     # Projet d'origine / upstream project
     upstream_name: rspaargaren/iohomecontrol
     upstream_url: https://github.com/rspaargaren/iohomecontrol
-    # Signature « Maintenu par sqidram » en pied de page (vide = masquée)
+    # "Maintained by sqidram" footer signature (empty = hidden)
     signature: sqidram
 
 content:
   sources:
-    # Le dossier parent (racine du dépôt Git) / the parent folder (Git repository root)
+    # The parent folder (Git repository root)
     - url: ..
       branches: HEAD
       start_paths: [docs/fr, docs/en]
@@ -43,20 +43,20 @@ asciidoc:
     experimental: ''
     hide-uri-scheme: ''
     page-pagination: ''
-    # ── FORK (2/2) : valeurs utilisées dans les pages / values used in pages ─
+    # ── FORK (2/2): values used in pages ─
     project-name: Haven-io
-    # Adresses de VOTRE fork / addresses of YOUR fork
+    # Addresses of YOUR fork
     repo-url: https://github.com/sisram-fr/haven-io
     releases-url: https://github.com/sisram-fr/haven-io/releases
     issues-url: https://github.com/sisram-fr/haven-io/issues
-    # Projet d'origine (ne pas changer) / upstream project (do not change)
+    # Upstream project (do not change)
     upstream-name: rspaargaren/iohomecontrol
     upstream-url: https://github.com/rspaargaren/iohomecontrol
     upstream-releases-url: https://github.com/rspaargaren/iohomecontrol/releases
     upstream-branch: master
     wiki-url: https://github.com/rspaargaren/iohomecontrol/wiki
     discord-url: https://discord.gg/DVMYKebZSs
-    # Identifiants du firmware : à changer SEULEMENT si vous les changez dans le code
+    # Firmware identifiers: change them ONLY if you change them in the code
     # Firmware identifiers: change ONLY if you change them in the code
     mdns-host: haven-io.local
     setup-ap: haven-io-setup

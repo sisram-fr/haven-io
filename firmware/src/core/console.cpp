@@ -1,8 +1,8 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : copie de texte sûre (snprintf) dans addHandler, vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : drapeaux partagés atomiques et tampon série protégé contre le débordement ; scanMode prend l'adresse à tester.
-// Modifié par sqidram (2026) pour Haven-io : radiateurs 2W gérés par new2W/del2W/list2W, appareils découverts (discovered) ;
-//   adresse visée en argument des commandes 2W ; discover2A, init() et blocs en commentaire retirés.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): safe string copy (snprintf) in addHandler, old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: atomic shared flags and serial buffer protected against overflow; scanMode takes the address to test.
+// Modified by sqidram (2026) for Haven-io: 2W heaters managed by new2W/del2W/list2W, discovered devices (discovered);
+//   target address as an argument of 2W commands; discover2A, init() and commented-out blocks removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -53,7 +53,7 @@ void tokenize(std::string const &str, const char delim, Tokens &out) {
 
 
 namespace Cmd {
-std::atomic<bool> verbosity = true;   // haven-io : partagés entre tâches (commit 5067cc6)
+std::atomic<bool> verbosity = true;   // haven-io: shared between tasks (commit 5067cc6)
 std::atomic<bool> pairMode = false;
 std::atomic<bool> scanMode = false;
 #if defined(ESP32)
@@ -61,7 +61,7 @@ TimersUS::TickerUsESP32 kbd_tick;
 #endif
 
 static char _rxbuffer[512];
-static uint16_t _len = 0;   // haven-io : uint8_t débordait à 256 avec un tampon de 512
+static uint16_t _len = 0;   // haven-io: uint8_t overflowed at 256 with a 512-byte buffer
 static uint16_t _avail = 0;
 /**
  * The function `createCommands()` initializes and adds various command handlers for controlling
@@ -69,7 +69,7 @@ static uint16_t _avail = 0;
  */
 void createCommands() {
     // Atlantic 2W
-    // Radiateurs 2W : sans adresse, la commande va à tous ceux de la liste (new2W).
+    // 2W heaters: without an address, the command goes to all those in the list (new2W).
     Cmd::addHandler((char *) "powerOn", (char *) "Retrieve paired devices [address]", [](Tokens *cmd)-> void {
         IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::powerOn, cmd);
     });
@@ -300,7 +300,7 @@ void createCommands() {
     Cmd::addHandler((char *) "getName", (char *) "Name of a device: getName <address>", [](Tokens *cmd)-> void {
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::getName, cmd);
     });
-    // haven-io : l'adresse à tester est donnée par l'utilisateur (avant : adresse d'un appareil de l'auteur d'origine, écrite en dur).
+    // haven-io: the address to test is given by the user (before: hard-coded address of a device of the original author).
     Cmd::addHandler((char *) "scanMode", (char *) "Test which commands a 2W device accepts: scanMode <address>", [](Tokens *cmd)-> void {
         IOHC::address target{};
         if (cmd->size() < 2 || hexStringToBytes(cmd->at(1), target) != sizeof(IOHC::address)) {
@@ -309,7 +309,7 @@ void createCommands() {
         }
         auto *other = IOHC::iohcOtherDevice2W::getInstance();
         memcpy(other->scanTarget, target, sizeof(IOHC::address));
-        other->initializeValid();   // repart d'un résultat vide à chaque scan
+        other->initializeValid();   // start from an empty result on every scan
         scanMode = true;
         addLogMessage(String("Scan of ") + cmd->at(1).c_str() + " started, type scanDump to see the result");
         other->cmd(IOHC::Other2WButton::checkCmd, nullptr);
@@ -436,8 +436,8 @@ bool addHandler(char *cmd, char *description, void (*handler)(Tokens*)) {
 
       _cmdHandler[idx] = static_cast<_cmdEntry *>(alloc);
       memset(alloc, 0, sizeof(struct _cmdEntry));
-      // haven-io : copie bornée et toujours terminée par '\0'. Avant, la longueur de la
-      // description était comparée à celle du nom de la commande (débordement possible).
+      // haven-io: bounded copy, always ended by '\0'. Before, the length of the
+      // description was compared to that of the command name (possible overflow).
       snprintf(_cmdHandler[idx]->cmd, sizeof(_cmdHandler[idx]->cmd), "%s", cmd);
       snprintf(_cmdHandler[idx]->description, sizeof(_cmdHandler[idx]->description), "%s", description);
       _cmdHandler[idx]->handler = handler;
@@ -453,7 +453,7 @@ bool addHandler(char *cmd, char *description, void (*handler)(Tokens*)) {
 char *cmdReceived(bool echo) {
   _avail = Serial.available();
   if (_avail) {
-    // haven-io : ne jamais écrire au-delà du tampon (garder 1 octet pour le '\0')
+    // haven-io: never write past the buffer (keep 1 byte for the '\0')
     if ((_len + _avail) > sizeof(_rxbuffer) - 1) {
       _avail = sizeof(_rxbuffer) - 1 - _len;
       Serial.println("Too much data, truncating it at 511 bytes");

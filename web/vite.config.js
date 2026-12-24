@@ -1,8 +1,8 @@
-// haven-io : construction de l'interface web.
-// - Preact + Tailwind, tout est embarqué (aucun appel à Internet : la carte doit marcher hors ligne).
-// - Le résultat va dans ../firmware/data/web_interface_data (système de fichiers LittleFS de la carte).
-// - Chaque fichier texte est compressé en .gz et l'original supprimé : le serveur de la carte
-//   envoie le .gz tel quel (en-tête Content-Encoding: gzip).
+// haven-io: web interface build.
+// - Preact + Tailwind, everything is bundled (no Internet call: the board must work offline).
+// - The output goes to ../firmware/data/web_interface_data (the board's LittleFS filesystem).
+// - Each text file is compressed to .gz and the original deleted: the board's server
+//   sends the .gz as is (Content-Encoding: gzip header).
 import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -20,7 +20,7 @@ function gzipOutput() {
       const walk = (dir) => readdirSync(dir).forEach((name) => {
         const file = join(dir, name);
         if (statSync(file).isDirectory()) return walk(file);
-        if (!/\.(html|js|css|svg|json)$/.test(name)) return; // .woff2 est déjà compressé
+        if (!/\.(html|js|css|svg|json)$/.test(name)) return; // .woff2 is already compressed
         writeFileSync(file + ".gz", gzipSync(readFileSync(file), { level: 9 }));
         unlinkSync(file);
       });
@@ -40,7 +40,7 @@ export default defineConfig({
     reportCompressedSize: true,
     rollupOptions: {
       input: { index: resolve(import.meta.dirname, "index.html"), setup: resolve(import.meta.dirname, "setup.html") },
-      // Noms courts : la carte limite la longueur des chemins de fichiers.
+      // Short names: the board limits the length of file paths.
       output: {
         entryFileNames: "a/[hash:8].js",
         chunkFileNames: "a/[hash:8].js",
@@ -49,7 +49,7 @@ export default defineConfig({
     },
   },
   server: {
-    // « npm run dev » : l'API est demandée à une carte (ou au serveur de démonstration).
+    // "npm run dev": the API is requested from a board (or the demo server).
     proxy: {
       "/api": process.env.HAVEN_DEVICE || "http://localhost:8080",
       "/ws": { target: (process.env.HAVEN_DEVICE || "http://localhost:8080").replace(/^http/, "ws"), ws: true },

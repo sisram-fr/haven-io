@@ -1,4 +1,4 @@
-// haven-io : état partagé de l'interface (volets, télécommandes, journal, WebSocket, messages, fenêtres).
+// haven-io: shared interface state (blinds, remotes, log, WebSocket, messages, dialogs).
 import { createContext } from "preact";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "./api.js";
@@ -37,7 +37,7 @@ export function AppProvider({ children }) {
 
   const errText = useCallback((e) => (e && e.message === "unreachable" ? t("err.unreachable") : (e && e.message) || "?"), [t]);
 
-  // Certaines actions arrivent deux fois (réponse de l'API + WebSocket) : on ignore la répétition dans les 2 s.
+  // Some actions arrive twice (API answer + WebSocket): the repeat within 2 s is ignored.
   const log = useCallback((text, isError = false) => {
     if (!text) return;
     const now = Date.now();
@@ -52,7 +52,7 @@ export function AppProvider({ children }) {
     setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), ms);
   }, []);
 
-  // Lance une action : en cas d'erreur, message rouge + ligne dans le journal.
+  // Runs an action: on error, red message + line in the log.
   const act = useCallback(async (fn, okText) => {
     try {
       const result = await fn();
@@ -89,7 +89,7 @@ export function AppProvider({ children }) {
 
   const refreshInfo = useCallback(() => api.get("/api/info").then(setInfo).catch(() => {}), []);
 
-  // Messages en direct de la carte (/ws) : journal, position des volets, dernière adresse.
+  // Live messages from the board (/ws): log, blind positions, last address.
   const onMessage = useRef();
   onMessage.current = (m) => {
     if (m.type === "log") log(m.message);
@@ -110,7 +110,7 @@ export function AppProvider({ children }) {
       socket.onmessage = (ev) => {
         if (ws !== socket) return;
         let m;
-        try { m = JSON.parse(ev.data); } catch { return; } // message abîmé : ignoré
+        try { m = JSON.parse(ev.data); } catch { return; } // damaged message: ignored
         onMessage.current(m);
       };
       socket.onclose = () => {
@@ -166,7 +166,7 @@ export function AppProvider({ children }) {
   );
 }
 
-// Retrouve les volets liés à une télécommande (la carte peut donner l'ID, le nom ou la description).
+// Finds the blinds linked to a remote (the board may give the ID, the name or the description).
 export function linkedDevices(remote, devices) {
   return (remote.devices || []).map((ref) => {
     const d = devices.find((c) => c.id === ref || c.name === ref || c.description === ref);

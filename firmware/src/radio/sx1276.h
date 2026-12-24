@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : déclarations de fonctions retirées (calibrate, preambleDetected, syncedAddress).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: function declarations removed (calibrate, preambleDetected, syncedAddress).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 

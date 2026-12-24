@@ -1,4 +1,4 @@
-// Modifié par sqidram (2026) : vérification du code de l'interface web (npm run lint).
+// Modified by sqidram (2026): web interface code check (npm run lint).
 import js from "@eslint/js";
 import globals from "globals";
 import react from "eslint-plugin-react";
@@ -16,7 +16,7 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     plugins: { react, "react-hooks": reactHooks },
-    // Preact : JSX sans import de React
+    // Preact: JSX without importing React
     settings: { react: { pragma: "h", version: "18.0" } },
     rules: {
       "react/jsx-uses-vars": "error",

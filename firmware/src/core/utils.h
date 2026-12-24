@@ -1,6 +1,6 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : tables et fonctions jamais utilisées retirées (sCommandId, sAceiLevel, sOriginator, bytesToStr, get_address_class).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: never-used tables and functions removed (sCommandId, sAceiLevel, sOriginator, bytesToStr, get_address_class).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -31,7 +31,7 @@ namespace IOHC {
 #define to_hex_str(hex_val) (static_cast<std::stringstream const&>(std::stringstream() << std::hex << static_cast<int>(hex_val))).str()
 
 inline std::string bitrow_to_hex_string(const uint8_t* bitrow, unsigned bit_len) {
-        // Vérifier si bitrow est vide ou si bit_len est égal à 0
+        // Check whether bitrow is empty or bit_len is 0
     std::stringstream ss;
     ss << std::hex << std::setfill('0');
 

@@ -1,4 +1,4 @@
-// haven-io : écran « Réglages » : Intégration (MQTT, écran, syslog), Réseau (Wi-Fi, adresse, secours), Système.
+// haven-io: "Settings" screen: Integration (MQTT, screen, syslog), Network (Wi-Fi, address, fallback), System.
 import { useEffect, useState } from "preact/hooks";
 import { Cpu, Download, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
 import { api } from "../api.js";
@@ -6,7 +6,7 @@ import { useI18n } from "../i18n/index.js";
 import { formatUptime, useApp } from "../store.jsx";
 import { Button, Card, Field, FilePicker, Modal, Notice, PasswordInput, Spinner, TextInput, Toggle } from "../components/ui.jsx";
 
-// Charge un réglage depuis la carte ; null tant que ce n'est pas arrivé.
+// Loads a setting from the board; null until it has arrived.
 function useConfig(url, read) {
   const [value, setValue] = useState(null);
   const [error, setError] = useState(null);
@@ -55,7 +55,7 @@ function DisplayCard() {
   const { act } = useApp();
   const [busy, setBusy] = useState(false);
   const [c, set] = useConfig("/api/display", (d) => ({ enabled: d.enabled !== false }));
-  // Changement enregistré tout de suite.
+  // Change saved right away.
   const change = async (enabled) => {
     set({ enabled });
     setBusy(true);
@@ -116,7 +116,7 @@ function SyslogCard() {
   );
 }
 
-// Liste des réseaux Wi-Fi visibles (un seul par nom, le plus fort), triés du plus fort au plus faible.
+// List of visible Wi-Fi networks (one per name, the strongest), sorted from strongest to weakest.
 export function cleanNetworks(result) {
   const list = Array.isArray(result) ? result : (result && result.networks) || [];
   const best = new Map();
@@ -334,7 +334,7 @@ function SystemTab() {
     try {
       if ("caches" in window) await Promise.all((await caches.keys()).map((n) => caches.delete(n)));
       if ("serviceWorker" in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
-    } catch { /* rien à vider */ }
+    } catch { /* nothing to clear */ }
     const url = new URL(location.href);
     url.searchParams.set("refresh", Date.now());
     location.replace(url.toString());

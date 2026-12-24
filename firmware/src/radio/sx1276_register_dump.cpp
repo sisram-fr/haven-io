@@ -1,4 +1,4 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -14,8 +14,8 @@
    See the License for the specific language governing permissions and
    limitations under the License.
  */
-// Modifié par sqidram (2026) pour Haven-io : renommé (ancien nom « debug_resisters.cpp »),
-// seule la lecture des registres FSK est gardée (la partie LoRa et l'ancien outil PC avec main() sont retirés).
+// Modified by sqidram (2026) for Haven-io: renamed (old name "debug_resisters.cpp"),
+// only the FSK register dump is kept (the LoRa part and the old PC tool with main() are removed).
 
 #include <stdlib.h>
 #include <stdio.h>

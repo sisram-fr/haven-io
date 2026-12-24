@@ -1,5 +1,5 @@
-// Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
+// Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -35,14 +35,14 @@ namespace IOHC {
         address     backbone;
     };
 
-    /// Appareil qui a répondu à une découverte (trame 0x2B).
+    /// Device that answered a discovery (0x2B frame).
     class iohcObject {
         public:
             iohcObject(const address node, const address backbone, const uint8_t actuator[2], uint8_t manufacturer, uint8_t flags);
             explicit iohcObject(std::string serialized);
 
             std::string serialize() const;
-            std::string describe() const;   // une ligne lisible pour le Journal
+            std::string describe() const;   // one readable line for the Log
 
         private:
             iohcObject_t object{};
