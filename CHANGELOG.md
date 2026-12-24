@@ -27,6 +27,7 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 - LilyGo T3 et T3S3 : vérification des mises à jour retirée (pas d'OTA), environ 170 Ko gagnés.
 
 ### Corrigé
+- Commande `scanMode` : elle visait l'adresse d'un appareil de l'auteur d'origine écrite dans le code ; elle prend maintenant l'adresse à tester (`scanMode 1a2b3c`). Le résultat de `scanDump` s'affiche aussi dans le *Journal* de l'interface web (avant : câble USB seulement).
 - Durée de fonctionnement : l'abréviation du jour suit maintenant la langue de l'interface (elle restait « j » partout).
 - Lecture des objets enregistrés : un texte trop long dans le fichier ne peut plus écrire hors de la mémoire prévue.
 - Écran OLED : le nom d'une télécommande inconnue pouvait s'afficher abîmé (texte lu après sa destruction).

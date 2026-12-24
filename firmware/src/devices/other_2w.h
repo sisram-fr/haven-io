@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : adresse testée par scanMode (scanTarget).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -57,6 +58,7 @@ namespace IOHC {
         address master_to/*[3]*/ = {0x48, 0x79, 0x02}; // It's the new heater kitchen Address To
         address slave_from/*[3]*/ = {0x8C, 0xCB, 0x30}; // It's the new heater kitchen Address From
         address slave_to/*[3]*/ = {0x8C, 0xCB, 0x31}; // It's the new heater kitchen Address To
+        address scanTarget{}; // haven-io : appareil testé par scanMode (donné dans la commande)
 
         Memorize memorizeOther2W; //2W only
 

@@ -109,7 +109,7 @@ WARNING: Cette partie est *instable*. Utilisez-la seulement pour tester.
 | `midnight`, `associate` | Synchroniser les appareils appairés
 | `discovery` | Envoyer une découverte radio
 | `getName` | Lire le nom d'un appareil
-| `scanMode`, `scanDump` | Scanner, puis afficher le résultat
+| `scanMode <adresse>`, `scanDump` | Tester quelles commandes un appareil 2W accepte, puis afficher le résultat dans le *Journal*
 | `pairMode` | Mode appairage 2W
 | `custom`, `custom60` | Tester des commandes inconnues
 |===

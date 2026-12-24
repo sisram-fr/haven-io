@@ -1,6 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : copie de texte sûre (snprintf) dans addHandler, vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : drapeaux partagés atomiques et tampon série protégé contre le débordement.
+// Modifié par sqidram (2026) pour Haven-io : drapeaux partagés atomiques et tampon série protégé contre le débordement ; scanMode prend l'adresse à tester.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -32,6 +32,7 @@
 #include "network/mqtt.h"
 #endif
 #include "core/nvs.h"
+#include "core/log_buffer.h"
 
 ConnState mqttStatus = ConnState::Disconnected;
 
@@ -273,9 +274,19 @@ void createCommands() {
     Cmd::addHandler((char *) "getName", (char *) "Name Of A Device", [](Tokens *cmd)-> void {
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::getName, cmd);
     });
-    Cmd::addHandler((char *) "scanMode", (char *) "scanMode", [](Tokens *cmd)-> void {
+    // haven-io : l'adresse à tester est donnée par l'utilisateur (avant : adresse d'un appareil de l'auteur d'origine, écrite en dur).
+    Cmd::addHandler((char *) "scanMode", (char *) "Test which commands a 2W device accepts: scanMode <address>", [](Tokens *cmd)-> void {
+        IOHC::address target{};
+        if (cmd->size() < 2 || hexStringToBytes(cmd->at(1), target) != sizeof(IOHC::address)) {
+            addLogMessage("Usage: scanMode <address> (6 hex digits, e.g. scanMode 1a2b3c)");
+            return;
+        }
+        auto *other = IOHC::iohcOtherDevice2W::getInstance();
+        memcpy(other->scanTarget, target, sizeof(IOHC::address));
+        other->initializeValid();   // repart d'un résultat vide à chaque scan
         scanMode = true;
-        IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::checkCmd, nullptr);
+        addLogMessage(String("Scan of ") + cmd->at(1).c_str() + " started, type scanDump to see the result");
+        other->cmd(IOHC::Other2WButton::checkCmd, nullptr);
     });
     Cmd::addHandler((char *) "scanDump", (char *) "Dump Scan Results", [](Tokens *cmd)-> void {
         scanMode = false;

@@ -1,6 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON ; arguments de printf en trop retirés.
+// Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON ; arguments de printf en trop retirés ; scanMode vise l'adresse donnée, résultat de scanDump dans le Journal web.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -26,6 +26,7 @@
 #include <vector>
 #include "devices/iohc_device.h"
 #include <numeric>
+#include "core/log_buffer.h"
 
 namespace IOHC {
     iohcOtherDevice2W *iohcOtherDevice2W::_iohcOtherDevice2W = nullptr;
@@ -350,13 +351,7 @@ namespace IOHC {
                     0x17, 0x18, 0x19, 0x20, 0x21
                 };
                 uint8_t specacei[] = {0x01, 0xe7, 0x00, 0x00, 0x00, 0x00};
-
-                address from = {0x08, 0x42, 0xe3}; //data->at(1).c_str(); //
-                address to_0 = {0xda, 0x2e, 0xe6}; //
-                address to_1 = {0x05, 0x4e, 0x17}; //{0x31, 0x58, 0x24}; //
-                address to_2 = {0x9a, 0x50, 0x65};
-                address to_3 = {0x31, 0x58, 0x24};
-                address broad = {0x00, 0x0d, 0x3b}; //{0x00, 0xFF, 0xFB}; //
+                // haven-io : adresses d'essai de l'auteur d'origine retirées (variables jamais utilisées).
 
                 uint8_t counter = 0;
                 std::vector<iohcPacket *> packets2send;
@@ -409,8 +404,7 @@ namespace IOHC {
                         packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
 
                         memcpy(packet->payload.packet.header.source, gateway/*from*//*gateway*/, 3);
-                        memcpy(packet->payload.packet.header.target, master_to, 3);
-                        // }
+                        memcpy(packet->payload.packet.header.target, scanTarget, 3); // haven-io : avant master_to (adresse en dur)
 
                         packet->repeatTime = 250; // Slow down discover loop
                         packet->delayed = 250;   // Give enough time for the answer
@@ -455,36 +449,40 @@ namespace IOHC {
     /**
     * @brief Dump the scan result to the console for debugging purposes.
     */
+    // haven-io : le résultat va aussi dans le Journal de l'interface web (avant : port série seulement).
+    // Pour chaque commande testée : réponse reçue (code), AUTH (l'appareil demande une authentification),
+    // NRDY (pas prêt), 00 (pas de réponse).
     void iohcOtherDevice2W::scanDump() {
-        printf("*********************** Scan result ***********************\n");
+        auto emit = [](const std::string &line) {
+            Serial.println(line.c_str());
+            addLogMessage(String(line.c_str()));
+        };
+        emit(std::string("Scan result for ") + bytesToHexString(scanTarget, sizeof(scanTarget)) + ":");
 
         uint8_t count = 0;
+        uint8_t answered = 0;
+        std::string line;
+        char item[12];
 
         for (auto &it: mapValid) {
-            // Prints the first two bytes of the second.
-            // Prints the token and argument.
-            if (it.second != 0x08) {
-                // Prints the first and second of the token.
-                // Prints the argument string representation of the argument.
-                if (it.second == 0x3C)
-                    printf("%2.2x=AUTH ", it.first);
-                    // Prints the string representation of the argument.
-                    // Prints the string representation of the argument.
-                else if (it.second == 0x80)
-                    printf("%2.2x=NRDY ", it.first);
-                else
-                    printf("%2.2x=%2.2x\t", it.first, it.second);
-                count++;
-                // Prints the number of bytes to the console.
-                // Prints the number of bytes to the console.
-                if (count % 16 == 0) printf("\n");
+            if (it.second == 0x08) continue;
+            if (it.second == 0x3C)
+                snprintf(item, sizeof(item), "%2.2x=AUTH ", it.first);
+            else if (it.second == 0x80)
+                snprintf(item, sizeof(item), "%2.2x=NRDY ", it.first);
+            else
+                snprintf(item, sizeof(item), "%2.2x=%2.2x ", it.first, it.second);
+            if (it.second != 0) answered++;
+            line += item;
+            count++;
+            if (count % 8 == 0) {
+                emit(line);
+                line.clear();
             }
         }
+        if (!line.empty()) emit(line);
 
-        // Prints the number of bytes to the console.
-        if (count % 16 != 0) printf("\n");
-
-        printf("%u toCheck \n", count);
+        emit(std::to_string(answered) + " of " + std::to_string(count) + " commands answered");
     }
 
     bool iohcOtherDevice2W::load() {

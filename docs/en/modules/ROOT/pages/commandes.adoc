@@ -109,7 +109,7 @@ WARNING: This part is *unstable*. Use it for testing only.
 | `midnight`, `associate` | Synchronise paired devices
 | `discovery` | Send a radio discovery
 | `getName` | Read a device's name
-| `scanMode`, `scanDump` | Scan, then show the result
+| `scanMode <address>`, `scanDump` | Test which commands a 2W device accepts, then show the result in the *Log*
 | `pairMode` | 2W pairing mode
 | `custom`, `custom60` | Test unknown commands
 |===
