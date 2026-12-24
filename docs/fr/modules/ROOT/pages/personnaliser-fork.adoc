@@ -163,7 +163,7 @@ Pensez à mettre à jour la valeur correspondante dans `docs/antora-playbook.yml
 * *Valeurs par défaut* (MQTT, syslog, écran) : `firmware/include/user_config.h`.
 * *Page du portail Wi-Fi* (réseau `{setup-ap}`) : `web/src/setup.jsx` (textes `setup.*` dans `web/src/i18n/`).
 * *Langues de l'interface* : ajoutez un fichier dans `web/src/i18n/` (copie de `fr.js`) et déclarez-le dans `web/src/i18n/index.js`.
-* *Cartes prises en charge* : `firmware/platformio.ini` (environnements) et `firmware/include/board_config.h` (broches).
+* *Cartes prises en charge* : `platformio.ini` (environnements) et `firmware/include/board_config.h` (broches).
 Si vous ajoutez une carte, ajoutez-la aussi au workflow `.github/workflows/build_and_release.yml`.
 * *Documentation* : tout le contenu de `docs/` (voir xref:documentation.adoc[]).
 

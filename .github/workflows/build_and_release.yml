@@ -11,10 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # haven-io : le firmware est un projet PlatformIO rangé dans firmware/
-    defaults:
-      run:
-        working-directory: firmware
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -29,7 +25,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/platformio.ini') }}
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
           restore-keys: ${{ runner.os }}-pio-
 
       - name: Set up Python
@@ -95,7 +91,7 @@ jobs:
         uses: janheinrichmerker/action-github-changelog-generator@v2.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          output: firmware/changelog.md
+          output: changelog.md
           stripHeaders: true
           futureRelease: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.generate_release_tag.outputs.release_tag }}
 
@@ -103,35 +99,35 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.generate_release_tag.outputs.release_tag }}
-          body_path: firmware/changelog.md
+          body_path: changelog.md
           prerelease: ${{ !startsWith(github.ref_name, 'v') }}
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.generate_release_tag.outputs.release_tag }}
           files: |
             LICENSE
             NOTICE.md
             THIRD-PARTY-LICENSES.md
-            firmware/LilyGoLoraESP32.bin
-            firmware/LilyGoLoraESP32_firmware.bin
-            firmware/LilyGoLoraESP32_filesystem.bin
-            firmware/HeltecLoraV2ESP32.bin
-            firmware/HeltecLoraV2ESP32_firmware.bin
-            firmware/HeltecLoraV2ESP32_filesystem.bin
-            firmware/LilyGoT3S3.bin
-            firmware/LilyGoT3S3_firmware.bin
-            firmware/LilyGoT3S3_filesystem.bin
+            LilyGoLoraESP32.bin
+            LilyGoLoraESP32_firmware.bin
+            LilyGoLoraESP32_filesystem.bin
+            HeltecLoraV2ESP32.bin
+            HeltecLoraV2ESP32_firmware.bin
+            HeltecLoraV2ESP32_filesystem.bin
+            LilyGoT3S3.bin
+            LilyGoT3S3_firmware.bin
+            LilyGoT3S3_filesystem.bin
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: build-artifacts
           path: |
-            firmware/LilyGoLoraESP32.bin
-            firmware/LilyGoLoraESP32_firmware.bin
-            firmware/LilyGoLoraESP32_filesystem.bin
-            firmware/HeltecLoraV2ESP32.bin
-            firmware/HeltecLoraV2ESP32_firmware.bin
-            firmware/HeltecLoraV2ESP32_filesystem.bin
-            firmware/LilyGoT3S3.bin
-            firmware/LilyGoT3S3_firmware.bin
-            firmware/LilyGoT3S3_filesystem.bin
-            firmware/changelog.md
+            LilyGoLoraESP32.bin
+            LilyGoLoraESP32_firmware.bin
+            LilyGoLoraESP32_filesystem.bin
+            HeltecLoraV2ESP32.bin
+            HeltecLoraV2ESP32_firmware.bin
+            HeltecLoraV2ESP32_filesystem.bin
+            LilyGoT3S3.bin
+            LilyGoT3S3_firmware.bin
+            LilyGoT3S3_filesystem.bin
+            changelog.md

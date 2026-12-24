@@ -20,7 +20,7 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 - Publication automatique de la documentation sur GitHub Pages (https://sisram-fr.github.io/haven-io/).
 
 ### Modifié
-- Projet réorganisé : `firmware/` (PlatformIO, code rangé par thème), `web/`, `docs/`.
+- Projet réorganisé : `firmware/` (code rangé par thème), `web/`, `docs/` ; `platformio.ini` à la racine, pour ouvrir le projet directement dans VS Code ou CLion.
 - Topics MQTT `havenio/…` et identifiants Home Assistant `havenio_…` (réglables dans `firmware/include/user_config.h`).
 - Nom du produit **Haven-io** et son logo (le symbole sqidram devenu maison), dans l'interface, la doc et sur l'écran de la carte ; la marque sqidram reste en pied de page.
 - Crédits des auteurs d'origine : dans le README, la documentation et *Réglages → Système* (plus dans le pied de page).

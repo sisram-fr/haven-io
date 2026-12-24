@@ -66,16 +66,13 @@ jobs:
   firmware:
     name: Firmware (tests + 3 cartes)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: firmware
     steps:
       - uses: actions/checkout@v7
       - uses: n-vr/setup-platformio-action@v1
       - uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/platformio.ini') }}
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
           restore-keys: ${{ runner.os }}-pio-
       - name: Tests sur PC
         run: pio test -e native

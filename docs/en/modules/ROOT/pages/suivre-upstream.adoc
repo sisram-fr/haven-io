@@ -41,7 +41,7 @@ For each useful change:
 . Redo the change by hand (on a separate branch: `git checkout -b port-<topic>`).
 . If the change touches an `iown/…` MQTT topic, use the `MQTT_PREFIX` prefix (`havenio/…` topics).
 . If the change touches the web interface (`extras/web_interface_data/js/…`), redo it in `web/src/` (see xref:installation.adoc#interface-web[]).
-. Run the tests (`cd firmware && pio test -e native`), build the 3 boards, then test on a real board.
+. Run the tests (`pio test -e native`), build the 3 boards, then test on a real board.
 . Write where the change comes from in the commit message, for example: `Ported from rspaargaren/iohomecontrol, commit abc1234`.
 . Add a line to `CHANGELOG.md`.
 
@@ -91,7 +91,7 @@ In {project-name}, each `.h` sits next to its `.cpp`.
 | `include/user_config.h`, `include/board-config.h` | `firmware/include/user_config.h`, `firmware/include/board_config.h`
 | `extras/` | `firmware/data/`
 | `extras/web_interface_data/` | `web/` (rewritten)
-| `platformio.ini` | `firmware/platformio.ini`
+| `platformio.ini` | `platformio.ini` (still at the root, paths to `firmware/`)
 |===
 
 *Classes* and *functions* keep their original names (for example `iohcRadio`): a code search finds them directly.

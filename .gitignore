@@ -1,9 +1,10 @@
 # haven-io : fichiers générés (ne jamais les envoyer sur GitHub)
 
 # Firmware (PlatformIO)
+.pio/
+.vscode/
+sdkconfig*
 firmware/.pio/
-firmware/.vscode/
-firmware/sdkconfig*
 compile_commands.json
 
 # Interface web

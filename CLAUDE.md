@@ -13,7 +13,8 @@
 
 ## Organisation du dépôt
 ```
-firmware/          projet PlatformIO standard (platformio.ini ici)
+platformio.ini     à la RACINE (VS Code, CLion, pio) ; src_dir/include_dir/test_dir/data_dir pointent vers firmware/
+firmware/          code du firmware
   src/main.cpp
   src/radio/       iohc_radio, sx1276, sx1276_regs_fsk, sx1276_register_dump, ticker_us
   src/protocol/    iohc_packet, iohc_crypto, crypto_2w_utils, aes
@@ -31,7 +32,7 @@ docs/              documentation Antora FR + EN
 .github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : publication)
 ```
 - Noms de fichiers en `snake_case`, rangés par thème ; les **classes gardent leur nom d'origine** (`iohcRadio`…).
-- `#include` du projet : chemin depuis `src/`, entre guillemets : `#include "radio/iohc_radio.h"`, `#include "user_config.h"` (`-I src` et `-I include` dans `platformio.ini`).
+- `#include` du projet : chemin depuis `src/`, entre guillemets : `#include "radio/iohc_radio.h"`, `#include "user_config.h"` (`-I firmware/src` et `-I firmware/include` dans `platformio.ini`).
 - `firmware/include/user_config.h` : réglages par défaut et **noms du projet** (`DEVICE_HOSTNAME`, `SETUP_AP_SSID`, `GATEWAY_NAME`, `MDNS_URL`, `MQTT_BASE_TOPIC` = `havenio`, `MQTT_ID_PREFIX` = `havenio_`) : les utiliser au lieu d'écrire les noms en dur.
 - MQTT : topics construits avec `MQTT_PREFIX` / `MQTT_PREFIX_LEN` (`network/mqtt.h`) ; identifiants HA avec `haId()` et `MQTT_ID_PREFIX` ; passerelle `havenio_gateway`.
 - WiFiManager a été retiré (portail maison dans `network/wifi_connection`) : ne pas le remettre.
@@ -47,10 +48,10 @@ docs/              documentation Antora FR + EN
 - Le portail (`setupPortalGuard`) n'autorise que `/setup.html` et `/a/*` : garder les fichiers construits sous `/a/`.
 
 ## Compiler le firmware
-- Cartes : `HeltecLoraV2ESP32`, `LilyGoLoraESP32`, `LilyGoT3S3`. Toutes les commandes `pio` se lancent **dans `firmware/`**.
+- Cartes : `HeltecLoraV2ESP32`, `LilyGoLoraESP32`, `LilyGoT3S3`. Toutes les commandes `pio` se lancent **depuis la racine** (là où est `platformio.ini`). Le certificat intégré s'appelle `_binary_firmware_certs_github_ca_pem_*` (le nom suit son chemin).
 - **Compiler dans WSL (Ubuntu)**, comme la CI : PlatformIO dans `~/.pio-venv`, dans une copie sous `~` (bien plus rapide que `/mnt/d`) :
   ```
-  wsl -d Ubuntu -- bash -lc 'rm -rf ~/haven-build && cp -r /mnt/d/code_src/perso/HomeAssistant/firmware ~/haven-build && cd ~/haven-build && ~/.pio-venv/bin/pio run'
+  wsl -d Ubuntu -- bash -lc 'rm -rf ~/haven-build && mkdir ~/haven-build && cd /mnt/d/code_src/perso/HomeAssistant && cp -r platformio.ini firmware ~/haven-build/ && cd ~/haven-build && ~/.pio-venv/bin/pio run'
   ```
 - Sous Windows directement, la **T3S3 échoue** (commande du compilateur > 32 767 caractères). Ce n'est pas un bug du code.
 - Système de fichiers : `pio run -e <carte> -t buildfs` (après `npm run build` dans `web/` si l'interface a changé).

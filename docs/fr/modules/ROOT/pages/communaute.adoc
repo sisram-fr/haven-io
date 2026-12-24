@@ -27,7 +27,7 @@ Toute aide est la bienvenue : signaler un bug, proposer une idée, du code, des 
 +
 [source,shell]
 ----
-cd firmware && pio test -e native && pio run   # tests et les 3 cartes
+pio test -e native && pio run                  # tests et les 3 cartes
 cd web && npm run lint && npm run build        # interface web (vérification + construction)
 ----
 +

@@ -104,19 +104,21 @@ C'est fini. Passez au xref:premier-demarrage.adoc[premier démarrage].
 git clone {repo-url}
 ----
 
-Puis, dans VS Code : *File → Open Folder…* et ouvrez le dossier `haven-io/firmware` (le projet PlatformIO est dans ce sous-dossier).
+Puis, dans VS Code : *File → Open Folder…* et ouvrez le dossier `haven-io` (la racine du dépôt, où se trouve `platformio.ini`).
+Avec CLion (extension PlatformIO intégrée) : *File → Open…* sur ce même dossier.
 
 .Organisation du dépôt
 [cols="1,3"]
 |===
-| `firmware/` | Le firmware de la carte (projet PlatformIO) : `src/` (code rangé par thème : `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `include/` (les réglages), `data/` (contenu de la mémoire de la carte), `test/`.
+| `platformio.ini` | La configuration PlatformIO (cartes, bibliothèques). Elle est à la racine pour que VS Code, CLion et `pio` fonctionnent depuis la racine ; elle indique où est le code (`src_dir = firmware/src`…).
+| `firmware/` | Le firmware de la carte : `src/` (code rangé par thème : `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `include/` (les réglages), `data/` (contenu de la mémoire de la carte), `test/`.
 | `web/` | L'interface web (Preact + Tailwind). Voir <<interface-web>>.
 | `docs/` | Cette documentation (Antora).
 |===
 
 === 3. Choisir votre carte
 
-Le fichier `firmware/platformio.ini` définit un *environnement* par carte :
+Le fichier `platformio.ini` définit un *environnement* par carte :
 
 * `HeltecLoraV2ESP32` ;
 * `LilyGoLoraESP32` ;
@@ -154,8 +156,7 @@ Refaites-la chaque fois que vous modifiez un fichier du dossier `firmware/data/`
 ====
 [source,shell]
 ----
-# Depuis le dossier firmware/. Remplacez HeltecLoraV2ESP32 par votre environnement
-cd firmware
+# Depuis la racine du dépôt. Remplacez HeltecLoraV2ESP32 par votre environnement
 pio run -e HeltecLoraV2ESP32 -t upload      # firmware
 pio run -e HeltecLoraV2ESP32 -t uploadfs    # système de fichiers
 pio device monitor -b 115200               # voir les messages de la carte
@@ -183,17 +184,17 @@ python3 -m venv ~/.pio-venv
 [source,shell]
 ----
 cp -r /mnt/d/chemin/vers/haven-io ~/haven-io
-cd ~/haven-io/firmware
+cd ~/haven-io
 ~/.pio-venv/bin/pio run                       # les 3 cartes
 ~/.pio-venv/bin/pio run -e LilyGoT3S3 -t buildfs   # système de fichiers
 ----
-. Les fichiers obtenus sont dans `firmware/.pio/build/<carte>/` (`firmware.bin`, `littlefs.bin`).
+. Les fichiers obtenus sont dans `.pio/build/<carte>/` (`firmware.bin`, `littlefs.bin`).
 Envoyez-les avec la xref:installation.adoc#methode-a[méthode A] (navigateur), ou par l'interface web (xref:mises-a-jour.adoc[]).
 
 [#versions]
 === Versions des outils
 
-`firmware/platformio.ini` *fige* les versions : `espressif32@7.0.1` (Arduino 2.0.17) et les bibliothèques.
+`platformio.ini` *fige* les versions : `espressif32@7.0.1` (Arduino 2.0.17) et les bibliothèques.
 Ne passez pas à une version plus récente de `espressif32` : à partir de la 7.1.0 (Arduino 3.x), la compilation échoue (`mbedtls/aes.h` introuvable).
 
 [#tests]
@@ -205,7 +206,6 @@ Il faut un compilateur C++ (`g++`) : sous Windows, passez par WSL.
 [source,bash]
 ----
 sudo apt install g++      # une seule fois
-cd firmware
 pio test -e native
 ----
 

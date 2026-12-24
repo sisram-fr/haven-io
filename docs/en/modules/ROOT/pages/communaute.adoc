@@ -27,7 +27,7 @@ Contributions are welcome: bug reports, ideas, code, translations.
 +
 [source,shell]
 ----
-cd firmware && pio test -e native && pio run   # tests and the 3 boards
+pio test -e native && pio run                  # tests and the 3 boards
 cd web && npm run lint && npm run build        # web interface (check + build)
 ----
 +

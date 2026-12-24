@@ -104,19 +104,21 @@ Done. Go on to the xref:premier-demarrage.adoc[first boot].
 git clone {repo-url}
 ----
 
-Then, in VS Code: *File → Open Folder…* and open the `haven-io/firmware` folder (the PlatformIO project is in this subfolder).
+Then, in VS Code: *File → Open Folder…* and open the `haven-io` folder (the repository root, where `platformio.ini` is).
+With CLion (built-in PlatformIO plugin): *File → Open…* on the same folder.
 
 .Repository layout
 [cols="1,3"]
 |===
-| `firmware/` | The board firmware (PlatformIO project): `src/` (code grouped by topic: `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `include/` (settings), `data/` (content of the board's memory), `test/`.
+| `platformio.ini` | The PlatformIO configuration (boards, libraries). It sits at the root so that VS Code, CLion and `pio` work from the root; it tells where the code is (`src_dir = firmware/src`…).
+| `firmware/` | The board firmware: `src/` (code grouped by topic: `radio/`, `protocol/`, `devices/`, `network/`, `display/`, `core/`), `include/` (settings), `data/` (content of the board's memory), `test/`.
 | `web/` | The web interface (Preact + Tailwind). See <<interface-web>>.
 | `docs/` | This documentation (Antora).
 |===
 
 === 3. Choose your board
 
-The `firmware/platformio.ini` file defines one *environment* per board:
+The `platformio.ini` file defines one *environment* per board:
 
 * `HeltecLoraV2ESP32`;
 * `LilyGoLoraESP32`;
@@ -154,8 +156,7 @@ Do it again every time you change a file in the `firmware/data/` folder or the w
 ====
 [source,shell]
 ----
-# From the firmware/ folder. Replace HeltecLoraV2ESP32 with your environment
-cd firmware
+# From the repository root. Replace HeltecLoraV2ESP32 with your environment
 pio run -e HeltecLoraV2ESP32 -t upload      # firmware
 pio run -e HeltecLoraV2ESP32 -t uploadfs    # filesystem
 pio device monitor -b 115200               # see the board's messages
@@ -183,17 +184,17 @@ python3 -m venv ~/.pio-venv
 [source,shell]
 ----
 cp -r /mnt/d/path/to/haven-io ~/haven-io
-cd ~/haven-io/firmware
+cd ~/haven-io
 ~/.pio-venv/bin/pio run                       # all 3 boards
 ~/.pio-venv/bin/pio run -e LilyGoT3S3 -t buildfs   # filesystem
 ----
-. The resulting files are in `firmware/.pio/build/<board>/` (`firmware.bin`, `littlefs.bin`).
+. The resulting files are in `.pio/build/<board>/` (`firmware.bin`, `littlefs.bin`).
 Flash them with xref:installation.adoc#methode-a[method A] (browser), or through the web interface (xref:mises-a-jour.adoc[]).
 
 [#versions]
 === Tool versions
 
-`firmware/platformio.ini` *pins* the versions: `espressif32@7.0.1` (Arduino 2.0.17) and the libraries.
+`platformio.ini` *pins* the versions: `espressif32@7.0.1` (Arduino 2.0.17) and the libraries.
 Do not move to a newer `espressif32`: from 7.1.0 (Arduino 3.x), the build fails (`mbedtls/aes.h` not found).
 
 [#tests]
@@ -205,7 +206,6 @@ You need a C++ compiler (`g++`): on Windows, use WSL.
 [source,bash]
 ----
 sudo apt install g++      # only once
-cd firmware
 pio test -e native
 ----
 

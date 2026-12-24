@@ -163,7 +163,7 @@ Remember to update the matching value in `docs/antora-playbook.yml`, so the docu
 * *Default values* (MQTT, syslog, display): `firmware/include/user_config.h`.
 * *Wi-Fi portal page* (`{setup-ap}` network): `web/src/setup.jsx` (`setup.*` texts in `web/src/i18n/`).
 * *Interface languages*: add a file in `web/src/i18n/` (copy of `fr.js`) and declare it in `web/src/i18n/index.js`.
-* *Supported boards*: `firmware/platformio.ini` (environments) and `firmware/include/board_config.h` (pins).
+* *Supported boards*: `platformio.ini` (environments) and `firmware/include/board_config.h` (pins).
 If you add a board, add it to the `.github/workflows/build_and_release.yml` workflow too.
 * *Documentation*: all the content of `docs/` (see xref:documentation.adoc[]).
 

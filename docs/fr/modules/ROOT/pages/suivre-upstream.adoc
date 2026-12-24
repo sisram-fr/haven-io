@@ -41,7 +41,7 @@ Pour chaque changement utile :
 . Refaites la modification à la main (sur une branche à part : `git checkout -b report-<sujet>`).
 . Si le changement touche un topic MQTT `iown/…`, utilisez le préfixe `MQTT_PREFIX` (topics `havenio/…`).
 . Si le changement touche l'interface web (`extras/web_interface_data/js/…`), refaites-le dans `web/src/` (voir xref:installation.adoc#interface-web[]).
-. Lancez les tests (`cd firmware && pio test -e native`), compilez les 3 cartes, puis testez sur une vraie carte.
+. Lancez les tests (`pio test -e native`), compilez les 3 cartes, puis testez sur une vraie carte.
 . Notez dans le message du commit d'où vient le changement, par exemple : `Repris de rspaargaren/iohomecontrol, commit abc1234`.
 . Ajoutez une ligne dans `CHANGELOG.md`.
 
@@ -91,7 +91,7 @@ Dans {project-name}, chaque `.h` est à côté de son `.cpp`.
 | `include/user_config.h`, `include/board-config.h` | `firmware/include/user_config.h`, `firmware/include/board_config.h`
 | `extras/` | `firmware/data/`
 | `extras/web_interface_data/` | `web/` (réécrite)
-| `platformio.ini` | `firmware/platformio.ini`
+| `platformio.ini` | `platformio.ini` (toujours à la racine, chemins vers `firmware/`)
 |===
 
 Les *classes* et *fonctions* gardent leur nom d'origine (par exemple `iohcRadio`) : une recherche dans le code les retrouve directement.

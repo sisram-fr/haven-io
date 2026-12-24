@@ -1,5 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
-// Modifié par sqidram (2026) pour Haven-io : vérification des versions retirée sur les cartes sans OTA (NO_UPDATE_CHECK). Certificat GitHub déplacé dans certs/. Note pour cppcheck.
+// Modifié par sqidram (2026) pour Haven-io : vérification des versions retirée sur les cartes sans OTA (NO_UPDATE_CHECK). Certificat GitHub déplacé dans certs/. Note pour cppcheck. Nom du certificat intégré suivant son chemin depuis la racine.
 #include "network/version_info.h"
 
 #include "core/firmware_version.h"
@@ -56,8 +56,9 @@ VersionInfoState s_versionInfoState;
 std::string s_globalCaPem;
 
 // See certs/github-ca.md for how to refresh and validate this pinned CA.
-extern const uint8_t _binary_certs_github_ca_pem_start[] asm("_binary_certs_github_ca_pem_start");
-extern const uint8_t _binary_certs_github_ca_pem_end[] asm("_binary_certs_github_ca_pem_end");
+// Le nom vient du chemin du fichier intégré (board_build.embed_txtfiles = firmware/certs/github-ca.pem).
+extern const uint8_t _binary_firmware_certs_github_ca_pem_start[] asm("_binary_firmware_certs_github_ca_pem_start");
+extern const uint8_t _binary_firmware_certs_github_ca_pem_end[] asm("_binary_firmware_certs_github_ca_pem_end");
 
 #endif // !NO_UPDATE_CHECK
 
@@ -143,8 +144,8 @@ void publishVersionInfoUpdate() {
 
 #if !defined(NO_UPDATE_CHECK)
 const char *githubCaPem() {
-  const auto *bundleStart = _binary_certs_github_ca_pem_start;
-  const auto *bundleEnd = _binary_certs_github_ca_pem_end;
+  const auto *bundleStart = _binary_firmware_certs_github_ca_pem_start;
+  const auto *bundleEnd = _binary_firmware_certs_github_ca_pem_end;
   // Début et fin du certificat placés par l'éditeur de liens dans le même bloc : la soustraction est correcte.
   // cppcheck-suppress [comparePointers,subtractPointers]
   const auto bundleSize = static_cast<unsigned int>(bundleEnd - bundleStart);

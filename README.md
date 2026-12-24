@@ -25,7 +25,7 @@ Contributions are welcome: bug reports, ideas, code, translations.
 
 1. Report a bug or suggest an idea in the [issues](https://github.com/sisram-fr/haven-io/issues).
 2. For a change: fork the repository, create a branch, then open a pull request.
-3. Before sending it, check that everything builds: `cd firmware && pio test -e native && pio run`, and `cd web && npm run lint && npm run build`. The same checks run automatically on every pull request.
+3. Before sending it, check that everything builds: `pio test -e native && pio run` (from the root), and `cd web && npm run lint && npm run build`. The same checks run automatically on every pull request.
 4. A visible change? Update the documentation (French **and** English) and add a line to [`CHANGELOG.md`](CHANGELOG.md).
 5. Never put a password, key or token in the code: everything is public.
 

@@ -25,7 +25,7 @@ Bijdragen zijn welkom: foutmeldingen, ideeën, code, vertalingen.
 
 1. Meld een fout of stel een idee voor in de [issues](https://github.com/sisram-fr/haven-io/issues).
 2. Voor een wijziging: fork de repository, maak een branch en open daarna een pull request.
-3. Controleer voor het insturen of alles bouwt: `cd firmware && pio test -e native && pio run`, en `cd web && npm run lint && npm run build`. Dezelfde controles draaien automatisch bij elke pull request.
+3. Controleer voor het insturen of alles bouwt: `pio test -e native && pio run` (vanuit de hoofdmap), en `cd web && npm run lint && npm run build`. Dezelfde controles draaien automatisch bij elke pull request.
 4. Een zichtbare wijziging? Werk de documentatie bij (Frans **en** Engels) en voeg een regel toe aan [`CHANGELOG.md`](CHANGELOG.md).
 5. Zet nooit een wachtwoord, sleutel of token in de code: alles is openbaar.
 
