@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : champs jamais lus retirés (lock, delayed, afc, snr, rssi, lna, source_originator).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -228,19 +229,11 @@ namespace IOHC {
         uint32_t frequency = CHANNEL2; // Both 1W & 2W
         unsigned long repeatTime = 0L;
         uint8_t repeat = 0;
-        bool lock = false;
-        unsigned long delayed = 0;
 
-        double afc{}; // AFC freq correction applied
-        uint8_t snr{}; // in dB
-        float rssi{}; // -RSSI*2 of last packet received
-        uint8_t lna{}; // LNA attenuation in dB
 
         void decode(bool verbosity = false);
         std::string decodeToString(bool verbosity = false);
 
-    protected:
-        uint8_t source_originator[3] = {0};
     };
 }
 #endif

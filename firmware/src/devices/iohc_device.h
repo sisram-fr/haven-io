@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : adresse radio propre à chaque carte (gatewayAddress), membres jamais utilisés retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -22,21 +23,12 @@
 #include <vector>
 #include "protocol/iohc_packet.h"
 #include "radio/iohc_radio.h"
-#include <map>
 
 namespace IOHC {
     /* Base classe for all devices type */
     class iohcDevice {
     public:
-        static iohcDevice *getInstance();
         virtual ~iohcDevice() = default;
-        virtual bool isFake(address, address);
-        virtual bool isHome(address, address);
-
-
-        bool verbosity{};
-        virtual bool load() = 0;
-        virtual bool save() = 0;
 
         enum commandId {
             DO_NOTHING = 0xFF,
@@ -60,10 +52,11 @@ namespace IOHC {
             RECEIVED_STATUS_0xFE = 0xfe, SEND_STATUS_0xFE = 0xfe,
         };
 
-    protected:
-        bool Fake = false;
-        bool Home = false;
+        // haven-io : adresse radio 2W de la carte. Tirée de son adresse MAC, elle est différente
+        // sur chaque carte (avant : BA11AD, la même pour toutes, écrite dans le code).
+        static void gatewayAddress(address out);
 
+    protected:
         iohcRadio *_radioInstance{};
     };
 }

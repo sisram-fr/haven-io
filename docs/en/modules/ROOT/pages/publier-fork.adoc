@@ -99,7 +99,7 @@ The repository has three workflows, in `.github/workflows/`:
 
 | `ci.yml` (*CI*)
 | Every push and every *pull request*
-| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 14 tests on a PC, build of the 3 boards, documentation build.
+| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 12 tests on a PC, build of the 3 boards, documentation build.
 Nothing is published.
 
 | `pages.yml` (*Documentation (GitHub Pages)*)

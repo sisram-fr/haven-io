@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : getTravelTime (jamais appelée) retirée.
 #include "devices/blind_position.h"
 #include <esp_timer.h>
 #include <Arduino.h>
@@ -10,7 +11,6 @@ namespace IOHC {
 
     void BlindPosition::setTravelTime(uint32_t sec) { travelTime = sec; }
 
-    uint32_t BlindPosition::getTravelTime() const { return travelTime; }
 
     void BlindPosition::startOpening() {
         update();

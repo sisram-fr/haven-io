@@ -1,6 +1,8 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : copie de texte sûre (snprintf) dans addHandler, vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : drapeaux partagés atomiques et tampon série protégé contre le débordement ; scanMode prend l'adresse à tester.
+// Modifié par sqidram (2026) pour Haven-io : radiateurs 2W gérés par new2W/del2W/list2W, appareils découverts (discovered) ;
+//   adresse visée en argument des commandes 2W ; discover2A, init() et blocs en commentaire retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -21,6 +23,7 @@
 #include "devices/cozy_2w.h"
 #include "devices/other_2w.h"
 #include "devices/remote_map.h"
+#include "devices/system_table.h"
 #include "protocol/iohc_packet.h"
 #include "core/console.h"
 #include "network/wifi_connection.h"
@@ -56,7 +59,6 @@ std::atomic<bool> scanMode = false;
 #if defined(ESP32)
 TimersUS::TickerUsESP32 kbd_tick;
 #endif
-TimerHandle_t consoleTimer;
 
 static char _rxbuffer[512];
 static uint16_t _len = 0;   // haven-io : uint8_t débordait à 256 avec un tampon de 512
@@ -67,35 +69,56 @@ static uint16_t _avail = 0;
  */
 void createCommands() {
     // Atlantic 2W
-    Cmd::addHandler((char *) "powerOn", (char *) "Permit to retrieve paired devices", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::powerOn, nullptr);
+    // Radiateurs 2W : sans adresse, la commande va à tous ceux de la liste (new2W).
+    Cmd::addHandler((char *) "powerOn", (char *) "Retrieve paired devices [address]", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::powerOn, cmd);
     });
-    Cmd::addHandler((char *) "setTemp", (char *) "7.0 to 28.0 - 0 get actual temp", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setTemp, cmd /*cmd->at(1).c_str()*/);
+    Cmd::addHandler((char *) "setTemp", (char *) "7.0 to 28.0 - 0 get actual temp [address]", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setTemp, cmd);
     });
-    Cmd::addHandler((char *) "setMode", (char *) "auto prog manual off - FF to get actual mode",
+    Cmd::addHandler((char *) "setMode", (char *) "auto prog manual off - FF to get actual mode [address]",
                     [](Tokens *cmd)-> void {
-                        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setMode, cmd /*cmd->at(1).c_str()*/);
+                        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setMode, cmd);
                     });
-    Cmd::addHandler((char *) "setPresence", (char *) "on off", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setPresence, cmd /*cmd->at(1).c_str()*/);
+    Cmd::addHandler((char *) "setPresence", (char *) "on off [address]", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setPresence, cmd);
     });
-    Cmd::addHandler((char *) "setWindow", (char *) "open close", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setWindow, cmd /*cmd->at(1).c_str()*/);
+    Cmd::addHandler((char *) "setWindow", (char *) "open close [address]", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::setWindow, cmd);
     });
-    Cmd::addHandler((char *) "midnight", (char *) "Synchro Paired", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::midnight, nullptr);
+    Cmd::addHandler((char *) "midnight", (char *) "Synchro Paired [address]", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::midnight, cmd);
     });
-    Cmd::addHandler((char *) "associate", (char *) "Synchro Paired", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::associate, nullptr);
+    Cmd::addHandler((char *) "associate", (char *) "Synchro Paired [address]", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::associate, cmd);
     });
-    Cmd::addHandler((char *) "custom", (char *) "test unknown commands", [](Tokens *cmd)-> void {
-        /*scanMode = true;*/
-        IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::custom, cmd /*cmd->at(1).c_str()*/);
+    Cmd::addHandler((char *) "new2W", (char *) "Add a 2W heater: new2W <address> <name>", [](Tokens *cmd)-> void {
+        IOHC::address node{};
+        if (cmd->size() < 3 || hexStringToBytes(cmd->at(1), node) != sizeof(IOHC::address)) {
+            addLogMessage("Usage: new2W <address> <name>");
+            return;
+        }
+        std::string name = cmd->at(2);
+        for (size_t i = 3; i < cmd->size(); ++i) name += " " + cmd->at(i);
+        IOHC::iohcCozyDevice2W::getInstance()->addDevice(node, name);
+        addLogMessage(String("2W device saved: ") + cmd->at(1).c_str());
     });
-    Cmd::addHandler((char *) "custom60", (char *) "test 0x60 commands", [](Tokens *cmd)-> void {
-        /*scanMode = true;*/
-        IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::custom60, cmd /*cmd->at(1).c_str()*/);
+    Cmd::addHandler((char *) "del2W", (char *) "Remove a 2W heater: del2W <address>", [](Tokens *cmd)-> void {
+        IOHC::address node{};
+        if (cmd->size() < 2 || hexStringToBytes(cmd->at(1), node) != sizeof(IOHC::address)) {
+            addLogMessage("Usage: del2W <address>");
+            return;
+        }
+        addLogMessage(IOHC::iohcCozyDevice2W::getInstance()->removeDevice(node) ? "2W device removed" : "Unknown 2W device");
+    });
+    Cmd::addHandler((char *) "list2W", (char *) "List 2W heaters and the gateway address", [](Tokens *cmd)-> void {
+        IOHC::iohcCozyDevice2W::getInstance()->listDevices();
+    });
+    Cmd::addHandler((char *) "custom", (char *) "Test unknown commands: custom <address>", [](Tokens *cmd)-> void {
+        IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::custom, cmd);
+    });
+    Cmd::addHandler((char *) "custom60", (char *) "Test 0x60 commands: custom60 <address> <value>", [](Tokens *cmd)-> void {
+        IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::custom60, cmd);
     });
     // 1W
     Cmd::addHandler((char *) "pair", (char *) "1W put device in pair mode", [](Tokens *cmd)-> void {
@@ -271,7 +294,10 @@ void createCommands() {
     Cmd::addHandler((char *) "discovery", (char *) "Send discovery on air", [](Tokens *cmd)-> void {
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::discovery, nullptr);
     });
-    Cmd::addHandler((char *) "getName", (char *) "Name Of A Device", [](Tokens *cmd)-> void {
+    Cmd::addHandler((char *) "discovered", (char *) "Show devices that answered a discovery", [](Tokens *cmd)-> void {
+        IOHC::iohcSystemTable::getInstance()->dump();
+    });
+    Cmd::addHandler((char *) "getName", (char *) "Name of a device: getName <address>", [](Tokens *cmd)-> void {
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::getName, cmd);
     });
     // haven-io : l'adresse à tester est donnée par l'utilisateur (avant : adresse d'un appareil de l'auteur d'origine, écrite en dur).
@@ -301,20 +327,6 @@ void createCommands() {
     Cmd::addHandler((char *) "dump", (char *) "Dump Transceiver registers", [](Tokens *cmd)-> void {
         Radio::dump();
     });
-    /*    
-    Cmd::addHandler((char *) "list1W", (char *) "List received packets", [](Tokens *cmd)-> void {
-        for (uint8_t i = 0; i < nextPacket; i++) msgRcvd(radioPackets[i]);
-        sysTable->dump1W();
-    });
-    Cmd::addHandler((char *) "save", (char *) "Saves Objects table", [](Tokens *cmd)-> void {
-        sysTable->save(true); });
-    Cmd::addHandler((char *) "erase", (char *) "Erase received packets", [](Tokens *cmd)-> void {
-        for (uint8_t i = 0; i < nextPacket; i++) free(radioPackets[i]);
-        nextPacket = 0;
-    });
-    Cmd::addHandler((char *) "send", (char *) "Send packet from cmd line",
-                    [](Tokens *cmd)-> void { txUserBuffer(cmd); });
-*/
     Cmd::addHandler((char *) "ls", (char *) "List filesystem", [](Tokens *cmd)-> void { listFS(); });
     Cmd::addHandler((char *) "cat", (char *) "Print file content", [](Tokens *cmd)-> void { cat(cmd->at(1).c_str()); });
     Cmd::addHandler((char *) "rm", (char *) "Remove file", [](Tokens *cmd)-> void { rm(cmd->at(1).c_str()); });
@@ -409,56 +421,9 @@ void createCommands() {
     Cmd::addHandler((char *) "wifiClear", (char *) "Clear configured WiFi settings and restart device", [](Tokens *cmd)-> void {
         clearWifi();
     });
-/*
-    Cmd::addHandler((char *) "list2W", (char *) "List received packets", [](Tokens *cmd)-> void {
-        for (uint8_t i = 0; i < nextPacket; i++) msgRcvd(radioPackets[i]);
-        sysTable->dump2W();
-    });
-*/    // Unnecessary just for test
-    Cmd::addHandler((char *) "discover28", (char *) "discover28", [](Tokens *cmd)-> void {
+    Cmd::addHandler((char *) "discover28", (char *) "Send a 0x28 discovery to all 2W devices", [](Tokens *cmd)-> void {
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::discover28, nullptr);
     });
-
-    Cmd::addHandler((char *) "discover2A", (char *) "discover2A", [](Tokens *cmd)-> void {
-        IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::discover2A, nullptr);
-    });
-/*
-    Cmd::addHandler((char *) "fake0", (char *) "fake0", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::fake0, nullptr);
-    });
-    Cmd::addHandler((char *) "ack", (char *) "ack33", [](Tokens *cmd)-> void {
-        IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::ack, nullptr);
-    });
-*/
-    /*
-        options.add_options()
-          ("d,debug", "Enable debugging") // a bool parameter
-          ("i,integer", "Int param", cxxopts::value<int>())
-          ("f,file", "File name", cxxopts::value<std::string>())
-          ("v,verbose", "Verbose output", cxxopts::value<bool>()->default_value("false"))
-        options.add_options()
-                ("b,bar", "Param bar", cxxopts::value<std::string>())
-                ("d,debug", "Enable debugging", cxxopts::value<bool>()->default_value("false"))
-                ("f,foo", "Param foo", cxxopts::value<int>()->default_value("10"))
-                ("h,help", "Print usage")
-    */
-    //Customize the options of the console object. See https://github.com/jarro2783/cxxopts for explaination
-    /*
-        OptionsConsoleCommand powerOn("powerOn", [](int argc, char **argv, ParseResult result, Options options)-> int {
-            IOHC::iohcCozyDevice2W::getInstance()->cmd(IOHC::DeviceButton::powerOn, nullptr);
-            return EXIT_SUCCESS;
-        }, "Permit to retrieve paired devices", "v.0.0.1", "");
-        //Register it like any other command
-        console.registerCommand(powerOn);
-        OptionsConsoleCommand setTemp("t", [](int argc, char **argv, ParseResult result, Options options)-> int {
-        printf(result["t"].as<String>().c_str());
-            return EXIT_SUCCESS;
-        }, ".0 to 28.0 - 0 get actual temp", "v.0.0.1", "");
-        //Customize the options of the console object. See https://github.com/jarro2783/cxxopts for explaination
-        setTemp.options.add_options()("t", "Temperature", cxxopts::value< std::vector<std::string> >());
-        //Register it like any other command
-        console.registerCommand(setTemp);
-    */
 }
 
 bool addHandler(char *cmd, char *description, void (*handler)(Tokens*)) {
@@ -540,10 +505,4 @@ void cmdFuncHandler() {
   Serial.printf("*> Unknown <*\n");
 }
 
-void init() {
-//#endif
-
-
-  kbd_tick.attach_ms(500, cmdFuncHandler);
-}
 }

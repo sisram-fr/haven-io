@@ -99,7 +99,7 @@ Le dépôt contient trois workflows, dans `.github/workflows/` :
 
 | `ci.yml` (*CI*)
 | Chaque envoi de code et chaque *pull request*
-| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 14 tests sur PC, compilation des 3 cartes, construction de la documentation.
+| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 12 tests sur PC, compilation des 3 cartes, construction de la documentation.
 Rien n'est publié.
 
 | `pages.yml` (*Documentation (GitHub Pages)*)

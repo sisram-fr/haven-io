@@ -200,7 +200,7 @@ Ne passez pas à une version plus récente de `espressif32` : à partir de la 7.
 [#tests]
 === Lancer les tests automatiques
 
-Des tests vérifient, sur votre PC et sans carte, les calculs les plus sensibles : chiffrement AES, contrôle (CRC) des trames, signature des commandes 1W et estimation de la position des volets.
+Des tests vérifient, sur votre PC et sans carte, les calculs les plus sensibles : chiffrement AES, signature des commandes 1W et estimation de la position des volets.
 Il faut un compilateur C++ (`g++`) : sous Windows, passez par WSL.
 
 [source,bash]
@@ -209,7 +209,7 @@ sudo apt install g++      # une seule fois
 pio test -e native
 ----
 
-Le résultat attendu se termine par `14 test cases: 14 succeeded`.
+Le résultat attendu se termine par `12 test cases: 12 succeeded`.
 Ces tests tournent aussi automatiquement dans GitHub Actions, avant chaque compilation.
 
 [#interface-web]

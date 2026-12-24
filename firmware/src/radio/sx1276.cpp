@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : code jamais appelé ou en commentaire retiré (calibrate vide, readBurst, preambleDetected, syncedAddress).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -24,9 +25,7 @@
 #if defined(RADIO_SX127X)
 #include <map>
 
-#if defined(ESP8266)
-    #include <TickerUs.h>
-#elif defined(ESP32)
+#if defined(ESP32)
 #define CONFIG_DISABLE_HAL_LOCKS true
 #include "radio/ticker_us.h"
 #include <esp_task_wdt.h>
@@ -149,8 +148,6 @@ void setPreambleLength(uint16_t preambleLen) {
         writeByte(
             REG_SYNCCONFIG,
             RF_SYNCCONFIG_AUTORESTARTRXMODE_WAITPLL_OFF | RF_SYNCCONFIG_PREAMBLEPOLARITY_AA | RF_SYNCCONFIG_SYNC_ON);
-        //0x51); // 0x91); // TODOVERIFY 0x92
-        //RF_SYNCCONFIG_AUTORESTARTRXMODE_WAITPLL_ON | RF_SYNCCONFIG_PREAMBLEPOLARITY_AA | RF_SYNCCONFIG_SYNC_ON);
 
         // Set Sync word to 0xff33 both for rx and tx
         writeByte(REG_SYNCVALUE1, SYNC_BYTE_1);
@@ -174,11 +171,6 @@ void setPreambleLength(uint16_t preambleLen) {
             writeByte(REG_PLLHOP, readByte(REG_PLLHOP) | RF_PLLHOP_FASTHOP_ON);
 
         // ---------------- TX Register init section ----------------
-        // PA boost maximum power
-        // writeByte(REG_PACONFIG, RF_PACONFIG_PASELECT_MASK | RF_PACONFIG_PASELECT_PABOOST);
-        // writeByte(REG_OCP, RF_OCP_TRIM_240_MA); // 0x37); //200mA
-        // writeByte(REG_PADAC, 0x87); // turn 20dBm mode on
-
         // PA Ramp: No Shaping, Ramp up/down 15us
         writeByte(REG_PARAMP, RF_PARAMP_MODULATIONSHAPING_00 | RF_PARAMP_0012_US); //_0015_US); //_0031_US); //
         // Setting Preamble Length
@@ -213,43 +205,6 @@ void setPreambleLength(uint16_t preambleLen) {
         writeByte(REG_PADAC, 0x87); //  RF_PADAC_20DBM_MASK | RF_PADAC_20DBM_ON); // turn 20dBm mode on
     }
 
-/**
- * The `calibrate` function in C++ performs radio calibration by adjusting power levels and setting the
- * frequency band.
- */
-    void calibrate() {
-        // Calibration on this board/chip never completes (IMAGECAL_RUNNING bit stays set).
-        // The radio can still receive FSK packets without image calibration.
-    }
-
-    /*!
-     * Performs the Rx chain calibration for LF and HF bands
-     * \remark Must be called just after the reset so all registers are at their
-     *         default values
-     */
-
-    //     // Save context
-    //     regPaConfigInitVal = readByte( REG_PACONFIG );
-    //     initialFreq = ( double )( ( ( uint32_t )readByte( REG_FRFMSB ) << 16 ) |
-    //                               ( ( uint32_t )readByte( REG_FRFMID ) << 8 ) |
-    //                               ( ( uint32_t )readByte( REG_FRFLSB ) ) ) * ( double )FREQ_STEP;
-
-
-    //     // Launch Rx chain calibration for LF band
-    //     writeByte ( REG_IMAGECAL, ( readByte( REG_IMAGECAL ) & RF_IMAGECAL_IMAGECAL_MASK ) | RF_IMAGECAL_IMAGECAL_START );
-    //     while( ( readByte( REG_IMAGECAL ) & RF_IMAGECAL_IMAGECAL_RUNNING ) == RF_IMAGECAL_IMAGECAL_RUNNING )
-    //     {
-    //     }
-
-    //     // Sets a Frequency in HF band
-
-    //     // Launch Rx chain calibration for HF band
-    //     writeByte ( REG_IMAGECAL, ( readByte( REG_IMAGECAL ) & RF_IMAGECAL_IMAGECAL_MASK ) | RF_IMAGECAL_IMAGECAL_START );
-    //     while( ( readByte( REG_IMAGECAL ) & RF_IMAGECAL_IMAGECAL_RUNNING ) == RF_IMAGECAL_IMAGECAL_RUNNING )
-    //     {
-    //     }
-
-    //     // Restore context
     void IRAM_ATTR setStandby() {
         writeByte(REG_OPMODE, (readByte(REG_OPMODE) & RF_OPMODE_MASK) | RF_OPMODE_STANDBY);
     }
@@ -268,20 +223,10 @@ void setPreambleLength(uint16_t preambleLen) {
         writeByte(REG_SYNCCONFIG, (readByte(REG_SYNCCONFIG) & RF_SYNCCONFIG_SYNCSIZE_MASK) | RF_SYNCCONFIG_SYNCSIZE_3);
         writeByte(REG_OPMODE, (readByte(REG_OPMODE) & RF_OPMODE_MASK) | RF_OPMODE_RECEIVER);
 
-        RxReady;
-        /*
-                // Start Sequencer
-                writeByte(REG_OPMODE, (readByte(REG_OPMODE) & RF_OPMODE_MASK) | RF_OPMODE_RECEIVER);
-                writeByte(REG_SEQCONFIG1, readByte(REG_SEQCONFIG1 | RF_SEQCONFIG1_SEQUENCER_START));
-        */
     }
 
 
-    void readBurst(uint8_t regAddr, uint8_t *buffer, uint8_t size) {
-        for (uint8_t i = 0; i < size; ++i) {
-            buffer[i] = readByte(regAddr + i);
-        }
-    } // Clears FIFO at startup to avoid dirty reads
+    // Clears FIFO at startup to avoid dirty reads
     void clearBuffer() {
         // Taille du buffer FIFO du SX1276
         const uint8_t bufferSize = 64;
@@ -289,7 +234,7 @@ void setPreambleLength(uint16_t preambleLen) {
         // Lire le buffer par paquets de 32 octets
         for (uint8_t i = 0; i < bufferSize; i += 32) {
             uint8_t buffer[32]; // Tableau temporaire pour stocker les octets lus
-            readBytes/*Burst*/(REG_FIFO, buffer, sizeof(buffer)); // Lire 32 octets à la fois
+            readBytes(REG_FIFO, buffer, sizeof(buffer)); // Lire 32 octets à la fois
         }
     }
 
@@ -297,14 +242,6 @@ void setPreambleLength(uint16_t preambleLen) {
         uint16_t flags = readWord(REG_IRQFLAGS1);
         flags &= ~0xFFFF; // Efface tous les drapeaux
         writeWord(REG_IRQFLAGS1, flags);
-    }
-
-    bool IRAM_ATTR preambleDetected() {
-        return readByte(REG_IRQFLAGS1) & RF_IRQFLAGS1_PREAMBLEDETECT;
-    }
-
-    bool IRAM_ATTR syncedAddress() {
-        return readByte(REG_IRQFLAGS1) & RF_IRQFLAGS1_SYNCADDRESSMATCH;
     }
 
     bool IRAM_ATTR dataAvail() {
@@ -387,7 +324,6 @@ void setPreambleLength(uint16_t preambleLen) {
 
         switch (param) {
             case Carrier::Frequency:
-                /*uint32_t FRF = (newFreq * (uint32_t(1) << RADIOLIB_SX127X_DIV_EXPONENT)) / RADIOLIB_SX127X_CRYSTAL_FREQ;*/
                 tmpVal = static_cast<uint32_t>((static_cast<float_t>(value) / FXOSC) * (1 << 19));
                 out[0] = (tmpVal & 0x00ff0000) >> 16;
                 out[1] = (tmpVal & 0x0000ff00) >> 8;

@@ -104,12 +104,12 @@ La clé est l'adresse de la télécommande physique. `devices` liste les descrip
 
 == Fichiers 2W (expérimental)
 
-`Cozy2W.json` et `Other2W.json` décrivent les appareils 2W (passerelle, maître, esclave).
+`Cozy2W.json` garde les radiateurs 2W ajoutés avec `new2W` (livré vide).
+`sysTable.json` garde les appareils qui ont répondu à une découverte (commande `discovered`).
 Cette partie est instable ; voir xref:commandes.adoc#commandes-2w[les commandes 2W].
 
 == Notes pour les développeurs
 
-* Gardez l'option `CONFIG_ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD` *activée* dans `sdkconfig` : les minuteries radio en ont besoin.
 * La vérification de nouvelle version interroge l'API GitHub en HTTPS, avec un certificat racine figé dans `firmware/certs/github-ca.pem`.
 Ne le changez que si la connexion à `api.github.com` échoue : la procédure est décrite dans `firmware/certs/github-ca.md`.
 * Les versions sont publiées automatiquement par GitHub Actions (`.github/workflows/build_and_release.yml`) à chaque tag `v*`.

@@ -200,7 +200,7 @@ Do not move to a newer `espressif32`: from 7.1.0 (Arduino 3.x), the build fails 
 [#tests]
 === Run the automated tests
 
-Tests check, on your PC and without a board, the most sensitive calculations: AES encryption, frame check (CRC), 1W command signature and blind position estimate.
+Tests check, on your PC and without a board, the most sensitive calculations: AES encryption, 1W command signature and blind position estimate.
 You need a C++ compiler (`g++`): on Windows, use WSL.
 
 [source,bash]
@@ -209,7 +209,7 @@ sudo apt install g++      # only once
 pio test -e native
 ----
 
-The expected output ends with `14 test cases: 14 succeeded`.
+The expected output ends with `12 test cases: 12 succeeded`.
 These tests also run automatically in GitHub Actions, before each build.
 
 [#interface-web]

@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON.
+// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -17,10 +18,9 @@
  */
 
 #include "devices/system_table.h"
+#include "core/log_buffer.h"
 #include <LittleFS.h>
 #include <ArduinoJson.h>
-
-#include <utility>
 
 namespace IOHC {
     iohcSystemTable *iohcSystemTable::_iohcSystemTable = nullptr;
@@ -34,41 +34,20 @@ namespace IOHC {
     }
 
     bool iohcSystemTable::addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags) {
-        changed = true;
-        std::string s0 = bytesToHexString(node, 3);
-        auto *tmp = new iohcObject (node, backbone, actuator, manufacturer, flags);
-        bool inserted = _objects.insert_or_assign(s0, tmp).second;
+        const std::string key = bytesToHexString(node, 3);
+        auto *obj = new iohcObject(node, backbone, actuator, manufacturer, flags);
+        auto it = _objects.find(key);
+        const bool inserted = it == _objects.end();
+        if (!inserted) delete it->second;   // avant : l'ancien objet n'était jamais libéré
+        _objects[key] = obj;
+        addLogMessage(String("Discovered: ") + obj->describe().c_str());
         this->save();
         return inserted;
-    }
-
-    bool iohcSystemTable::addObject(iohcObject *obj) {
-        changed = true;
-        std::string s0 = bytesToHexString(reinterpret_cast<uint8_t *>(obj->getNode()), 3);
-        bool inserted = _objects.insert_or_assign(s0, obj).second;
-        this->save();
-        return inserted;
-    }
-
-    bool iohcSystemTable::addObject(std::string node_id, std::string serialized)  {
-        auto *tmp = new iohcObject (std::move(serialized));
-        bool inserted = _objects.insert_or_assign(node_id, tmp).second;
-        this->save();
-        return inserted;
-    }
-
-    bool iohcSystemTable::empty() {
-        return(_objects.empty());
-    }
-
-    uint8_t iohcSystemTable::size() {
-        return(_objects.size());
     }
 
     void iohcSystemTable::clear() {
-        for (auto &kv : _objects) {
-            if (kv.second) delete kv.second;
-        }
+        for (auto &kv : _objects)
+            delete kv.second;
         _objects.clear();
     }
 
@@ -77,25 +56,15 @@ namespace IOHC {
         if (_iohcSystemTable == this) _iohcSystemTable = nullptr;
     }
 
-    inline iohcSystemTable::Objects::iterator iohcSystemTable::begin() {
-        return(_objects.begin());
-    }
-
-    inline iohcSystemTable::Objects::iterator iohcSystemTable::end() {
-        return(_objects.end());
-    }
-
     bool iohcSystemTable::load()  {
-        this->empty();
-        if (LittleFS.exists(IOHC_SYS_TABLE))
-            Serial.printf("Loading systable objects from %s\n", IOHC_SYS_TABLE);
-        else  {
+        if (!LittleFS.exists(IOHC_SYS_TABLE)) {
             Serial.printf("*systable objects not available\n");
             return false;
         }
+        Serial.printf("Loading systable objects from %s\n", IOHC_SYS_TABLE);
 
         fs::File f = LittleFS.open(IOHC_SYS_TABLE, "r", true);
-        /*Dynamic*/JsonDocument doc; //(2048);
+        JsonDocument doc;
         DeserializationError error = deserializeJson(doc, f);
         f.close();
 
@@ -106,45 +75,33 @@ namespace IOHC {
             return false;
         }
 
-        // Iterate through the JSON object
-        for (JsonPair kv : doc.as<JsonObject>())  {
-            const char* key = kv.key().c_str();
-            auto obj = kv.value().as<JsonObject>();
-            for (JsonPair ov : obj)
-                addObject(key, ov.value().as<std::string>());
+        // { "aabbcc": { "values": "<objet en hexadécimal>" }, ... }
+        for (JsonPair kv : doc.as<JsonObject>()) {
+            const char *values = kv.value()["values"] | "";
+            if (!*values) continue;
+            _objects[kv.key().c_str()] = new iohcObject(std::string(values));
         }
         return true;
     }
 
-    bool iohcSystemTable::save(bool force)  {
-        if (!changed && force == false)
-            return false;
-
-        fs::File f = LittleFS.open(IOHC_SYS_TABLE, "a+");
-        /*Dynamic*/JsonDocument doc; //(2048);
-
-        for (auto [fst, snd] : _objects) {
-            auto jobj = doc[fst].to<JsonObject>();
-
-            jobj["values"] = snd->serialize();
-        }
+    bool iohcSystemTable::save()  {
+        // haven-io : "w" (remplacer) ; avant "a+" ajoutait un 2e objet JSON à la suite et cassait le fichier.
+        fs::File f = LittleFS.open(IOHC_SYS_TABLE, "w");
+        if (!f) return false;
+        JsonDocument doc;
+        for (const auto &[key, obj] : _objects)
+            doc[key]["values"] = obj->serialize();
         serializeJson(doc, f);
         f.close();
-        changed = false;
-
         return true;
     }
 
-    void iohcSystemTable::dump1W()  {
-        Serial.printf("********************** 1W sysTable objects ***********************\n");
-        for (auto entry : _objects)
-            entry.second->dump1W();
-        Serial.printf("\n");
-    }
-    void iohcSystemTable::dump2W()  {
-        Serial.printf("********************** 2W sysTable objects ***********************\n");
-        for (auto entry : _objects)
-            entry.second->dump2W();
-        Serial.printf("\n");
+    void iohcSystemTable::dump() const {
+        if (_objects.empty()) {
+            addLogMessage("No device discovered yet (only 2W devices answer a discovery)");
+            return;
+        }
+        for (const auto &kv : _objects)
+            addLogMessage(String(kv.second->describe().c_str()));
     }
 }

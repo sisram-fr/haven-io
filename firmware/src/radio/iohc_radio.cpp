@@ -2,6 +2,8 @@
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : fuite de mémoire corrigée dans sent(), vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : verrou sur la file d'envoi radio,
 // délai de sécurité en émission, mémoire de la tâche de rappel.
+// Modifié par sqidram (2026) pour Haven-io : code jamais compilé ou jamais appelé retiré (radio CC1101, ESP8266, i_preamble, i_payload,
+//   mesures RSSI/SNR/AFC jamais lues, ancienne fonction send en commentaire, send_lock).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -33,7 +35,6 @@ namespace IOHC {
     iohcRadio *iohcRadio::_iohcRadio = nullptr;
     volatile unsigned long iohcRadio::_g_payload_millis = 0L;
     uint8_t iohcRadio::_flags[2] = {0, 0};
-    volatile bool iohcRadio::send_lock = false;
     volatile iohcRadio::RadioState iohcRadio::radioState = iohcRadio::RadioState::IDLE;
     volatile bool iohcRadio::txComplete = false;
 
@@ -84,7 +85,6 @@ namespace IOHC {
             // signals PayloadReady. Use the current radio state to disambiguate
             // without touching SPI from the ISR.
                 iohcRadio::setRadioState(iohcRadio::RadioState::PAYLOAD);
-            //}
         } else if (preamble) {
             iohcRadio::setRadioState(iohcRadio::RadioState::PREAMBLE);
         } else {
@@ -110,7 +110,6 @@ namespace IOHC {
 
     iohcRadio::iohcRadio() {
         Radio::initHardware();
-        Radio::calibrate();
 
         Radio::initRegisters(MAX_FRAME_LEN);
         Radio::setCarrier(Radio::Carrier::Deviation, 19200);
@@ -118,16 +117,10 @@ namespace IOHC {
         Radio::setCarrier(Radio::Carrier::Bandwidth, 250);
         Radio::setCarrier(Radio::Carrier::Modulation, Radio::Modulation::FSK);
 
-        // Attach interrupts to Preamble detected and end of packet sent/received
-        /* TODO this is wrongly named and/or assigned, but work like that*/
+        // Interruptions de la radio : DIO0 (paquet reçu / envoyé) et DIO2.
 #if defined(RADIO_SX127X)
-        //        attachInterrupt(RADIO_PACKET_AVAIL, i_payload, CHANGE); //
-        //        attachInterrupt(RADIO_PREAMBLE_DETECTED, i_preamble, CHANGE); //
-        attachInterrupt(RADIO_DIO0_PIN, handle_interrupt_fromisr, RISING); //CHANGE); //
-        //        attachInterrupt(RADIO_DIO1_PIN, handle_interrupt_fromisr, RISING); // CHANGE); //
-        attachInterrupt(RADIO_DIO2_PIN, handle_interrupt_fromisr, RISING); //CHANGE); //
-#elif defined(CC1101)
-        attachInterrupt(RADIO_PREAMBLE_DETECTED, i_preamble, RISING);
+        attachInterrupt(RADIO_DIO0_PIN, handle_interrupt_fromisr, RISING);
+        attachInterrupt(RADIO_DIO2_PIN, handle_interrupt_fromisr, RISING);
 #endif
 
         callbackQueue = xQueueCreate(20, sizeof(struct Callback *));
@@ -197,7 +190,7 @@ namespace IOHC {
 
 /**
  * The `tickerCounter` function in C++ handles various radio operations based on different conditions
- * and configurations for SX127X and CC1101 radios.
+ * and configurations for the SX127X radio.
  *
  * @param radio The `radio` parameter in the `iohcRadio::tickerCounter` function is a pointer to an
  * instance of the `iohcRadio` class. This pointer is used to access and modify the properties and
@@ -225,7 +218,7 @@ namespace IOHC {
                 return;
             }
             // if in RX mode?
-            radio->receive(false);
+            radio->receive();
             Radio::clearFlags();
             radio->tickCounter = 0;
             radio->preCounter = 0;
@@ -259,44 +252,9 @@ namespace IOHC {
 
         Radio::setCarrier(Radio::Carrier::Frequency, radio->scan_freqs[radio->currentFreqIdx]);
 
-#elif defined(CC1101)
-        if (__g_preamble){
-            radio->receive();
-            radio->tickCounter = 0;
-            radio->preCounter = 0;
-            return;
-        }
-
-        if (radioState != iohcRadio::RadioState::RX)
-            return;
-
-        if ((++radio->tickCounter * SM_GRANULARITY_US) < radio->scanTimeUs)
-            return;
 #endif
     }
 
-    /**
-     * The `send` function in the `iohcRadio` class sends packets stored in a vector with a specified
-     * repeat time.
-     *
-     * @param iohcTx `iohcTx` is a reference to a vector of pointers to `iohcPacket` objects.
-     *
-     * @return If `txMode` is true, the `send` function will return early without executing the rest of the
-     * code inside the function.
-     */
-
-    /**
-    void iohcRadio::send(std::vector<iohcPacket *> &iohcTx) {
-        if (radioState == iohcRadio::RadioState::TX) return;
-
-        packets2send = iohcTx; //std::move(iohcTx); //
-        iohcTx.clear();
-
-        txCounter = 0;
-        setRadioState(iohcRadio::RadioState::TX);
-        Sender.attach_ms(packets2send[txCounter]->repeatTime, packetSender, this);
-    }
-    */
 
 void iohcRadio::queueSend(std::vector<iohcPacket *> &iohcTx) {
     if (iohcTx.empty()) {
@@ -485,7 +443,7 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
  *
  * @return The function `iohcRadio::receive` is returning a boolean value `true`.
  */
-    bool IRAM_ATTR iohcRadio::receive(bool stats = false) {
+    bool IRAM_ATTR iohcRadio::receive() {
         digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
         auto iohc = new iohcPacket;
         iohc->buffer_length = 0;
@@ -494,93 +452,15 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         _g_payload_millis = esp_timer_get_time();
         packetStamp = _g_payload_millis;
 #if defined(RADIO_SX127X)
-        if (stats) {
-            iohc->rssi = static_cast<float>(Radio::readByte(REG_RSSIVALUE)) / -2.0f;
-            int16_t thres = Radio::readByte(REG_RSSITHRESH);
-            iohc->snr = iohc->rssi > thres ? 0 : (thres - iohc->rssi);
-            int16_t f = (uint16_t) Radio::readByte(REG_AFCMSB);
-            f = (f << 8) | (uint16_t) Radio::readByte(REG_AFCLSB);
-            iohc->afc = /*(int32_t)*/f * 61.0;
-        }
-#elif defined(CC1101)
-        __g_preamble = false;
-
-        uint8_t tmprssi=Radio::SPIgetRegValue(REG_RSSI);
-        if (tmprssi>=128)
-            iohc->rssi = (float)((tmprssi-256)/2)-74;
-        else
-            iohc->rssi = (float)(tmprssi/2)-74;
-
-        uint8_t bytesInFIFO = Radio::SPIgetRegValue(REG_RXBYTES, 6, 0);
-        size_t readBytes = 0;
-        uint32_t lastPop = millis();
-#endif
-
-#if defined(RADIO_SX127X)
 
         while (Radio::dataAvail()) {
             iohc->payload.buffer[iohc->buffer_length++] = Radio::readByte(REG_FIFO);
         }
 
-#elif defined(CC1101)
-        uint8_t lenghtFrameCoded = 0xFF;
-        uint8_t tmpBuffer[64]={0x00};
-        while (readBytes < lenghtFrameCoded) {
-            if ( (readBytes>=1) && (lenghtFrameCoded==0xFF) ){ // Obtain frame lenght
-                lenghtFrame = (Radio::reverseByte( ((uint8_t)(tmpBuffer[0]<<4) | (uint8_t)(tmpBuffer[1]>>4)))) & 0b00011111;
-                lenghtFrameCoded = ((lenghtFrame + 2 + 1)*8) + ((lenghtFrame + 2 + 1)*2);   // Calculate Num of bits of encoded frame (add 2 bit per byte)
-                lenghtFrameCoded = ceil((float)lenghtFrameCoded/8);                         // divide by 8 bits per byte and round to up
-                Radio::setPktLenght(lenghtFrameCoded);
-            }
-
-            if (bytesInFIFO == 0) {
-                if (millis() - lastPop > 5) {
-                    // readData was required to read a packet longer than the one received.
-                    break;
-                } else {
-                    delay(1);
-                    bytesInFIFO = Radio::SPIgetRegValue(REG_RXBYTES, 6, 0);
-                    continue;
-                }
-            }
-
-            // read the minimum between "remaining length" and bytesInFifo
-            uint8_t bytesToRead = (((uint8_t)(lenghtFrameCoded - readBytes))<(bytesInFIFO)?((uint8_t)(lenghtFrameCoded - readBytes)):(bytesInFIFO));
-            Radio::SPIreadRegisterBurst(REG_FIFO, bytesToRead, &(tmpBuffer[readBytes]));
-            readBytes += bytesToRead;
-            lastPop = millis();
-
-            // Get how many bytes are left in FIFO.
-            bytesInFIFO = Radio::SPIgetRegValue(REG_RXBYTES, 6, 0);
-        }
-
-
-        frmErr=true;
-        if (lenghtFrameCoded<255){
-            int8_t lenFuncDecodeFrame = Radio::decodeFrame(tmpBuffer, lenghtFrameCoded);
-            if (lenFuncDecodeFrame>0 && lenFuncDecodeFrame<=MAX_FRAME_LEN){
-                if (iohcUtils::radioPacketComputeCrc(tmpBuffer, lenFuncDecodeFrame) == 0 ){
-                    iohc->buffer_length = lenFuncDecodeFrame;
-                    memcpy(iohc->payload.buffer, tmpBuffer, lenFuncDecodeFrame);  // volcamos el resultado al array de origen
-                    frmErr=false;
-                }
-            }
-        }
-
-        // Flush then standby according to RXOFF_MODE (default: RADIOLIB_CC1101_RXOFF_IDLE)
-        if (Radio::SPIgetRegValue(REG_MCSM1, 3, 2) == RF_RXOFF_IDLE) {
-            Radio::SPIsendCommand(CMD_IDLE);                    // set mode to standby
-            Radio::SPIsendCommand(CMD_FLUSH_RX | CMD_READ);     // flush Rx FIFO
-        }
-
-        Radio::SPIsendCommand(CMD_RX);
-        setRadioState(iohcRadio::RadioState::RX);
-
 #endif
 
         // A spurious wakeup (RF noise triggering the preamble detector with
-        // no real payload following, or a CRC/decode failure on the CC1101
-        // path) leaves buffer_length below a valid header size. Drop it
+        // no real payload following) leaves buffer_length below a valid header size. Drop it
         // here instead of logging/dispatching a phantom all-zero packet.
         if (iohc->buffer_length < sizeof(_header)) {
             delete iohc;
@@ -588,7 +468,7 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
             return true;
         }
 
-        iohc->decode(true); //stats);
+        iohc->decode(true);
         addLogMessage(String(iohc->decodeToString(true).c_str()));
 
         if (rxCB && !queueCallback(&rxCB, iohc)) {
@@ -598,31 +478,6 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         return true;
     }
 
-/**
- * The `i_preamble` interrupt handler updates the radio state when a preamble is
- * detected on the current channel.
- */
-    void IRAM_ATTR iohcRadio::i_preamble() {
-#if defined(RADIO_SX127X)
-        bool preamble = digitalRead(RADIO_PREAMBLE_DETECTED);
-#elif defined(CC1101)
-        __g_preamble = true;
-        bool preamble = __g_preamble;
-#endif
-        iohcRadio::setRadioState(preamble ? iohcRadio::RadioState::PREAMBLE : iohcRadio::RadioState::RX);
-    }
-
-/**
- * The `i_payload` interrupt handler reads the payload detection pin and sets
- * the radio state accordingly.
- */
-    void IRAM_ATTR iohcRadio::i_payload() {
-#if defined(RADIO_SX127X)
-        bool payload = digitalRead(RADIO_PACKET_AVAIL);
-        iohcRadio::setRadioState(payload ? iohcRadio::RadioState::PAYLOAD : iohcRadio::RadioState::RX);
-#endif
-    }
-
     const char* iohcRadio::radioStateToString(RadioState state) {
     switch (state) {
         case RadioState::IDLE:     return "IDLE";
@@ -630,8 +485,6 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         case RadioState::TX:       return "TX";
         case RadioState::PREAMBLE: return "PREAMBLE";
         case RadioState::PAYLOAD:  return "PAYLOAD";
-        case RadioState::LOCKED:   return "LOCKED";
-        case RadioState::ERROR:    return "ERROR";
         default:                   return "UNKNOWN";
     }
     }

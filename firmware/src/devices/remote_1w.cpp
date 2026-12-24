@@ -1,6 +1,7 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : cmd() découpée en petites fonctions communes (paquet, séquence, signature 1W), vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : option « répéter si pas de réponse » appliquée à l'envoi.
+// Modifié par sqidram (2026) pour Haven-io : champ lock (jamais lu) et variable inutilisée retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -111,7 +112,7 @@ namespace IOHC {
         packet->payload.packet.header.CtrlByte2.asByte = 0;
         packet->payload.packet.header.CtrlByte2.asStruct.LPM = 1;
         // Broadcast Target
-        uint16_t bcast = (typn << 6) + 0b111111; 
+        uint16_t bcast = (typn << 6) + 0b111111;
         packet->payload.packet.header.target[0] = 0x00;
         packet->payload.packet.header.target[1] = bcast >> 8;
         packet->payload.packet.header.target[2] = bcast & 0x00ff;
@@ -119,8 +120,7 @@ namespace IOHC {
         packet->frequency = CHANNEL2;
         packet->repeatTime = 40; //40ms
         packet->repeat = 4;
-        packet->lock = false;
-        
+
     }
 
     // ---- haven-io : aides pour construire et envoyer un paquet 1W ----
@@ -471,9 +471,9 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
         }
 
         fs::File f = LittleFS.open(IOHC_1W_REMOTE, "r");
-        JsonDocument doc; 
+        JsonDocument doc;
 
-        DeserializationError error = deserializeJson(doc, f); 
+        DeserializationError error = deserializeJson(doc, f);
 
         if (error) {
             Serial.print("Failed to parse JSON: ");
@@ -516,7 +516,7 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
             for (auto && i : jarr) {
                 r.type.push_back(i.as<uint8_t>());
             }
-                       
+
 
             r.manufacturer = jobj["manufacturer_id"].as<uint8_t>();
             r.description = jobj["description"].as<std::string>();
@@ -594,12 +594,10 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
             btmp[0] = r.sequence >> 8;
 
             jobj["sequence"] = bytesToHexString(btmp, sizeof(btmp));
-            
+
             auto jarr = jobj["type"].to<JsonArray>();
-            for (uint8_t i : r.type) {
-                bool added = jarr.add(i);
-                // else
-                }
+            for (uint8_t i : r.type)
+                jarr.add(i);
 
             jobj["manufacturer_id"] = r.manufacturer;
             jobj["description"] = r.description;

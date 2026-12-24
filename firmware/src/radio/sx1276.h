@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : déclarations de fonctions retirées (calibrate, preambleDetected, syncedAddress).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -20,9 +21,7 @@
 
 #include "radio/sx1276_regs_fsk.h"
 
-#if defined(ESP8266)
-
-#elif defined(ESP32)
+#if defined(ESP32)
     #include "mbedtls/aes.h"        // AES functions
 #endif
 
@@ -76,15 +75,12 @@ namespace Radio {
 
     void initHardware();
     void initRegisters(uint8_t maxPayloadLength);
-    void calibrate();
     void setStandby();
     void setTx();
     void setRx();
     void setPreambleLength(uint16_t preambleLen);
     void clearBuffer();
     void clearFlags();
-    bool preambleDetected();
-    bool syncedAddress();
     bool dataAvail();
     bool crcOk();
     uint8_t readByte(uint8_t regAddr);

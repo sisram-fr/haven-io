@@ -1,6 +1,8 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON ; arguments de printf en trop retirés ; scanMode vise l'adresse donnée, résultat de scanDump dans le Journal web.
+// Modifié par sqidram (2026) pour Haven-io : plus d'adresse en dur (carte : gatewayAddress ; appareil visé : donné dans la commande) ;
+//   discover2A (rejeu d'une trame enregistrée chez l'auteur d'origine), fake0, ack et Other2W.json (jamais utilisés) retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -18,50 +20,47 @@
  */
 
 #include "devices/other_2w.h"
-#include <LittleFS.h>
-#include <ArduinoJson.h>
 #include "protocol/iohc_crypto.h"
-#include <string>
 #include "radio/iohc_radio.h"
-#include <vector>
-#include "devices/iohc_device.h"
-#include <numeric>
 #include "core/log_buffer.h"
+#include <string>
+#include <vector>
 
 namespace IOHC {
     iohcOtherDevice2W *iohcOtherDevice2W::_iohcOtherDevice2W = nullptr;
 
-    iohcOtherDevice2W::iohcOtherDevice2W() = default;
+    iohcOtherDevice2W::iohcOtherDevice2W() {
+        gatewayAddress(gateway);
+    }
 
     iohcOtherDevice2W *iohcOtherDevice2W::getInstance() {
         if (!_iohcOtherDevice2W) {
             _iohcOtherDevice2W = new iohcOtherDevice2W();
-            _iohcOtherDevice2W->load();
+            _iohcOtherDevice2W->_radioInstance = iohcRadio::getInstance();
             _iohcOtherDevice2W->initializeValid();
         }
         return _iohcOtherDevice2W;
     }
 
-    address fake_gateway = {0xba, 0x11, 0xad};
+    // Adresse de diffusion de la norme io-homecontrol (tous les appareils 2W).
+    static const address kBroadcast = {0x00, 0xFF, 0xFB};
 
-    void iohcOtherDevice2W::forgePacket(iohcPacket *packet, const std::vector<uint8_t> &toSend, size_t typn = 0) {
+    void iohcOtherDevice2W::forgePacket(iohcPacket *packet, const std::vector<uint8_t> &toSend, size_t typn) {
         digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
         IOHC::relStamp = esp_timer_get_time();
 
+        packet->payload.packet.header.CtrlByte1.asByte = 0;
         packet->payload.packet.header.CtrlByte1.asStruct.MsgLen = sizeof(_header) - 1;
+        packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
 
-        packet->payload.packet.header.cmd = 0x2A; //0x28; //typn;
-        // Common Flags
-        packet->payload.packet.header.CtrlByte1.asStruct.EndFrame = 0;
+        packet->payload.packet.header.cmd = SEND_DISCOVER_REMOTE_0x2A;
         packet->payload.packet.header.CtrlByte2.asByte = 0;
         packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
-        packet->payload.packet.header.CtrlByte2.asStruct.LPM = 0;
 
-        // Broadcast Target
-        u_int16_t bcast = typn;
+        // Cible de groupe 0x0000xx (xx = typn) ; les commandes qui visent un appareil la remplacent.
         packet->payload.packet.header.target[0] = 0x00;
-        packet->payload.packet.header.target[1] = bcast >> 8;
-        packet->payload.packet.header.target[2] = bcast & 0x00ff;
+        packet->payload.packet.header.target[1] = typn >> 8;
+        packet->payload.packet.header.target[2] = typn & 0xff;
 
         packet->payload.packet.header.CtrlByte1.asByte += toSend.size();
         memcpy(packet->payload.buffer + 9, toSend.data(), toSend.size());
@@ -70,64 +69,52 @@ namespace IOHC {
         packet->frequency = CHANNEL2;
         packet->repeatTime = 50;
         packet->repeat = 0;
-        packet->lock = false;
+    }
+
+    // Lit l'adresse (6 chiffres hexadécimaux) donnée en argument n° index ; message dans le Journal sinon.
+    static bool readAddress(Tokens *data, size_t index, address out, const char *usage) {
+        if (!data || data->size() <= index || hexStringToBytes(data->at(index), out) != sizeof(address)) {
+            addLogMessage(String("Usage: ") + usage);
+            return false;
+        }
+        return true;
     }
 
     void iohcOtherDevice2W::cmd(Other2WButton cmd, Tokens *data) {
-        if (!_radioInstance) {
-            Serial.println("NO RADIO INSTANCE");
-            _radioInstance = iohcRadio::getInstance();
-        }
-
-        // Emulates device button press
         switch (cmd) {
             case Other2WButton::discovery: {
-                int bec = 0;
-
+                // Demande 0x2A envoyée à chaque adresse de groupe 0x000000 à 0x0000FE.
                 std::vector<iohcPacket *> packets2send;
-                for (int j = 0; j < 255; j++) {
+                for (size_t group = 0; group < 255; group++) {
                     auto *packet = new iohcPacket;
-                    packets2send.push_back(packet);
-
-                    std::string discovery = "d430477706ba11ad31"; //28"; //"2b578ebc37334d6e2f50a4dfa9";
-                    std::vector<uint8_t> toSend = {};
-                    packet->buffer_length = hexStringToBytes(
-                        discovery, packet/*[j]*/->payload.buffer);
-                    forgePacket(packet/*[j]*//*->payload.buffer[4]*/, toSend, bec);
-                    bec += 0x01;
+                    forgePacket(packet, {}, group);
+                    memcpy(packet->payload.packet.header.source, gateway, 3);
                     packet->repeatTime = 250; // Slow down discovery loop
+                    packets2send.push_back(packet);
                 }
-
                 digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
                 _radioInstance->send(packets2send);
                 break;
             }
             case Other2WButton::getName: {
-
-                std::vector<uint8_t> toSend = {}; // {0x0C, 0x60, 0x01, 0xFF};
-
-
-                int value = std::stol(data->at(1).c_str(), nullptr, 16);
-                address target;
-                target[0] = static_cast<uint8_t>(value >> 16);
-                target[1] = static_cast<uint8_t>(value >> 8);
-                target[2] = static_cast<uint8_t>(value);
+                address target{};
+                if (!readAddress(data, 1, target, "getName <address>")) return;
 
                 auto *packet = new iohcPacket;
-                forgePacket(packet, toSend, 0);
+                forgePacket(packet, {}, 0);
                 packet->payload.packet.header.cmd = SEND_GET_NAME_0x50;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, fake_gateway, 3);
+                memcpy(packet->payload.packet.header.source, gateway, 3);
                 memcpy(packet->payload.packet.header.target, target, 3);
-
 
                 digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
                 _radioInstance->send(packet);
                 break;
             }
             case Other2WButton::custom: {
+                // Essaie chaque code ACEI valide (commande 0x00) sur l'appareil donné.
+                address target{};
+                if (!readAddress(data, 1, target, "custom <address>")) return;
+
                 std::vector<uint8_t> toSend = {0x01, 0x47, 0xc8, 0x00, 0x00, 0x00};
                 std::vector<iohcPacket *> packets2send;
                 for (int acei = 0; acei < 256; acei++) {
@@ -136,212 +123,62 @@ namespace IOHC {
                     // Only other ACEI are valids, other give answer: 0xFE 0x58
                     if (!ACEI.asStruct.isvalid || ACEI.asStruct.service != 0) continue;
 
-                    toSend[1] = acei; //custom;
-
-                    address from = {0x08, 0x42, 0xe3}; //data->at(1).c_str(); //
-                    address to = {0xda, 0x2e, 0xe6}; //
-                    address to_1 = {0x05, 0x4e, 0x17}; //{0x31, 0x58, 0x24}; //
+                    toSend[1] = acei;
 
                     auto *packet = new iohcPacket;
-                    packets2send.push_back(packet);
-                    forgePacket(packet, toSend);
-
-                    packet->payload.packet.header.cmd = 0x00; //SEND_WRITE_PRIVATE_0x20;
-                    memorizeOther2W.memorizedData = toSend;
-                    memorizeOther2W.memorizedCmd = 0x00; //SEND_WRITE_PRIVATE_0x20;
-
-                    packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
+                    forgePacket(packet, toSend, 0);
+                    packet->payload.packet.header.cmd = 0x00;
                     packet->payload.packet.header.CtrlByte2.asStruct.LPM = 1;
-                    packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
-
-                    memcpy(packet->payload.packet.header.source, from/*gateway*/, 3);
-                    memcpy(packet->payload.packet.header.target, to_1, 3);
-
-                    packet->delayed = 250; // Give enough time for the answer
+                    memcpy(packet->payload.packet.header.source, gateway, 3);
+                    memcpy(packet->payload.packet.header.target, target, 3);
+                    packets2send.push_back(packet);
                 }
+                memorizeOther2W.memorizedData = toSend;
+                memorizeOther2W.memorizedCmd = 0x00;
                 digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
                 _radioInstance->send(packets2send);
                 break;
             }
             case Other2WButton::custom60: {
-                std::vector<uint8_t> toSend = {0x0C, 0x60, 0x01, 0xFF};
-                const char *dat = data->at(1).c_str();
-
-                int custom = std::stoi(data->at(1));
-
-                toSend[3] = custom; //custom;
+                // Écriture privée 0x60 avec une valeur (0 à 255) sur l'appareil donné.
+                address target{};
+                if (!readAddress(data, 1, target, "custom60 <address> <value 0-255>")) return;
+                if (data->size() < 3) {
+                    addLogMessage("Usage: custom60 <address> <value 0-255>");
+                    return;
+                }
+                const std::vector<uint8_t> toSend = {0x0C, 0x60, 0x01,
+                    static_cast<uint8_t>(strtoul(data->at(2).c_str(), nullptr, 10))};
 
                 auto *packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
+                forgePacket(packet, toSend, 0);
                 packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
+                memcpy(packet->payload.packet.header.source, gateway, 3);
+                memcpy(packet->payload.packet.header.target, target, 3);
                 memorizeOther2W.memorizedData = toSend;
                 memorizeOther2W.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
 
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-
-                memcpy(packet->payload.packet.header.source, gateway/*master_from*/, 3);
-                memcpy(packet->payload.packet.header.target, master_to/*slave_to*/, 3);
-
-                packet->delayed = 250;
                 digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
                 _radioInstance->send(packet);
                 break;
             }
             case Other2WButton::discover28: {
-                std::vector<uint8_t> toSend = {};
-
-                address broadcast = {0x00, 0xFF, 0xFB}; //{0x02, 0x02, 0xFB}; //data->at(1).c_str();
-                size_t i = 0;
+                // Demande de découverte 0x28 envoyée 10 fois à l'adresse de diffusion.
                 std::vector<iohcPacket *> packets2send;
-                for (i = 0; i < 10; i++) {
+                for (size_t i = 0; i < 10; i++) {
                     auto *packet = new iohcPacket;
-                    packets2send.push_back(packet);
-                    forgePacket(packet, toSend);
-
+                    forgePacket(packet, {}, 0);
                     packet->payload.packet.header.cmd = iohcDevice::SEND_DISCOVER_0x28;
-                    memorizeOther2W.memorizedData = toSend;
-                    memorizeOther2W.memorizedCmd = iohcDevice::SEND_DISCOVER_0x28;
-
-                    packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
                     packet->payload.packet.header.CtrlByte1.asStruct.EndFrame = 1;
-
                     packet->payload.packet.header.CtrlByte2.asStruct.LPM = 1;
-                    packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
-
                     memcpy(packet->payload.packet.header.source, gateway, 3);
-                    memcpy(packet->payload.packet.header.target, broadcast, 3);
-
-                    packet->delayed = 250; // Give enough time for the answer
-                }
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packets2send);
-                break;
-            }
-            case Other2WButton::discover2A: {
-                //(20) 2W S 1 E 1 [LPM]    FROM EF3712 TO 00003B CMD 2A +0.000         DATA(12)  a0b438d25f27286fedd2ad1f
-                // 00003b 5cd68f 2a  9332d618de2a0fa6250e2c7e
-                //                std::vector<uint8_t>  toSend = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x10, 0x11, 0x12};
-
-                address broadcast_1 = {0x00, 0xFF, 0xFB}; //data->at(1).c_str();
-                address broadcast_2 = {0x00, 0x0d, 0x3b};
-
-                address from = {0x08, 0x42, 0xe3};
-                address real = {0x5c, 0xd6, 0x8f};
-                address realcopy = { 0xEF,0x37,0x12};
-               
-                address broadcast_3b = {0x00, 0x00, 0x3b};
-                address broadcast_3f = {0x00, 0x00, 0x3f};
-
-                std::vector<iohcPacket *> packets2send;
-                for (size_t i = 0; i < 2; i++) {
-                    auto *packet = new iohcPacket;
+                    memcpy(packet->payload.packet.header.target, kBroadcast, 3);
                     packets2send.push_back(packet);
-
-                    if (i > 20) {
-                        std::vector<uint8_t> toSend = {0x00};
-                        forgePacket(packet, toSend);
-                        packet->payload.packet.header.cmd = iohcDevice::SEND_UNKNOWN_0x2E;
-                        memcpy(packet->payload.packet.header.target, broadcast_3f, 3);
-                    }
-                    if (i <= 20) {
-                        std::vector<uint8_t> toSend = {};
-                        forgePacket(packet, toSend);
-                        packet->payload.packet.header.cmd = iohcDevice::SEND_DISCOVER_0x28;
-                        memcpy(packet->payload.packet.header.target, broadcast_3b, 3);
-                    }
-                    if (i <= 10) {
-                        std::vector<uint8_t> toSend = {
-                            0x93, 0x32, 0xd6, 0x18, 0xde, 0x2a, 0x0f, 0xa6, 0x25, 0x0e, 0x2c, 0x7e
-                        };
-                        std::vector<uint8_t> toSend2 = {
-                            0xa0, 0xb4, 0x38, 0xd2, 0x5f, 0x27, 0x28, 0x6f, 0xed, 0xd2, 0xad, 0x1f
-                        };
-                        forgePacket(packet, toSend2);
-                        packet->payload.packet.header.cmd = iohcDevice::SEND_DISCOVER_REMOTE_0x2A;
-                        memcpy(packet->payload.packet.header.target, broadcast_3b, 3);
-                    }
-
-
-                    packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-                    packet->payload.packet.header.CtrlByte1.asStruct.EndFrame = 1;
-
-                    packet->payload.packet.header.CtrlByte2.asStruct.LPM = 1;
-                    packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
-
-                    memcpy(packet->payload.packet.header.source, /*from*/realcopy/*gateway*/, 3);
-
-                    packet->delayed = 250; // Give enough time for the answer
-                    packet->repeatTime = 250; // Slow down discover loop
                 }
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-
-                _radioInstance->send(packets2send);
-
-                break;
-            }
-            case Other2WButton::fake0: {
-                /*std::vector<uint8_t>*/
-                std::vector<uint8_t> toSend = {0x03, 0xe7, 0x32, 0x00, 0x00, 0x00};
-                //{0x03, 0x00, 0x00}; //  Not good for Cmd 0x01 Answer FE 0x10
-
-                address gateway = {0xba, 0x11, 0xad}; //{0x08, 0x42, 0xe3};
-                address from = {0x08, 0x42, 0xe3}; //data->at(1).c_str(); //
-
-                // Those are the local reals discovered device, can be huge, and must but put in 2W.json
-                address guessed[15] = {
-                    {0x2D, 0xBE, 0x8D}, {0xDA, 0x2E, 0xE6}, {0x31, 0x58, 0x24}, {0x20, 0xE5, 0x2E}, {0x14, 0xe0, 0x0e},
-                    {0x05, 0x4E, 0x17}, {0x1C, 0x68, 0x58}, {0x90, 0x4c, 0x09}, {0xfe, 0x90, 0xee}, {0x41, 0x56, 0x84},
-                    {0x08, 0x42, 0xe3},
-                    {0x47, 0x77, 0x06}, {0x48, 0x79, 0x02}, {0x8C, 0xCB, 0x30}, {0x8C, 0xCB, 0x31}
-                };
-
-                size_t i = 0;
-                std::vector<iohcPacket *> packets2send;
-                for (i = 0; i < 15; i++) {
-                    auto *packet = new iohcPacket;
-                    packets2send.push_back(packet);
-                    forgePacket(packet, toSend);
-
-                    packet->payload.packet.header.cmd = 0x00;
-                    memorizeOther2W.memorizedData = toSend;
-                    memorizeOther2W.memorizedCmd = 0x00;
-                    IOHC::lastSendCmd = 0x00;
-
-                    packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                    packet->payload.packet.header.CtrlByte2.asStruct.LPM = 1;
-
-                    memcpy(packet->payload.packet.header.source, from/*gateway*/, 3);
-                    memcpy(packet->payload.packet.header.target, guessed[i], 3);
-
-                    packet->delayed = 250; // Give enough time for the answer
-                    packet->repeatTime = 250; // Slow down discover loop
-                }
+                memorizeOther2W.memorizedData = {};
+                memorizeOther2W.memorizedCmd = iohcDevice::SEND_DISCOVER_0x28;
                 digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
                 _radioInstance->send(packets2send);
-
-                break;
-            }
-            case Other2WButton::ack: {
-                std::vector<uint8_t> toSend = {};
-
-                auto *packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_KEY_TRANSFERT_ACK_0x33;
-                memorizeOther2W.memorizedCmd = iohcDevice::SEND_KEY_TRANSFERT_ACK_0x33;
-                memorizeOther2W.memorizedData = toSend;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, master_from, 3);
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
                 break;
             }
             case Other2WButton::checkCmd: {
@@ -351,7 +188,6 @@ namespace IOHC {
                     0x17, 0x18, 0x19, 0x20, 0x21
                 };
                 uint8_t specacei[] = {0x01, 0xe7, 0x00, 0x00, 0x00, 0x00};
-                // haven-io : adresses d'essai de l'auteur d'origine retirées (variables jamais utilisées).
 
                 uint8_t counter = 0;
                 std::vector<iohcPacket *> packets2send;
@@ -394,7 +230,7 @@ namespace IOHC {
 
                         auto *packet = new iohcPacket;
                         packets2send.push_back(packet);
-                        forgePacket(packet, toSend);
+                        forgePacket(packet, toSend, 0);
                         packet->payload.packet.header.cmd = command.first;
                         memorizeOther2W.memorizedCmd = packet->payload.packet.header.cmd;
 
@@ -403,11 +239,10 @@ namespace IOHC {
                         packet->payload.packet.header.CtrlByte2.asStruct.LPM = 1;
                         packet->payload.packet.header.CtrlByte2.asStruct.Prio = 1;
 
-                        memcpy(packet->payload.packet.header.source, gateway/*from*//*gateway*/, 3);
-                        memcpy(packet->payload.packet.header.target, scanTarget, 3); // haven-io : avant master_to (adresse en dur)
+                        memcpy(packet->payload.packet.header.source, gateway, 3);
+                        memcpy(packet->payload.packet.header.target, scanTarget, 3);
 
                         packet->repeatTime = 250; // Slow down discover loop
-                        packet->delayed = 250;   // Give enough time for the answer
                     }
                     toSend.clear();
                 }
@@ -418,9 +253,7 @@ namespace IOHC {
 
                 break;
             }
-            default: break;
         } // switch (cmd)
-        //        save(); // Save Other associated devices
     }
 
     /* Initialise all valids commands for scanMode(checkCmd), other arent implemented in 2W devices
@@ -428,11 +261,7 @@ namespace IOHC {
      50 51 - 52(16) 53 - 54 55 - 56 57 - 60(21) .. - 64(2) 65 - 6e(9) fe - 6f(9) .. - 71 72 - 73(3) .. - 80 81 - 82(21) .. - 84  85 - 86 87 - 88 89 - 8a(18) 8c - 8b(1) 8c - 8e .. - 90 91 - 92(16) 93 - 94 95 - 96(12) 97 - 98 99
     */
     void iohcOtherDevice2W::initializeValid() {
-        size_t validKey = 0;
-        auto valid = std::vector<uint8_t>(255);
-        std::iota(valid.begin(), valid.end(), 0);
-
-        valid = {
+        const std::vector<uint8_t> valid = {
             0x00, 0x01, 0x03, 0x0a, 0x0c, 0x19, 0x1e, 0x20, 0x23, 0x28, 0x2a, 0x2c, 0x2e, 0x31, 0x32, 0x36, 0x38, 0x39,
             0x3c, 0x46, 0x48, 0x4a, 0x4b,
             0x50, 0x52, 0x54, 0x56, 0x60, 0x64, 0x6e, 0x6f, 0x71, 0x73, 0x80, 0x82, 0x84, 0x86, 0x88, 0x8a, 0x8b, 0x8e,
@@ -441,7 +270,8 @@ namespace IOHC {
             0x02, 0x0b, 0x0e, 0x14, 0x16, 0x25, 0x30, 0x34, 0x3a, 0x3d, 0x58
         };
 
-        for (int key: valid) {
+        mapValid.clear();
+        for (uint8_t key: valid) {
             mapValid[key] = 0;
         }
     }
@@ -483,65 +313,5 @@ namespace IOHC {
         if (!line.empty()) emit(line);
 
         emit(std::to_string(answered) + " of " + std::to_string(count) + " commands answered");
-    }
-
-    bool iohcOtherDevice2W::load() {
-        _radioInstance = iohcRadio::getInstance();
-        if (LittleFS.exists(OTHER_2W_FILE))
-            Serial.printf("Loading Other 2W devices settings from %s\n", OTHER_2W_FILE);
-        else {
-            Serial.printf("*2W Other devices not available\n");
-            return false;
-        }
-
-        fs::File f = LittleFS.open(OTHER_2W_FILE, "r", true);
-        JsonDocument doc;
-        DeserializationError error = deserializeJson(doc, f);
-        f.close();
-
-        // haven-io : ne pas continuer avec un fichier abîmé (repris de djbenbe, commit caf99c7)
-        if (error) {
-            Serial.print("Failed to parse JSON: ");
-            Serial.println(error.c_str());
-            return false;
-        }
-
-        // Iterate through the JSON object
-        for (JsonPair kv: doc.as<JsonObject>()) {
-            hexStringToBytes(kv.key().c_str(), _node);
-            auto jobj = kv.value().as<JsonObject>();
-            hexStringToBytes(jobj["dst"].as<const char *>(), _dst);
-
-
-
-            //     // Iterate through the JSON array
-
-        }
-
-        return true;
-    }
-
-    /**
-     * @brief
-     *
-     * @return true
-     * @return false
-     */
-    bool iohcOtherDevice2W::save() {
-        fs::File f = LittleFS.open(OTHER_2W_FILE, "w");
-
-        JsonDocument doc;
-
-        std::string key = bytesToHexString(_node, sizeof(_node));
-        JsonObject jobj = doc[key.c_str()].to<JsonObject>();
-        jobj["dst"] = _dst;
-
-
-        //            else
-
-        serializeJsonPretty/*serializeJson*/(doc, f);
-        f.close();
-
-        return true;
     }
 }

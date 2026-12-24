@@ -97,19 +97,27 @@ These commands are for "two-way" devices (heaters, Sauter, Atlantic, Thermor wat
 
 WARNING: This part is *unstable*. Use it for testing only.
 
+Each board has its own 2W address, taken from its MAC address: `list2W` shows it.
+Known heaters are kept in `Cozy2W.json`. A heater command without an address goes to all these heaters; with an address, to that one only.
+Results are shown in the *Log*.
+
 [cols="2,3",options="header"]
 |===
 | Command | Effect
 
-| `powerOn` | Retrieve paired devices
-| `setTemp <7.0-28.0>` | Set the temperature (`0` = read the current temperature)
-| `setMode <auto\|prog\|manual\|off>` | Set the mode (`FF` = read the current mode)
-| `setPresence <on\|off>` | Presence
-| `setWindow <open\|close>` | Window open / closed
-| `midnight`, `associate` | Synchronise paired devices
-| `discovery` | Send a radio discovery
-| `getName` | Read a device's name
-| `scanMode <address>`, `scanDump` | Test which commands a 2W device accepts, then show the result in the *Log*
+| `new2W <address> <name>` | Add (or rename) a heater
+| `del2W <address>` | Remove a heater
+| `list2W` | List the heaters and the board's 2W address
+| `powerOn [address]` | Retrieve paired devices
+| `setTemp <7.0-28.0> [address]` | Set the temperature (`0` = read the current temperature)
+| `setMode <auto\|prog\|manual\|off> [address]` | Set the mode (other value = read the current mode)
+| `setPresence <on\|off> [address]` | Presence
+| `setWindow <open\|close> [address]` | Window open / closed
+| `midnight [address]`, `associate [address]` | Synchronise paired devices
+| `discovery`, `discover28` | Send a radio discovery (only 2W devices answer)
+| `discovered` | Show the devices that answered a discovery
+| `getName <address>` | Read a device's name
+| `scanMode <address>`, `scanDump` | Test which commands a 2W device accepts, then show the result
 | `pairMode` | 2W pairing mode
-| `custom`, `custom60` | Test unknown commands
+| `custom <address>`, `custom60 <address> <value>` | Test unknown commands on a device
 |===

@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -34,24 +35,17 @@ namespace IOHC {
         address     backbone;
     };
 
+    /// Appareil qui a répondu à une découverte (trame 0x2B).
     class iohcObject {
         public:
-            iohcObject();
-            ~iohcObject();
             iohcObject(const address node, const address backbone, const uint8_t actuator[2], uint8_t manufacturer, uint8_t flags);
             explicit iohcObject(std::string serialized);
 
-            address *getNode();
-            address *getBackbone();
-            std::tuple<uint16_t, uint8_t> getTypeSub();
-            std::string serialize();
-            void dump1W();
-            void dump2W();
-        protected:
+            std::string serialize() const;
+            std::string describe() const;   // une ligne lisible pour le Journal
 
         private:
             iohcObject_t object{};
-            char man_id[MAX_MANUFACTURER][15] = {"VELUX", "Somfy", "Honeywell", "Hörmann", "ASSA ABLOY", "Niko", "WINDOW MASTER", "Renson", "CIAT", "Secuyou", "OVERKIZ", "Atlantic Group", "Other"};
     };
 }
 #endif

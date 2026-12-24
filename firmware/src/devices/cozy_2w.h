@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : plus d'adresse en dur (carte : gatewayAddress ; radiateurs : Cozy2W.json, ajoutés par new2W).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -18,19 +19,17 @@
 #ifndef COZY_2W_DEVICE_H
 #define COZY_2W_DEVICE_H
 
+#include <array>
 #include <string>
+#include <vector>
 #include "radio/iohc_radio.h"
 #include "devices/iohc_device.h"
-#include <map>
-#include <vector>
 #include "core/tokens.h"
 
 #define COZY_2W_FILE  "/Cozy2W.json"
 
 namespace IOHC {
-    /// The `enum class DeviceButton` is defining an enumeration type with different button commands that can be used for a specific device.
-    /// Each of the identifiers within the enumeration represents a specific button command that can be sent to the device.
-    /// This enumeration provides a convenient way to refer to these commands using descriptive names rather than raw integer values.
+    /// Commandes envoyées aux radiateurs 2W (Atlantic, Sauter, Thermor…).
     enum class DeviceButton {
         powerOn,
         setTemp,
@@ -48,39 +47,32 @@ namespace IOHC {
 
         Memorize memorizeSend; //2W only
 
-        // Put that in json
-        address gateway/*[3]*/ = {0xba, 0x11, 0xad};
-        address master_from/*[3]*/ = {0x47, 0x77, 0x06}; // It's the new heater kitchen Address From
-        address master_to/*[3]*/ = {0x48, 0x79, 0x02}; // It's the new heater kitchen Address To
-        address slave_from/*[3]*/ = {0x8C, 0xCB, 0x30}; // It's the new heater kitchen Address From
-        address slave_to/*[3]*/ = {0x8C, 0xCB, 0x31}; // It's the new heater kitchen Address To
+        address gateway{}; // adresse de la carte (iohcDevice::gatewayAddress)
 
-        typedef std::array<uint8_t, 3> Address;
-        std::vector<Address> addresses = {
-            Address{0x48, 0x79, 0x02}, //Master_to
-            Address{0x8C, 0xCB, 0x31}, //Slave_to
-            // Address{0x47, 0x77, 0x06},
-            // Address{0x8C, 0xCB, 0x30},
-            // Address{0xba, 0x11, 0xad},
-        };
-
-        bool verbosity = true;
-
-        bool isFake(address nodeSrc, address nodeDst) override;
+        // La trame vient de la carte ou lui est adressée.
+        bool involvesGateway(const address nodeSrc, const address nodeDst) const;
         void cmd(DeviceButton cmd, Tokens *data);
-        bool load() override;
-        bool save() override;
+        bool load();
+        bool save();
+
+        // Radiateurs connus (Cozy2W.json) : commandes new2W, del2W, list2W.
+        bool addDevice(const address node, const std::string &name);
+        bool removeDevice(const address node);
+        void listDevices() const;
+
         static void forgePacket(iohcPacket *packet, const std::vector<uint8_t> &vector);
 
     private:
         iohcCozyDevice2W();
         static iohcCozyDevice2W *_iohcCozyDevice2W;
 
-    protected:
+        typedef std::array<uint8_t, 3> Address;
+        std::vector<Address> targets(Tokens *data, size_t argIndex) const;
+        void sendTo(const std::vector<Address> &to, uint8_t command, const std::vector<uint8_t> &toSend,
+                    bool endFrame = false);
+
         struct device {
             address _node{};
-            address _dst{};
-            std::string _type;
             std::string _description;
         };
 

@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io : renommage et retrait des services du projet d'origine.
+// Modifié par sqidram (2026) pour Haven-io : fonctions d'horodatage jamais appelées retirées (le serveur date les messages à l'arrivée).
 #include "network/syslog_client.h"
 #include "user_config.h"   // provides SYSLOG, syslog_server, syslog_port
 
@@ -22,8 +23,6 @@
 #define SYSLOG_APP DEVICE_HOSTNAME   // haven-io : nom du programme vu par rsyslog (%PROGRAMNAME%)
 #endif
 
-// Define SYSLOG_RFC5424 to send RFC5424 instead of RFC3164
-// #define SYSLOG_RFC5424
 
 namespace {
     WiFiUDP      syslogUdp;
@@ -71,28 +70,6 @@ namespace {
 
         configLoaded = true;
     }
-
-#ifndef SYSLOG_RFC5424
-    // RFC3164 timestamp: "Jan  2 15:04:05" (local time)
-    String rfc3164Timestamp() {
-        time_t now = time(nullptr);
-        struct tm tmnow;
-        localtime_r(&now, &tmnow);
-        char buf[32];
-        strftime(buf, sizeof(buf), "%b %e %T", &tmnow);
-        return String(buf);
-    }
-#else
-    // RFC5424 timestamp: "YYYY-MM-DDTHH:MM:SSZ" (UTC)
-    String iso8601UTC() {
-        time_t now = time(nullptr);
-        struct tm tmnow;
-        gmtime_r(&now, &tmnow);
-        char buf[32];
-        strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tmnow);
-        return String(buf);
-    }
-#endif
 
     String currentHostIdent() {
         const char *h = WiFi.getHostname();

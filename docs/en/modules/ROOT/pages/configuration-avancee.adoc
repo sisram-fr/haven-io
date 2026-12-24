@@ -104,12 +104,12 @@ The key is the physical remote's address. `devices` lists the descriptions of th
 
 == 2W files (experimental)
 
-`Cozy2W.json` and `Other2W.json` describe 2W devices (gateway, master, slave).
+`Cozy2W.json` keeps the 2W heaters added with `new2W` (shipped empty).
+`sysTable.json` keeps the devices that answered a discovery (`discovered` command).
 This part is unstable; see xref:commandes.adoc#commandes-2w[the 2W commands].
 
 == Notes for developers
 
-* Keep the `CONFIG_ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD` option *enabled* in `sdkconfig`: the radio timers need it.
 * The new-version check queries the GitHub API over HTTPS, with a root certificate pinned in `firmware/certs/github-ca.pem`.
 Only change it if the connection to `api.github.com` fails: the procedure is in `firmware/certs/github-ca.md`.
 * Versions are published automatically by GitHub Actions (`.github/workflows/build_and_release.yml`) on each `v*` tag.

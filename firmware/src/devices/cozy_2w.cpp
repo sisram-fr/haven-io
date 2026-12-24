@@ -1,6 +1,8 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : vérification des erreurs de lecture JSON.
+// Modifié par sqidram (2026) pour Haven-io : plus d'adresse en dur : radiateur visé donné dans la commande ou lu dans Cozy2W.json ;
+//   ajout/retrait/liste des radiateurs ; envoi commun (sendTo) ; vérification des arguments.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -20,13 +22,16 @@
 #include "devices/cozy_2w.h"
 #include <LittleFS.h>
 #include "protocol/iohc_crypto.h"
+#include "core/log_buffer.h"
 #include <ArduinoJson.h>
-#include <numeric>
+#include <algorithm>
 
 namespace IOHC {
     iohcCozyDevice2W *iohcCozyDevice2W::_iohcCozyDevice2W = nullptr;
 
-    iohcCozyDevice2W::iohcCozyDevice2W() = default;
+    iohcCozyDevice2W::iohcCozyDevice2W() {
+        gatewayAddress(gateway);
+    }
 
     iohcCozyDevice2W *iohcCozyDevice2W::getInstance() {
         if (!_iohcCozyDevice2W) {
@@ -60,20 +65,54 @@ namespace IOHC {
         packet->frequency = CHANNEL2;
         packet->repeatTime = 25;
         packet->repeat = 0;
-        packet->lock = false;
     }
 
-    /**
-    * @brief Checks if this cozy our fake gateway. This is used to detect if we have an IOCHA device that is in charge of the IOCHA and should be woken up.
-    * @param nodeSrc The source node address of the IOCHA.
-    * @param nodeDst The destination node address of the IOCHA.
-    * @return true if this device is a fake false otherwise. Note that this device is not a fake
-    */
-    bool iohcCozyDevice2W::isFake(address nodeSrc, address nodeDst) {
-        this->Fake = false;
-        // Fake to ensure that the node is in the same node src and dst.
-        if (!memcmp(this->gateway, nodeSrc, 3) || !memcmp(this->gateway, nodeDst, 3)) { this->Fake = true; }
-        return this->Fake;
+    bool iohcCozyDevice2W::involvesGateway(const address nodeSrc, const address nodeDst) const {
+        return !memcmp(gateway, nodeSrc, 3) || !memcmp(gateway, nodeDst, 3);
+    }
+
+    // Radiateurs visés : l'adresse donnée en argument n° argIndex, sinon tous ceux de Cozy2W.json.
+    std::vector<iohcCozyDevice2W::Address> iohcCozyDevice2W::targets(Tokens *data, size_t argIndex) const {
+        std::vector<Address> out;
+        if (data && data->size() > argIndex) {
+            Address a{};
+            if (hexStringToBytes(data->at(argIndex), a.data()) != a.size()) {
+                addLogMessage(String("Invalid 2W address: ") + data->at(argIndex).c_str());
+                return out;
+            }
+            out.push_back(a);
+            return out;
+        }
+        for (const auto &d: devices) {
+            Address a{};
+            memcpy(a.data(), d._node, a.size());
+            out.push_back(a);
+        }
+        if (out.empty())
+            addLogMessage("No 2W device known: add one with new2W <address> <name>");
+        return out;
+    }
+
+    // Envoie la même commande à chaque radiateur visé, l'un après l'autre.
+    void iohcCozyDevice2W::sendTo(const std::vector<Address> &to, uint8_t command,
+                                  const std::vector<uint8_t> &toSend, bool endFrame) {
+        if (to.empty()) return;
+
+        std::vector<iohcPacket *> packets2send;
+        for (const auto &target: to) {
+            auto *packet = new iohcPacket;
+            forgePacket(packet, toSend);
+            packet->payload.packet.header.cmd = command;
+            packet->payload.packet.header.CtrlByte1.asStruct.EndFrame = endFrame;
+            memcpy(packet->payload.packet.header.source, gateway, 3);
+            memcpy(packet->payload.packet.header.target, target.data(), 3);
+            packets2send.push_back(packet);
+        }
+        memorizeSend.memorizedCmd = command;
+        memorizeSend.memorizedData = toSend;
+
+        digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+        _radioInstance->send(packets2send);
     }
 
     /// Emulates device button press
@@ -82,190 +121,97 @@ namespace IOHC {
             Serial.println("NO RADIO INSTANCE");
             _radioInstance = IOHC::iohcRadio::getInstance();
         }
+        // Commandes avec une valeur : elle est obligatoire (avant : plantage si elle manquait).
+        const bool needsValue = cmd == DeviceButton::setTemp || cmd == DeviceButton::setMode ||
+                                cmd == DeviceButton::setPresence || cmd == DeviceButton::setWindow;
+        if (needsValue && (!data || data->size() < 2)) {
+            addLogMessage("Missing value, see the command list (help)");
+            return;
+        }
+        // Argument de l'adresse : après la valeur s'il y en a une.
+        const size_t addressArg = needsValue ? 2 : 1;
+        const uint8_t writePrivate = iohcDevice::SEND_WRITE_PRIVATE_0x20;
 
         switch (cmd) {
-            case DeviceButton::associate: {
-                std::vector<uint8_t> toSend = {};
-
-                auto* packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_ASK_CHALLENGE_0x31;
-                memorizeSend.memorizedData = toSend;
-                memorizeSend.memorizedCmd = iohcDevice::SEND_ASK_CHALLENGE_0x31;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-                packet->payload.packet.header.CtrlByte1.asStruct.EndFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, master_to, 3);
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
+            case DeviceButton::associate:
+                sendTo(targets(data, addressArg), iohcDevice::SEND_ASK_CHALLENGE_0x31, {}, true);
                 break;
-            }
-            case DeviceButton::powerOn: {
-                std::vector<uint8_t> toSend = {0x0C, 0x60, 0x01, 0x2C};
-
-                auto* packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                memorizeSend.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                memorizeSend.memorizedData = toSend;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, master_to, 3);
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
-
+            case DeviceButton::powerOn:
+                sendTo(targets(data, addressArg), writePrivate, {0x0C, 0x60, 0x01, 0x2C});
                 break;
-            }
             case DeviceButton::setTemp: {
-                std::vector<uint8_t> toSend = {0x0C, 0x61, 0x01, 0x03, 0xFF, 0x00};
-
-                int temp = 10 * std::stof(data->at(1));
-                toSend[4] = temp;
-
-                int addr = 0;
-                if (data->size() == 2) addr = 0;
-                else addr = std::stoi(data->at(2));
-
-                auto* packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                memorizeSend.memorizedData = toSend;
-                memorizeSend.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, addresses.at(addr).data()/* 0 Master_to*/, 3);
-
-                packet->delayed = 50;
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
-
+                const float temp = strtof(data->at(1).c_str(), nullptr);
+                if (temp < 0.0f || temp > 28.0f) {
+                    addLogMessage("Temperature: 7.0 to 28.0 (0 = read the current one)");
+                    return;
+                }
+                const auto value = static_cast<uint8_t>(static_cast<int>(10 * temp));   // comme l'original : octet bas
+                sendTo(targets(data, addressArg), writePrivate, {0x0C, 0x61, 0x01, 0x03, value, 0x00});
                 break;
             }
             case DeviceButton::setMode: {
-                std::vector<uint8_t> toSend = {0x0C, 0x61, 0x01, 0x00, 0xFF};
-
                 const char *dat = data->at(1).c_str();
-                if (strcasecmp(dat, "auto") == 0) toSend[4] = 0x00;
-                if (strcasecmp(dat, "manual") == 0) toSend[4] = 0x01;
-                if (strcasecmp(dat, "prog") == 0) toSend[4] = 0x02;
-                if (strcasecmp(dat, "off") == 0) toSend[4] = 0x04; // TODO if mode off, disable setPresence
-
-
-                size_t dest = 0;
-
-                std::vector<iohcPacket *> packets2send;
-                for (const auto &addr: addresses) {
-                    auto* packet = new iohcPacket;
-                    packets2send.push_back(packet);
-                    forgePacket(packet, toSend);
-
-                    packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                    memorizeSend.memorizedData = toSend;
-                    memorizeSend.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-
-                    packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-                    memcpy(packet->payload.packet.header.source, gateway, 3);
-                    memcpy(packet->payload.packet.header.target,
-                           addresses.at(dest/*addr*/).data()/* 0 Master_to*/, 3);
-
-                    dest++;
-                }
-                packets2send[1]->delayed = 250;
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-
-                _radioInstance->send(packets2send);
-
+                uint8_t mode = 0xFF;   // FF : lire le mode actuel
+                if (strcasecmp(dat, "auto") == 0) mode = 0x00;
+                if (strcasecmp(dat, "manual") == 0) mode = 0x01;
+                if (strcasecmp(dat, "prog") == 0) mode = 0x02;
+                if (strcasecmp(dat, "off") == 0) mode = 0x04;
+                sendTo(targets(data, addressArg), writePrivate, {0x0C, 0x61, 0x01, 0x00, mode});
                 break;
             }
             case DeviceButton::setPresence: {
-                std::vector<uint8_t> toSend = {0x0C, 0x61, 0x01, 0x10, 0xFF};
-
                 const char *dat = data->at(1).c_str();
-                if (strcasecmp(dat, "on") == 0) toSend[4] = 0x01;
-                if (strcasecmp(dat, "off") == 0) toSend[4] = 0x00;
-
-                auto* packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                memorizeSend.memorizedData = toSend;
-                memorizeSend.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, master_to, 3);
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
+                uint8_t presence = 0xFF;
+                if (strcasecmp(dat, "on") == 0) presence = 0x01;
+                if (strcasecmp(dat, "off") == 0) presence = 0x00;
+                sendTo(targets(data, addressArg), writePrivate, {0x0C, 0x61, 0x01, 0x10, presence});
                 break;
             }
             case DeviceButton::setWindow: {
-                std::vector<uint8_t> toSend = {0x0C, 0x61, 0x01, 0x0E, 0xFF};
-
                 const char *dat = data->at(1).c_str();
-                if (strcasecmp(dat, "open") == 0) toSend[4] = 0x01;
-                if (strcasecmp(dat, "close") == 0) toSend[4] = 0x00;
-
-                int addr = 0;
-                if (data->size() == 2) addr = 0;
-                else addr = std::stoi(data->at(2));
-
-                auto* packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                memorizeSend.memorizedData = toSend;
-                memorizeSend.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, addresses.at(addr).data()/* 0 Master_to*/, 3);
-
-                packet->delayed = 50;
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
+                uint8_t window = 0xFF;
+                if (strcasecmp(dat, "open") == 0) window = 0x01;
+                if (strcasecmp(dat, "close") == 0) window = 0x00;
+                sendTo(targets(data, addressArg), writePrivate, {0x0C, 0x61, 0x01, 0x0E, window});
                 break;
             }
-            case DeviceButton::midnight: {
-                std::vector<uint8_t> toSend = {0x0c, 0x60, 0x01, 0x30};
-
-                auto *packet = new iohcPacket;
-                forgePacket(packet, toSend);
-
-                packet->payload.packet.header.cmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-                memorizeSend.memorizedData = toSend;
-                memorizeSend.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
-
-                packet->payload.packet.header.CtrlByte1.asStruct.StartFrame = 1;
-
-                memcpy(packet->payload.packet.header.source, gateway, 3);
-                memcpy(packet->payload.packet.header.target, master_to, 3);
-
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-                _radioInstance->send(packet);
-
+            case DeviceButton::midnight:
+                sendTo(targets(data, addressArg), writePrivate, {0x0c, 0x60, 0x01, 0x30});
                 break;
-            }
-
-            default: break;
-        } // switch (cmd)
+        }
         IOHC::packetStamp = esp_timer_get_time();
-        //        save(); // Save Cozy associated devices
+    }
+
+    bool iohcCozyDevice2W::addDevice(const address node, const std::string &name) {
+        auto it = std::find_if(devices.begin(), devices.end(),
+                               [&](const device &d) { return !memcmp(d._node, node, 3); });
+        if (it != devices.end()) {
+            it->_description = name;
+        } else {
+            device d;
+            memcpy(d._node, node, 3);
+            d._description = name;
+            devices.push_back(d);
+        }
+        return save();
+    }
+
+    bool iohcCozyDevice2W::removeDevice(const address node) {
+        auto it = std::remove_if(devices.begin(), devices.end(),
+                                 [&](const device &d) { return !memcmp(d._node, node, 3); });
+        if (it == devices.end()) return false;
+        devices.erase(it, devices.end());
+        return save();
+    }
+
+    void iohcCozyDevice2W::listDevices() const {
+        addLogMessage(String("Gateway 2W address: ") + bytesToHexString(gateway, 3).c_str());
+        if (devices.empty()) {
+            addLogMessage("No 2W device known");
+            return;
+        }
+        for (const auto &d: devices)
+            addLogMessage(String(bytesToHexString(d._node, 3).c_str()) + ": " + d._description.c_str());
     }
 
     /**
@@ -274,13 +220,11 @@ namespace IOHC {
     */
     bool iohcCozyDevice2W::load() {
         _radioInstance = iohcRadio::getInstance();
-        // Load Cozy 2W device settings from file
-        if (LittleFS.exists(COZY_2W_FILE))
-            Serial.printf("Loading Cozy 2W devices settings from %s\n", COZY_2W_FILE);
-        else {
+        if (!LittleFS.exists(COZY_2W_FILE)) {
             Serial.printf("*2W Cozy devices not available\n");
             return false;
         }
+        Serial.printf("Loading Cozy 2W devices settings from %s\n", COZY_2W_FILE);
 
         fs::File f = LittleFS.open(COZY_2W_FILE, "r", true);
         JsonDocument doc;
@@ -294,45 +238,28 @@ namespace IOHC {
             return false;
         }
 
-        // Iterate through the JSON object
+        // { "aabbcc": { "description": "Salon" }, ... }
         for (JsonPair kv: doc.as<JsonObject>()) {
             device d;
-            hexStringToBytes(kv.key().c_str(), d._node);
-            auto jobj = kv.value().as<JsonObject>();
-            d._type = jobj["type"].as<std::string>();
-            d._description = jobj["description"].as<std::string>();
-            hexStringToBytes(jobj["dst"].as<const char *>(), d._dst);
-            //     // Iterate through the JSON array
+            if (hexStringToBytes(kv.key().c_str(), d._node) != sizeof(d._node)) continue;
+            d._description = kv.value()["description"] | "";
             devices.push_back(d);
         }
-        Serial.printf("Loaded %d x 2W devices\n", devices.size()); // _type.size());
+        Serial.printf("Loaded %d x 2W devices\n", devices.size());
 
         return true;
     }
 
-    /**
-     * @brief
-     *
-     * @return true
-     * @return false
-     */
     bool iohcCozyDevice2W::save() {
         fs::File f = LittleFS.open(COZY_2W_FILE, "w");
+        if (!f) return false;
 
         JsonDocument doc;
-
         for (const auto &d: devices) {
             std::string key = bytesToHexString(d._node, sizeof(d._node));
-            JsonObject jobj = doc[key.c_str()].to<JsonObject>();
-            jobj["dst"] = bytesToHexString(d._dst, sizeof d._dst);
-            jobj["type"] = d._type;
-            jobj["description"] = d._description;
-
-
-
-            //            else
+            doc[key.c_str()]["description"] = d._description;
         }
-        serializeJsonPretty/*serializeJson*/(doc, f);
+        serializeJsonPretty(doc, f);
         f.close();
 
         return true;

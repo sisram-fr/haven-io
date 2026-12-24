@@ -1,6 +1,8 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : réception des trames découpée en petites fonctions (msgRcvd), vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : fuseau horaire et raison du démarrage dans le journal.
+// Modifié par sqidram (2026) pour Haven-io : plus d'adresse ni de nom en dur dans les réponses 2W (adresse de la carte, GATEWAY_NAME) ;
+//   msgArchive, txUserBuffer et déclarations jamais utilisées retirées ; champs de trame jamais lus (delayed, lock) retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -49,10 +51,6 @@
 #include "network/web_server.h"
 #endif
 #include "LittleFS.h"
-//#include <WiFi.h> // Assuming WiFi is used and initialized elsewhere or will be here.
-
-
-#include "user_config.h"
 #include "display/oled.h"
 
 
@@ -61,9 +59,6 @@ extern "C" {
 #include "freertos/task.h"
 }
 
-void txUserBuffer(Tokens *cmd);
-void testKey();
-void scanDump();
 bool publishMsg(IOHC::iohcPacket *iohc);
 bool msgRcvd(IOHC::iohcPacket *iohc);
 
@@ -74,16 +69,10 @@ static bool publishTxMsg(IOHC::iohcPacket *iohc) {
 #endif
     return publishMsg(iohc);
 }
-bool msgArchive(IOHC::iohcPacket *iohc);
-
-
 
 uint8_t keyCap[16] = {};
 
 IOHC::iohcRadio *radioInstance;
-IOHC::iohcPacket *radioPackets[IOHC_INBOUND_MAX_PACKETS];
-
-uint8_t nextPacket = 0;
 
 IOHC::iohcSystemTable *sysTable;
 IOHC::iohcRemote1W *remote1W;
@@ -145,7 +134,6 @@ void setup() {
 
     // Mount LittleFS filesystem
 #if defined(ESP32)
-    // LittleFS.begin(); // Original call, replaced by new init below
     if(!LittleFS.begin()){
         Serial.println("An Error has occurred while mounting LittleFS");
         // Handle error appropriately, maybe by halting or indicating failure
@@ -160,16 +148,13 @@ void setup() {
     remote1W = IOHC::iohcRemote1W::getInstance();
 
     radioInstance = IOHC::iohcRadio::getInstance();
-    radioInstance->start(kNumScanFrequencies, frequencies, 0, msgRcvd,
-                         publishTxMsg); //msgArchive); //, msgRcvd);
+    radioInstance->start(kNumScanFrequencies, frequencies, 0, msgRcvd, publishTxMsg);
 
     sysTable = IOHC::iohcSystemTable::getInstance();
 
     cozyDevice2W = IOHC::iohcCozyDevice2W::getInstance();
     otherDevice2W = IOHC::iohcOtherDevice2W::getInstance();
     remoteMap = IOHC::iohcRemoteMap::getInstance();
-
-    //   AES_init_ctx(&ctx, transfert_key); // PreInit AES for cozy (1W use original version) TODO
 
     Cmd::createCommands();
 
@@ -187,16 +172,7 @@ void setup() {
 }
 
 /**
- * The function `forgePacket` modifies a given `iohcPacket` structure with specific values and
- * settings.
- * 
- * @param packet The `packet` parameter is a pointer to an `iohcPacket` struct.
- * @param toSend The `vector` parameter in the `forgePacket` function is a `std::vector<uint8_t>` type,
- * which is a standard C++ container that stores a sequence of elements of type `uint8_t` (unsigned
- * 8-bit integer). In this function, the size of the `
- */
-/**
-* @brief Creates a iohcPacket with the given data to send. 
+* @brief Creates a iohcPacket with the given data to send.
 * @param packet * The packet you want to forge
 * @param toSend The data that will be added to the packet
 */
@@ -219,7 +195,6 @@ void IRAM_ATTR forgePacket(iohcPacket* packet, const std::vector<uint8_t> &toSen
     packet->frequency = CHANNEL2;
     packet->repeatTime = 25;
     packet->repeat = 0;
-    packet->lock = false;
 }
 
 // ---- haven-io : réception d'une trame radio ----
@@ -263,19 +238,19 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             printf("2W Pairing Asked\n");
             if (!Cmd::pairMode) break;
 
-            // 0x0b OverKiz 0x0c Atlantic
-            std::vector<uint8_t> toSend = {0xff, 0xc0, 0xba, 0x11, 0xad, 0x0b, 0xcc, 0x00, 0x00};
+            // Réponse : ff c0, adresse de la carte, fabricant (0x0b OverKiz, 0x0c Atlantic), cc 00 00
+            const uint8_t *gw = cozyDevice2W->gateway;
+            std::vector<uint8_t> toSend = {0xff, 0xc0, gw[0], gw[1], gw[2], 0x0b, 0xcc, 0x00, 0x00};
 
             auto* packet = new iohcPacket;
             forgePacket(packet, toSend);
 
             packet->payload.packet.header.cmd = IOHC::iohcDevice::SEND_DISCOVER_ANSWER_0x29;
- 
+
             /* Swap */
             memcpy(packet->payload.packet.header.source, cozyDevice2W->gateway, 3);
             memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
 
-            packet->delayed = 250;
             packet->repeat = 0;
 
             digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
@@ -295,8 +270,7 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
 
             printf("Sending SEND_DISCOVER_ACTUATOR_0x2C \n");
 
-            // std::vector<uint8_t> toSend = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06}; // 38
-            std::vector<uint8_t> toSend = {}; // SEND_DISCOVER_ACTUATOR_0x2C
+            std::vector<uint8_t> toSend = {};
 
             auto* packet = new iohcPacket;
             forgePacket(packet, toSend);
@@ -334,7 +308,6 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             memcpy(packet->payload.packet.header.source, iohc->payload.packet.header.target, 3);
             memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
 
-            packet->delayed = 250;
             packet->repeat = 0;
 
             radioInstance->send(packet);
@@ -411,7 +384,7 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
         }
         case iohcDevice::RECEIVED_CHALLENGE_REQUEST_0x3C: {
             // Answer only to our gateway, not to others devices
-            if (cozyDevice2W->isFake(iohc->payload.packet.header.source, iohc->payload.packet.header.target)) {
+            if (cozyDevice2W->involvesGateway(iohc->payload.packet.header.source, iohc->payload.packet.header.target)) {
                 AES_init_ctx(&ctx, transfert_key);
 
                 // IVdata is the challenge with commandId put on start
@@ -527,11 +500,12 @@ static void handleActuatorCommand(IOHC::iohcPacket *iohc) {
 static void handleNameExchange(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case iohcDevice::RECEIVED_GET_NAME_0x50: {
-            if (cozyDevice2W->isFake(iohc->payload.packet.header.source, iohc->payload.packet.header.target)) {
-            // MY_GATEWAY 4d595f47415445574159
-            std::vector<uint8_t> toSend = {0x4d, 0x59, 0x5f, 0x47, 0x41, 0x54, 0x45, 0x57, 0x41, 0x59};
+            if (cozyDevice2W->involvesGateway(iohc->payload.packet.header.source, iohc->payload.packet.header.target)) {
+            // Nom de la passerelle (GATEWAY_NAME, 16 caractères au plus) ; avant « MY_GATEWAY » en dur.
+            const char *name = GATEWAY_NAME;
+            std::vector<uint8_t> toSend(name, name + std::min<size_t>(strlen(name), 16));
             toSend.resize(16);
-            
+
             auto* packet = new iohcPacket;
 
             forgePacket(packet, toSend);
@@ -542,7 +516,6 @@ static void handleNameExchange(IOHC::iohcPacket *iohc) {
             memcpy(packet->payload.packet.header.source, cozyDevice2W->gateway, 3);
             memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
 
-            packet->delayed = 50;
             packet->repeat = 0;
 
             radioInstance->send(packet);
@@ -615,7 +588,6 @@ static void handle1WLearning(IOHC::iohcPacket *iohc) {
             if (keyCap[0] == 0) break;
             uint8_t hmac[16];
             std::vector<uint8_t> frame(&iohc->payload.packet.header.cmd, &iohc->payload.packet.header.cmd + 2);
-            // frame = {0x39, 0x00}; //
             iohcCrypto::create_1W_hmac(hmac, iohc->payload.packet.msg.p0x39.sequence, keyCap, frame);
             printf("MAC: ");
             for (uint8_t idx = 0; idx < 6; idx++)
@@ -689,11 +661,11 @@ bool msgRcvd(IOHC::iohcPacket *iohc) {
 /**
  * The function creates a JSON message from an `iohcPacket` object and publishes it using
  * MQTT if enabled.
- * 
+ *
  * @param iohc The `iohc` parameter is a pointer to an object of type `IOHC::iohcPacket`. The function
  * `publishMsg` takes this pointer as input and processes the data within the `iohc` object to create a
  * JSON message and publish it using MQTT if the conditions are met.
- * 
+ *
  * @return The function `publishMsg` is returning `false`.
  */
 bool publishMsg(IOHC::iohcPacket *iohc) {
@@ -737,81 +709,6 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
     return false;
 }
 
-/**
- * @deprecated
- * The function copies data from one `iohcPacket` object to another and stores it in an
- * array, returning true if successful and false if there are not enough buffers available.
- * 
- * @param iohc The `iohc` parameter in the `msgArchive` function is a pointer to an object of type
- * `IOHC::iohcPacket`. This object contains information such as buffer length, frequency, RSSI
- * (Received Signal Strength Indication), and payload data. The function `msgArchive` is
- * 
- * @return The function `msgArchive` returns a boolean value - `true` if the operation is successful
- * and `false` if there is a failure condition detected during the execution of the function.
- */
-bool msgArchive(IOHC::iohcPacket *iohc) {
-    if (radioPackets[nextPacket]) {
-        delete radioPackets[nextPacket];
-        radioPackets[nextPacket] = nullptr;
-    }
-    radioPackets[nextPacket] = new IOHC::iohcPacket;
-    if (!radioPackets[nextPacket]) {
-        Serial.printf("*** Malloc failed!\n");
-        return false;
-    }
-
-    radioPackets[nextPacket]->buffer_length = iohc->buffer_length;
-    radioPackets[nextPacket]->frequency = iohc->frequency;
-    radioPackets[nextPacket]->rssi = iohc->rssi;
-
-    for (uint8_t i = 0; i < iohc->buffer_length; i++)
-        radioPackets[nextPacket]->payload.buffer[i] = iohc->payload.buffer[i];
-
-    nextPacket += 1;
-    Serial.printf("-> %d\r", nextPacket);
-    if (nextPacket >= IOHC_INBOUND_MAX_PACKETS) {
-        nextPacket = IOHC_INBOUND_MAX_PACKETS - 1;
-        Serial.printf("*** Not enough buffers available. Please erase current ones\n");
-        return false;
-    }
-
-    return true;
-}
-
-/**
- * @deprecated
- * The function `txUserBuffer` sends a packet using a radio instance based on the input command and
- * frequency.
- * 
- * @param cmd The `cmd` parameter is a pointer to a `Tokens` object. It seems like the `Tokens` class
- * has a method `size()` that returns the size of the object, and an `at()` method that retrieves a
- * specific element at a given index. The function `txUserBuffer`
- * 
- * @return In the provided code snippet, the `txUserBuffer` function returns `void`, which means it
- * does not return any value. Instead, it performs certain operations and then exits the function
- * without returning any specific value.
- */
-void txUserBuffer(Tokens *cmd) {
-    if (cmd->size() < 2) {
-        Serial.printf("No packet to be sent!\n");
-        return;
-    }
-    digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-    auto *packet = new iohcPacket;
-
-    if (cmd->size() == 3)
-        packet->frequency = frequencies[atoi(cmd->at(2).c_str()) - 1];
-    else
-        packet->frequency = 0;
-
-    packet->buffer_length = hexStringToBytes(cmd->at(1), packet->payload.buffer);
-    packet->repeatTime = 35;
-    packet->repeat = 1;
-
-    radioInstance->send(packet);
-    digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
-}
-
 void loop() {
-    loopWebServer(); // For ESPAsyncWebServer, this is typically not needed.
+    loopWebServer();
 }

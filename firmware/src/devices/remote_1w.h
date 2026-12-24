@@ -74,8 +74,8 @@ namespace IOHC {
 
         void cmd(RemoteButton cmd, Tokens* data);
         void handleRemoteAction(RemoteButton cmd, const std::string &description);
-        bool load() override;
-        bool save() override;
+        bool load();
+        bool save();
 
         static void forgePacket(iohcPacket* packet, uint16_t typn);
 

@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -25,10 +26,8 @@
 #define IOHC_SYS_TABLE  "/sysTable.json"
 
 /*
-    Singleton class to implement the System Object Table.
-    System Object Table tracks all managed devices with their base info
-
-    At this time this is only a container.
+    Table des appareils qui ont répondu à une découverte radio (trame 0x2B),
+    gardée dans /sysTable.json. Commande « discovered » pour l'afficher.
 */
 namespace IOHC {
     class iohcSystemTable {
@@ -37,30 +36,18 @@ namespace IOHC {
 
             static iohcSystemTable *getInstance();
             virtual ~iohcSystemTable();
-            
-            bool addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags);
-            bool addObject(iohcObject *obj);
-            bool addObject(std::string key, std::string serialized);
 
-            bool empty();
-            uint8_t size();
-            void clear();
-            inline Objects::iterator begin();
-            inline Objects::iterator end();
-            bool save(bool force = false);
-            void dump1W();
-            void dump2W();
+            bool addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags);
+            void dump() const;   // dans le Journal
 
         private:
             iohcSystemTable();
             bool load();
-            bool changed = false;
+            bool save();
+            void clear();
 
             static iohcSystemTable *_iohcSystemTable;
             Objects _objects;
-
-        protected:
-
     };
 }
 #endif

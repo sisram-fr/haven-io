@@ -1,6 +1,7 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
-// Modifié par sqidram (2026) pour Haven-io : adresse testée par scanMode (scanTarget).
+// Modifié par sqidram (2026) pour Haven-io : adresse testée par scanMode (scanTarget) ; plus d'adresse en dur ;
+//   discover2A, fake0, ack, pairMode et Other2W.json (jamais utilisés) retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -20,30 +21,20 @@
 #ifndef OTHER_2W_DEVICE_H
 #define OTHER_2W_DEVICE_H
 
+#include <map>
 #include <string>
 #include <vector>
 #include "devices/iohc_device.h"
 #include "core/tokens.h"
 
-#define OTHER_2W_FILE  "/Other2W.json"
-
-/*
-    Singleton class with a full implementation of a COZYTOUCH/KIZBOX/CONEXOON controller
-    The type of the controller can be managed changing related value within its profile file (Cozy2W.json)
-    Type can be multiple, as it would be for KLI310, KLI312 and KLI313
-    Also, the address and private key can be configured within the same json file.
-*/
 namespace IOHC {
+    /// Commandes d'essai pour les appareils 2W (découverte, nom, scan des commandes).
     enum class Other2WButton {
         discovery,
         getName,
         custom,
         custom60,
         discover28,
-        discover2A,
-        fake0,
-        ack,
-        pairMode,
         checkCmd,
     };
 
@@ -52,19 +43,12 @@ namespace IOHC {
         static iohcOtherDevice2W *getInstance();
         ~iohcOtherDevice2W() override = default;
 
-        // Put that in json
-        address gateway/*[3]*/ = {0xba, 0x11, 0xad};
-        address master_from/*[3]*/ = {0x47, 0x77, 0x06}; // It's the new heater kitchen Address From
-        address master_to/*[3]*/ = {0x48, 0x79, 0x02}; // It's the new heater kitchen Address To
-        address slave_from/*[3]*/ = {0x8C, 0xCB, 0x30}; // It's the new heater kitchen Address From
-        address slave_to/*[3]*/ = {0x8C, 0xCB, 0x31}; // It's the new heater kitchen Address To
-        address scanTarget{}; // haven-io : appareil testé par scanMode (donné dans la commande)
+        address gateway{};    // adresse de la carte (iohcDevice::gatewayAddress)
+        address scanTarget{}; // appareil testé par scanMode (donné dans la commande)
 
         Memorize memorizeOther2W; //2W only
 
         void cmd(Other2WButton cmd, Tokens *data);
-        bool load() override;
-        bool save() override;
         void initializeValid();
         void scanDump();
         std::map<uint8_t, int> mapValid;
@@ -74,12 +58,6 @@ namespace IOHC {
     private:
         iohcOtherDevice2W();
         static iohcOtherDevice2W *_iohcOtherDevice2W;
-
-    protected:
-        address _node{};
-        address _dst{};
-        std::string _type;
-
     };
 }
 #endif

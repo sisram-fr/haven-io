@@ -1,6 +1,7 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : formats printf corrigés, contrôle du numéro de fabricant.
 // Modifié par sqidram (2026) pour Haven-io : corrections et nettoyage ; lecture d'un objet enregistré protégée contre un texte trop long.
+// Modifié par sqidram (2026) pour Haven-io : appareils découverts affichés dans le Journal (commande discovered) ; fichier réécrit au lieu d'être complété (JSON cassé) ; fonctions jamais utilisées retirées.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -18,22 +19,21 @@
  */
 
 #include <cstring>
+#include <cstdio>
 #include "devices/iohc_object.h"
 
 #include <utility>
 
 namespace IOHC {
-    iohcObject::iohcObject() = default;
-    iohcObject::~iohcObject() = default;
+    static const char *const kManufacturers[MAX_MANUFACTURER] = {
+        "VELUX", "Somfy", "Honeywell", "Hörmann", "ASSA ABLOY", "Niko", "WINDOW MASTER", "Renson", "CIAT",
+        "Secuyou", "OVERKIZ", "Atlantic Group", "Other"
+    };
 
     iohcObject::iohcObject(const address node, const address backbone, const uint8_t actuator[2], uint8_t manufacturer, uint8_t flags) {
-        for (uint8_t i=0; i<3; i++) {
-            object.node[i] = node[i];
-            object.backbone[i] = backbone[i];
-            if (i<2)
-                object.actuator[i] = actuator[i];
-        }
-
+        memcpy(object.node, node, sizeof(object.node));
+        memcpy(object.backbone, backbone, sizeof(object.backbone));
+        memcpy(object.actuator, actuator, sizeof(object.actuator));
         object.flags = flags;
         object.io_manufacturer = manufacturer;
     }
@@ -47,32 +47,23 @@ namespace IOHC {
         hexStringToBytes(std::move(serialized), eval);
         memcpy(&object, eval, sizeof(object));
     }
-    
-    address* iohcObject::getNode() {
-        return reinterpret_cast<address*>(object.node); // ((address *)object.node);
+
+    std::string iohcObject::serialize() const {
+        return bytesToHexString(object.node, sizeof(iohcObject_t));
     }
 
-    address *iohcObject::getBackbone() {
-        return reinterpret_cast<address*>(object.backbone); // ((address *)object.backbone);
-    }
-
-    std::tuple<uint16_t, uint8_t> iohcObject::getTypeSub() {
-        return std::make_tuple(((object.actuator[0]<<8) + (object.actuator[1]))>>6, object.actuator[1] & 0x3f);
-    }
-
-    std::string iohcObject::serialize() {
-        return (bytesToHexString(object.node, sizeof(iohcObject_t)));
-    }
-    
-    void iohcObject::dump1W() {
-        printf("Address: %2.2x%2.2x%2.2x, ", object.node[0], object.node[1], object.node[2]);
-        printf("Backbone: %2.2x%2.2x%2.2x, ", object.backbone[0], object.backbone[1], object.backbone[2]);
-        printf("Typ/Sub: %2.2x%2.2x, ", object.actuator[0], object.actuator[1]);
-        printf("lp: %d, io: %d, rf: %d, ta: %2.2dms, ", object.flags&0x03?1:0, object.flags&0x04?1:0, object.flags&0x08?1:0, 5<<(object.flags>>6));
-        // haven-io : fabricant 0 (trame abîmée) -> lisait avant le début du tableau
-        const unsigned manufacturer = object.io_manufacturer;
-        printf("%s\n", (manufacturer >= 1 && manufacturer <= MAX_MANUFACTURER) ? man_id[manufacturer - 1] : man_id[MAX_MANUFACTURER - 1]);
-    }
-    void iohcObject::dump2W() {
+    std::string iohcObject::describe() const {
+        const unsigned type = ((object.actuator[0] << 8) + object.actuator[1]) >> 6;
+        const unsigned subType = object.actuator[1] & 0x3f;
+        // Fabricant 0 (trame abîmée) : « Other », sans lire avant le début du tableau.
+        const unsigned m = object.io_manufacturer;
+        const char *manufacturer = (m >= 1 && m <= MAX_MANUFACTURER) ? kManufacturers[m - 1] : kManufacturers[MAX_MANUFACTURER - 1];
+        char line[128];
+        snprintf(line, sizeof(line), "%02x%02x%02x: %s, type %u/%u, backbone %02x%02x%02x, lp %d io %d rf %d ta %dms",
+                 object.node[0], object.node[1], object.node[2], manufacturer, type, subType,
+                 object.backbone[0], object.backbone[1], object.backbone[2],
+                 object.flags & 0x03 ? 1 : 0, object.flags & 0x04 ? 1 : 0, object.flags & 0x08 ? 1 : 0,
+                 5 << (object.flags >> 6));
+        return line;
     }
 }

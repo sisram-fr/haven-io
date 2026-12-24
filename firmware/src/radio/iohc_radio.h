@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : membres jamais utilisés retirés (send_lock, i_preamble, i_payload, états LOCKED/ERROR).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -35,9 +36,6 @@
 #if defined(RADIO_SX127X)
         #include "radio/sx1276.h"
 #endif
-#if defined(RADIO_SX126X)
-        #include <SX126xHelpers.h>
-#endif
 #if defined(ESP32)
     #include "radio/ticker_us.h"
 #endif
@@ -64,9 +62,7 @@ namespace IOHC {
                 RX,          ///< Receiving mode
                 TX,          ///< Transmitting mode
                 PREAMBLE,    ///< Preamble detected
-                PAYLOAD,     ///< Payload available
-                LOCKED,      ///< Frequency locked
-                ERROR        ///< Error or unknown state
+                PAYLOAD      ///< Payload available
             };
             void start(uint8_t num_freqs, uint32_t *scan_freqs, uint32_t scanTimeUs, IohcPacketDelegate rxCallback, IohcPacketDelegate txCallback);
             void send(iohcPacket *packet);
@@ -79,7 +75,7 @@ namespace IOHC {
 
         private:
             iohcRadio();
-            bool receive(bool stats);
+            bool receive();
             bool sent(iohcPacket *packet);
             void queueSend(std::vector<iohcPacket*> &iohcTx);
             void startQueuedSend();
@@ -87,8 +83,7 @@ namespace IOHC {
             static iohcRadio *_iohcRadio;
             static uint8_t _flags[2];
             volatile static unsigned long _g_payload_millis;
-            
-            volatile static bool send_lock;
+
 
             volatile uint32_t tickCounter = 0;
             volatile uint32_t preCounter = 0;
@@ -100,13 +95,11 @@ namespace IOHC {
             uint32_t scanTimeUs{};
             uint8_t currentFreqIdx = 0;
 
-        #if defined(ESP8266)
-            Timers::TickerUs Sender;
-        #elif defined(ESP32)
+        #if defined(ESP32)
             TimersUS::TickerUsESP32 Sender;
         #endif
             iohcPacket *iohc{};
-            
+
             IohcPacketDelegate rxCB = nullptr;
             IohcPacketDelegate txCB = nullptr;
             std::vector<iohcPacket*> packets2send{};
@@ -114,13 +107,7 @@ namespace IOHC {
             // haven-io : verrou de la file d'envoi (MQTT, web et minuterie peuvent envoyer en même temps)
             SemaphoreHandle_t sendQueueMutex = xSemaphoreCreateMutex();
             uint64_t txStartedAtUs = 0;  // haven-io : heure du dernier envoi, pour détecter un blocage
-        protected:
-            static void i_preamble();
-            static void i_payload();
 
-        #if defined(CC1101)
-            uint8_t lenghtFrame=0;
-        #endif
     };
 }
 #endif

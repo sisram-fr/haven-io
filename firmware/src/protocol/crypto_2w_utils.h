@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : clés d'essai jamais utilisées retirées (system_key, setgo, device_key en commentaire).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -22,14 +23,10 @@
 #include <vector>
 
 /* Crypto Part */
-// NEW from device connection with 0x38 transfert key 0x00*6
-// u_int8_t device_key[] = {0x3f, 0xf4, 0x69, 0x0a, 0x2b, 0x43, 0x7b, 0x76, 0x19, 0x4c, 0xbf, 0x97, 0x85, 0x20, 0xe9, 0x2f};
-// NEW Reversed 06/10/2023
-inline uint8_t system_key[16] = {0xCE, 0x0D, 0x4B, 0x2F, 0x5C, 0x68, 0x24, 0x93, 0x2D, 0xFF, 0xED, 0x7E, 0x70, 0x06, 0xD3, 0x38};
+// Clé de transfert publique de la norme io-homecontrol (la même pour tous les appareils).
 inline uint8_t transfert_key[16] = {0x34, 0xc3, 0x46, 0x6e, 0xd8, 0x8f, 0x4e, 0x8e, 0x16, 0xaa, 0x47, 0x39, 0x49, 0x88, 0x43, 0x73};
-inline uint8_t setgo[16] = {0x9A, 0x00, 0x72, 0x1E, 0x3E, 0xE2, 0x9A, 0x7B, 0xF1, 0xB4, 0xA6, 0x08, 0x6C, 0x14, 0x52, 0xEB};
 
-inline AES_ctx ctx; // RadioLibAES128 aes;
+inline AES_ctx ctx;
 
 typedef struct {
     uint8_t chksum1;
@@ -77,7 +74,6 @@ inline void constructInitialValue(/*uint8_t*/std::vector<uint8_t>  /***/frame_da
         for (int k = 10; k < 16; k++) {
             initial_value[k] = challenge[k - 10];
         }
-//    }
 }
 // The number of columns comprising a state in AES. This is a constant in AES. Value=4
     #define Nb 4

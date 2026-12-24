@@ -1,5 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
+// Modifié par sqidram (2026) pour Haven-io : clé de transfert prise dans crypto_2w_utils.h (elle était écrite deux fois) ; calcul du CRC retiré (fait par la puce radio) ; code ESP8266 et en commentaire retiré.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -17,7 +18,8 @@
  */
 
 #include "protocol/iohc_crypto.h"
-#include "protocol/crypto_2w_utils.h" 
+#include "protocol/crypto_2w_utils.h"
+#include <cstring>
 /*
     Helper function to convert a string containing hex numbers to a bytes sequence; one byte every two characters
 */
@@ -46,50 +48,9 @@ std::string bytesToHexString(const uint8_t *byteString, uint8_t len) {
 }
 
 namespace iohcCrypto {
-    std::string transfer_key = "34c3466ed88f4e8e16aa473949884373";
-
-
-#if defined(ESP8266)
-    AES128 aes128;
-    CTR<AES128> ctraes128;
-#elif defined(ESP32)
+#if defined(ESP32)
     mbedtls_aes_context aes;
 #endif
-    
-    uint16_t computeCrc(uint8_t data, uint16_t crc = 0) {
-        crc ^= data;
-        for (int i = 0; i < 8; ++i) {
-            unsigned int remainder = (crc & 1) ? CRC_POLYNOMIAL_CCITT : 0;
-            crc = (crc >> 1) ^ remainder;
-        }
-        return crc;
-    }
-
-    /*
-    Returns the CRC value for the given data frame.
-    Used for whole io-homecontrol frames integrity check
-    */
-    uint16_t radioPacketComputeCrc(uint8_t *buffer, uint8_t bufferLength) {
-        uint16_t crc = 0;
-
-        for (uint8_t i=0; i<bufferLength; i++)
-            crc = computeCrc(buffer[i], crc);
-
-        return crc;
-    }
-
-    /*
-    Returns the CRC value for the given data frame.
-    Used for whole io-homecontrol frames integrity check
-    */
-    uint16_t radioPacketComputeCrc(std::vector<uint8_t>& buffer) {
-        uint16_t crc = 0;
-
-        for (uint8_t buf : buffer)
-            crc = computeCrc(buf, crc);
-
-        return crc;
-    }
 
     std::tuple<uint8_t, uint8_t> computeChecksum(uint8_t frame_byte, uint8_t chksum1, uint8_t chksum2) {
         uint8_t tmpchksum = frame_byte ^ chksum2;
@@ -153,14 +114,11 @@ namespace iohcCrypto {
 
         iv = constructInitialValue(frame_data, nullptr, seq_number);
 
-        #if defined(ESP8266)
-            aes128.setKey(controller_key, 16);
-            aes128.encryptBlock(hmac, iv.data());
-        #elif defined(ESP32)
+        #if defined(ESP32)
             mbedtls_aes_setkey_enc( &aes, controller_key, 128 );
-           
+
         mbedtls_aes_crypt_ecb(&aes, MBEDTLS_AES_ENCRYPT, iv.data(), hmac);
-        #endif        
+        #endif
 
     }
 
@@ -177,7 +135,7 @@ namespace iohcCrypto {
         uint8_t btransfer[16];
         uint8_t captured[16] = {};
 
-        hexStringToBytes(transfer_key, btransfer);
+        memcpy(btransfer, transfert_key, sizeof(btransfer));
 
         std::vector<uint8_t> iv(16, 0);
         for (int i = 0; i < 13; i += 3) {
@@ -187,21 +145,7 @@ namespace iohcCrypto {
         }
         iv[15] = node_address[0];
 
-    /*  
-        uint8_t captured[16] = {0};
-        aes128.setKey((uint8_t *)btransfer, 16);
-        aes128.encryptBlock(captured, iv.data());
-
-        for (int i = 0; i < 16; ++i)
-            key[i] ^= captured[i];
-    */
-        #if defined(ESP8266)
-    //  Use CTR encryption instead of AES. It includes xor with the key
-            ctraes128.setKey(btransfer, 16);
-            ctraes128.setIV(iv.data(), 16);
-            ctraes128.setCounterSize(4);
-            ctraes128.encrypt(key, key, 16);
-        #elif defined(ESP32)
+        #if defined(ESP32)
             size_t iv_offset = 0;
             mbedtls_aes_setkey_enc( &aes, (uint8_t *)btransfer, 128 );
             mbedtls_aes_crypt_cfb128(&aes, MBEDTLS_AES_ENCRYPT, 16, &iv_offset, iv.data(), (uint8_t *)key, captured);

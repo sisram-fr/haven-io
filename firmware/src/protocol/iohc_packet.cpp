@@ -1,6 +1,7 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : vieux code en commentaire retiré.
 // Modifié par sqidram (2026) pour Haven-io : vérification de longueur des paquets 1W.
+// Modifié par sqidram (2026) pour Haven-io : sens de la trame calculé sans source_originator (toujours vide) ; variable inutilisée retirée.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -37,15 +38,10 @@ namespace IOHC {
             currentRelStamp = currentPacketStamp;
         }
         char _dir[3] = {};
-        if (!memcmp(source_originator, this->payload.packet.header.source, 3))
-            _dir[0] = '>';
-        else
-            _dir[0] = '<';
-
-if(this->payload.packet.header.CtrlByte1.asStruct.Protocol) _dir[0] = '>';
-else if (this->payload.packet.header.CtrlByte1.asStruct.StartFrame && !this->payload.packet.header.CtrlByte1.asStruct.EndFrame) _dir[0] = '>';
-else if (!this->payload.packet.header.CtrlByte1.asStruct.StartFrame && this->payload.packet.header.CtrlByte1.asStruct.EndFrame) _dir[0] = '<';
-else _dir[0] = ' ';
+        if (this->payload.packet.header.CtrlByte1.asStruct.Protocol) _dir[0] = '>';
+        else if (this->payload.packet.header.CtrlByte1.asStruct.StartFrame && !this->payload.packet.header.CtrlByte1.asStruct.EndFrame) _dir[0] = '>';
+        else if (!this->payload.packet.header.CtrlByte1.asStruct.StartFrame && this->payload.packet.header.CtrlByte1.asStruct.EndFrame) _dir[0] = '<';
+        else _dir[0] = ' ';
 
         printf("(%2.2u) %1xW S %s E %s ", this->payload.packet.header.CtrlByte1.asStruct.MsgLen,
                this->payload.packet.header.CtrlByte1.asStruct.Protocol ? 1 : 2,
@@ -68,7 +64,7 @@ else _dir[0] = ' ';
                this->payload.packet.header.target[0], this->payload.packet.header.target[1],
                this->payload.packet.header.target[2],
                this->payload.packet.header.cmd);
-        
+
         if (verbosity) printf(" +%03.3f\t", static_cast<float>(currentPacketStamp - currentRelStamp)/1000.0);
         printf(" %s ", _dir);
 
@@ -84,9 +80,7 @@ else _dir[0] = ' ';
                 printf(" INVALID 1W DATA LENGTH %u (expected >=8)\n", dataLen);
                 return;
             }
-            unsigned data_length = dataLen - 8;
-
-            std::string msg_data = bitrow_to_hex_string(this->payload.buffer + 9, dataLen/*data_length*/);
+            std::string msg_data = bitrow_to_hex_string(this->payload.buffer + 9, dataLen);
             printf(" %s", msg_data.c_str());
 
             switch (this->payload.packet.header.cmd) {
@@ -225,11 +219,8 @@ else _dir[0] = ' ';
 
     std::string iohcPacket::decodeToString(bool verbosity) {
         std::ostringstream ss;
-        char dir = ' ';
-        if (!memcmp(source_originator, this->payload.packet.header.source, 3))
-            dir = '>';
-        else
-            dir = '<';
+        // source_originator valait toujours 000000 : le sens par défaut était donc '<'.
+        char dir = '<';
         if(this->payload.packet.header.CtrlByte1.asStruct.Protocol) dir = '>';
         else if (this->payload.packet.header.CtrlByte1.asStruct.StartFrame && !this->payload.packet.header.CtrlByte1.asStruct.EndFrame) dir = '>';
         else if (!this->payload.packet.header.CtrlByte1.asStruct.StartFrame && this->payload.packet.header.CtrlByte1.asStruct.EndFrame) dir = '<';

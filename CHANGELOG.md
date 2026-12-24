@@ -11,7 +11,7 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 ### Ajouté
 - Interface web réécrite (Preact + Tailwind) au style sqidram : thème sombre, 5 langues complètes (français, anglais, allemand, néerlandais, italien), menu adapté au téléphone, fonctionne sans Internet.
 - Portail de configuration Wi-Fi maison (réseau `haven-io-setup`), à la place de WiFiManager.
-- Tests automatiques sur PC (chiffrement, CRC, signature 1W, position des volets).
+- Tests automatiques sur PC (chiffrement, signature 1W, position des volets).
 - Documentation complète en français et en anglais (Antora).
 - README court en 5 langues (anglais, français, allemand, néerlandais, italien) : description, prérequis, comment contribuer ; il renverra vers la documentation sur GitHub Pages.
 - Faux serveur de la carte pour tester l'interface sans matériel (`npm run mock` dans `web/`).
@@ -26,7 +26,12 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 - Crédits des auteurs d'origine : dans le README, la documentation et *Réglages → Système* (plus dans le pied de page).
 - LilyGo T3 et T3S3 : vérification des mises à jour retirée (pas d'OTA), environ 170 Ko gagnés.
 
+### Retiré
+- Code jamais utilisé (environ 22 Ko de firmware en moins) : rejeu `discover2A` d'une trame enregistrée chez l'auteur d'origine, commandes `fake0` et `ack`, fichier `Other2W.json`, code pour la radio CC1101 et l'ESP8266, calcul du CRC (fait par la puce radio), clés d'essai, champs de trame jamais lus (`delayed` : le délai « pour laisser le temps de répondre » n'a jamais existé), fonctions de minuterie, de radio et de syslog jamais appelées, réglages en commentaire dans `platformio.ini`.
+
 ### Corrigé
+- Appareils 2W : plus aucune adresse en dur. Chaque carte a sa propre adresse 2W, tirée de son adresse MAC (avant : `BA11AD`, la même pour toutes) ; le nom envoyé est `GATEWAY_NAME` (avant : « MY_GATEWAY »). Les radiateurs sont gardés dans `Cozy2W.json` (livré vide) et gérés par `new2W`, `del2W`, `list2W` ; leurs commandes prennent une adresse facultative. `getName`, `custom` et `custom60` prennent l'adresse de l'appareil visé.
+- Appareils découverts : commande `discovered` (dans le *Journal*). Le fichier `sysTable.json` s'abîmait à la 2e découverte (écrit à la suite au lieu d'être remplacé).
 - Commande `scanMode` : elle visait l'adresse d'un appareil de l'auteur d'origine écrite dans le code ; elle prend maintenant l'adresse à tester (`scanMode 1a2b3c`). Le résultat de `scanDump` s'affiche aussi dans le *Journal* de l'interface web (avant : câble USB seulement).
 - Durée de fonctionnement : l'abréviation du jour suit maintenant la langue de l'interface (elle restait « j » partout).
 - Lecture des objets enregistrés : un texte trop long dans le fichier ne peut plus écrire hors de la mémoire prévue.

@@ -97,19 +97,27 @@ Ces commandes concernent les appareils « two-way » (radiateurs, chauffe-eau Sa
 
 WARNING: Cette partie est *instable*. Utilisez-la seulement pour tester.
 
+Chaque carte a sa propre adresse 2W, tirée de son adresse MAC : `list2W` l'affiche.
+Les radiateurs connus sont gardés dans `Cozy2W.json`. Une commande radiateur sans adresse va à tous ces radiateurs ; avec une adresse, à celui-là seulement.
+Les résultats s'affichent dans le *Journal*.
+
 [cols="2,3",options="header"]
 |===
 | Commande | Effet
 
-| `powerOn` | Retrouver les appareils appairés
-| `setTemp <7.0-28.0>` | Régler la température (`0` = lire la température actuelle)
-| `setMode <auto\|prog\|manual\|off>` | Régler le mode (`FF` = lire le mode actuel)
-| `setPresence <on\|off>` | Présence
-| `setWindow <open\|close>` | Fenêtre ouverte / fermée
-| `midnight`, `associate` | Synchroniser les appareils appairés
-| `discovery` | Envoyer une découverte radio
-| `getName` | Lire le nom d'un appareil
-| `scanMode <adresse>`, `scanDump` | Tester quelles commandes un appareil 2W accepte, puis afficher le résultat dans le *Journal*
+| `new2W <adresse> <nom>` | Ajouter (ou renommer) un radiateur
+| `del2W <adresse>` | Retirer un radiateur
+| `list2W` | Lister les radiateurs et l'adresse 2W de la carte
+| `powerOn [adresse]` | Retrouver les appareils appairés
+| `setTemp <7.0-28.0> [adresse]` | Régler la température (`0` = lire la température actuelle)
+| `setMode <auto\|prog\|manual\|off> [adresse]` | Régler le mode (autre valeur = lire le mode actuel)
+| `setPresence <on\|off> [adresse]` | Présence
+| `setWindow <open\|close> [adresse]` | Fenêtre ouverte / fermée
+| `midnight [adresse]`, `associate [adresse]` | Synchroniser les appareils appairés
+| `discovery`, `discover28` | Envoyer une découverte radio (seuls les appareils 2W répondent)
+| `discovered` | Afficher les appareils qui ont répondu à une découverte
+| `getName <adresse>` | Lire le nom d'un appareil
+| `scanMode <adresse>`, `scanDump` | Tester quelles commandes un appareil 2W accepte, puis afficher le résultat
 | `pairMode` | Mode appairage 2W
-| `custom`, `custom60` | Tester des commandes inconnues
+| `custom <adresse>`, `custom60 <adresse> <valeur>` | Tester des commandes inconnues sur un appareil
 |===

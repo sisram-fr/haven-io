@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : init(), consoleTimer, macro LOG et includes en commentaire (jamais utilisés) retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -37,11 +38,6 @@ extern "C" {
 #if defined(WEBSERVER)
 #include "network/web_server.h"
 #endif
-//#if defined(MQTT)
-//#  include <AsyncMqttClient.h>
-//#  include <ArduinoJson.h>
-//#endif
-
 #if defined(MQTT)
 #include "network/mqtt.h"
 #endif
@@ -71,15 +67,6 @@ extern _cmdEntry* _cmdHandler[MAXCMDS];
 extern uint8_t lastEntry;
 
 
-#if defined(DEBUG)
-  #ifndef DEBUG_PORT
-    #define DEBUG_PORT Serial
-  #endif
-  #define LOG(func, ...) DEBUG_PORT.func(__VA_ARGS__)
-#else
-  #define LOG(func, ...)
-#endif
-
 namespace Cmd {
 
 extern std::atomic<bool> verbosity;
@@ -90,14 +77,11 @@ extern std::atomic<bool> scanMode;
   extern TimersUS::TickerUsESP32 kbd_tick;
 #endif
 
-extern TimerHandle_t consoleTimer;
-
 
 bool addHandler(char *cmd, char *description, void (*handler)(Tokens*));
 char *cmdReceived(bool echo = false);
 void cmdFuncHandler();
 void createCommands();
-void init();
 
 }
 

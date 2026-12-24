@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : getTravelTime (jamais appelée) retirée.
 #ifndef IOHC_BLIND_POSITION_H
 #define IOHC_BLIND_POSITION_H
 
@@ -10,7 +11,6 @@ namespace IOHC {
         explicit BlindPosition(uint32_t travelTimeSec = 0);
 
         void setTravelTime(uint32_t sec);
-        uint32_t getTravelTime() const;
 
         void startOpening();
         void startClosing();

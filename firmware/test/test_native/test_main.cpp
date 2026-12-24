@@ -45,21 +45,6 @@ void test_hex_odd_length_rejected() {
     TEST_ASSERT_EQUAL_UINT8(0, hexStringToBytes("abc", bytes));
 }
 
-// --- CRC des trames : CRC-16/KERMIT (valeur de contrôle officielle 0x2189) ---
-void test_crc_check_value() {
-    std::vector<uint8_t> data = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
-    TEST_ASSERT_EQUAL_HEX16(0x2189, iohcCrypto::radioPacketComputeCrc(data));
-    TEST_ASSERT_EQUAL_HEX16(0x2189, iohcCrypto::radioPacketComputeCrc(data.data(), data.size()));
-}
-
-void test_crc_of_frame_with_its_crc_is_zero() {
-    std::vector<uint8_t> frame = hex("f60000003fb60d1a00014300000000227f");
-    uint16_t crc = iohcCrypto::radioPacketComputeCrc(frame);
-    frame.push_back(crc & 0xFF);
-    frame.push_back(crc >> 8);
-    TEST_ASSERT_EQUAL_HEX16(0x0000, iohcCrypto::radioPacketComputeCrc(frame));
-}
-
 // --- Valeur initiale (IV) utilisée pour la signature 1W ---
 void test_1w_initial_value_layout() {
     std::vector<uint8_t> frame = {0x2e, 0x00};  // commande 0x2E + donnée
@@ -162,8 +147,6 @@ int main(int, char **) {
     RUN_TEST(test_aes_fips197);
     RUN_TEST(test_hex_round_trip);
     RUN_TEST(test_hex_odd_length_rejected);
-    RUN_TEST(test_crc_check_value);
-    RUN_TEST(test_crc_of_frame_with_its_crc_is_zero);
     RUN_TEST(test_1w_initial_value_layout);
     RUN_TEST(test_initial_value_needs_a_mode);
     RUN_TEST(test_1w_hmac_is_aes_of_initial_value);

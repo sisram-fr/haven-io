@@ -1,4 +1,5 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
+// Modifié par sqidram (2026) pour Haven-io : adresse radio de la carte tirée de son adresse MAC ; isFake/isHome (jamais utilisés) retirés.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -16,16 +17,15 @@
  */
 
 #include "devices/iohc_device.h"
-#include <numeric>
+#include <esp_mac.h>
+#include <cstring>
 
 namespace IOHC {
-    bool iohcDevice::isFake(address nodeSrc, address nodeDst) {
-        this->Fake = false;
-        return this->Fake;
-    }
-
-    bool iohcDevice::isHome(address nodeSrc, address nodeDst) {
-        this->Home = false;
-        return this->Home;
+    void iohcDevice::gatewayAddress(address out) {
+        uint8_t mac[6] = {};
+        esp_read_mac(mac, ESP_MAC_WIFI_STA);
+        memcpy(out, mac + 3, 3);   // les 3 derniers octets : propres à la carte
+        // Un premier octet à 0 désigne une adresse de groupe (diffusion) : on l'évite.
+        if (out[0] == 0) out[0] = mac[2] ? mac[2] : 1;
     }
 }
