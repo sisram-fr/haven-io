@@ -6,7 +6,7 @@ Haven-io is a home gateway built on an ESP32 board with an SX1276 radio. It cont
 (Somfy, Velux… blinds and roof windows) from a web interface and from **Home Assistant**, where they appear on their own (MQTT discovery).
 Everything stays at home: no cloud, no account, the interface works without Internet.
 
-📖 **Documentation:** https://sisram-fr.github.io/haven-io/ (coming soon; in the meantime, see the [`docs/`](docs/) folder)
+📖 **Documentation:** https://sisram-fr.github.io/haven-io/
 
 ## Requirements
 

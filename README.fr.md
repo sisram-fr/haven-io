@@ -6,7 +6,7 @@ Haven-io est une passerelle pour la maison, sur une carte ESP32 avec une radio S
 (volets et fenêtres de toit Somfy, Velux…) depuis une interface web et depuis **Home Assistant**, où ils apparaissent tout seuls (découverte MQTT).
 Tout reste chez vous : pas de cloud, pas de compte, l'interface marche sans Internet.
 
-📖 **Documentation :** https://sisram-fr.github.io/haven-io/ (bientôt en ligne ; en attendant, voir le dossier [`docs/`](docs/))
+📖 **Documentation :** https://sisram-fr.github.io/haven-io/
 
 ## Prérequis
 
