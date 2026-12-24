@@ -16,6 +16,7 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 - README court en 5 langues (anglais, français, allemand, néerlandais, italien) : description, prérequis, comment contribuer ; il renverra vers la documentation sur GitHub Pages.
 - Faux serveur de la carte pour tester l'interface sans matériel (`npm run mock` dans `web/`).
 - Vérification automatique (GitHub Actions) à chaque envoi : lint (ESLint pour le web, cppcheck pour le C++), tests, interface web, 3 cartes et documentation.
+- Fichiers `NOTICE.md` (crédits et modifications) et `THIRD-PARTY-LICENSES.md` (licences des bibliothèques utilisées), joints aussi à chaque version publiée.
 - Publication automatique de la documentation sur GitHub Pages (https://sisram-fr.github.io/haven-io/).
 
 ### Modifié

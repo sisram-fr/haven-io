@@ -37,4 +37,4 @@ Haven-io est un produit [sqidram](https://github.com/sisram-fr). Il est basé su
 [rspaargaren](https://github.com/rspaargaren/iohomecontrol), [djbenbe](https://github.com/djbenbe/miopen.io),
 [cridp](https://github.com/cridp/iown-homecontrol-esp32sx1276) et [Velocet](https://github.com/Velocet/iown-homecontrol). Merci à eux.
 
-Licence [Apache 2.0](LICENSE). Sans lien avec Somfy ni Velux.
+Licence [Apache 2.0](LICENSE) — voir aussi [NOTICE](NOTICE.md) et les [licences des composants tiers](THIRD-PARTY-LICENSES.md). Sans lien avec Somfy ni Velux.

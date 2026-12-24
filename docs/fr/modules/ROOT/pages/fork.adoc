@@ -18,6 +18,10 @@ flowchart LR
   R -.nouveautés récupérées.-> F
 ----
 
+Les crédits et les modifications sont résumés dans le fichier `NOTICE.md`, à la racine du dépôt.
+Les bibliothèques intégrées au firmware, à l'interface web et au site de documentation, avec leur licence (MIT, BSD, LGPL, OFL…), sont listées dans `THIRD-PARTY-LICENSES.md`.
+Ces deux fichiers sont aussi joints à chaque version publiée.
+
 == Ce qui change par rapport au projet d'origine
 
 [cols="1,3",options="header"]

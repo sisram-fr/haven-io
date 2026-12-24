@@ -72,6 +72,7 @@ docs/              documentation Antora FR + EN
 - Ne jamais mettre de mot de passe, clé ou jeton dans le code, `firmware/data/` ou `web/` (tout est public, y compris dans les `.bin`).
 - Identifiants techniques fixés **avant la première installation** : topics `havenio/…`, identifiants `havenio_…`, format de `1W.json`. Ne plus les changer une fois des cartes installées (Home Assistant créerait de nouvelles entités).
 - README court en 5 langues (`README.md` en anglais + `README.fr/de/nl/it.md`) : description, prérequis, contribuer ; le détail est dans la doc (https://sisram-fr.github.io/haven-io/, publiée par `pages.yml`). Toute modification se fait dans les 5.
-- Crédits des auteurs d'origine : README, page `fork.adoc` de la doc, *Réglages → Système* de l'interface (`system.credits`).
+- Crédits des auteurs d'origine : README, `NOTICE.md`, page `fork.adoc` de la doc, *Réglages → Système* de l'interface (`system.credits`).
+- Ajout, retrait ou mise à jour d'une bibliothèque (`firmware/platformio.ini`, `web/package.json`, `docs/`) : mettre à jour `THIRD-PARTY-LICENSES.md` (version, licence).
 - Après une modification visible : mettre à jour la doc (FR + EN), `fork.adoc` (tableau des différences) et `CHANGELOG.md`.
 - Dépôt GitHub `sisram-fr/haven-io` : branche par défaut **`develop`** (la doc est publiée depuis `develop`) ; `master` garde l'ancien code de rspaargaren. Le dossier local n'est pas encore un clone Git : faire une sauvegarde avant les modifications importantes.

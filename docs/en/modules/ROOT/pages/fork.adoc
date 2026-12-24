@@ -18,6 +18,10 @@ flowchart LR
   R -.new features pulled in.-> F
 ----
 
+Credits and modifications are summarised in the `NOTICE.md` file, at the root of the repository.
+The libraries built into the firmware, the web interface and the documentation site, with their license (MIT, BSD, LGPL, OFL…), are listed in `THIRD-PARTY-LICENSES.md`.
+Both files are also attached to every published release.
+
 == What differs from the upstream project
 
 [cols="1,3",options="header"]
