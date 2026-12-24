@@ -1,4 +1,4 @@
-// haven-io: minimal Arduino.h for the PC tests.
+// haven-io: minimal Arduino.h for the unit tests.
 #pragma once
 #include <stdio.h>
 #include <stdarg.h>

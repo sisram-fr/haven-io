@@ -1,4 +1,4 @@
-// haven-io: minimal stand-in for "mbedtls/aes.h" for the PC tests.
+// haven-io: minimal stand-in for "mbedtls/aes.h" for the unit tests.
 // It relies on the AES already in the project (crypto_2w_utils.h / tiny-AES),
 // checked in the tests with the official FIPS-197 vector.
 #pragma once

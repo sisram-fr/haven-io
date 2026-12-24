@@ -42,7 +42,7 @@ jobs:
           path: docs/build/site
 
   deploy:
-    name: Publier
+    name: Deploy
     needs: build
     runs-on: ubuntu-latest
     environment:

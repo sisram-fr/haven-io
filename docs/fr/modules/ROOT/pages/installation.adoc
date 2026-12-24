@@ -200,7 +200,7 @@ Ne passez pas à une version plus récente de `espressif32` : à partir de la 7.
 [#tests]
 === Lancer les tests automatiques
 
-Des tests vérifient, sur votre PC et sans carte, les calculs les plus sensibles : chiffrement AES, signature des commandes 1W et estimation de la position des volets.
+Des tests unitaires vérifient, sans carte, les calculs les plus sensibles : chiffrement AES, signature des commandes 1W et estimation de la position des volets.
 Il faut un compilateur C++ (`g++`) : sous Windows, passez par WSL.
 
 [source,bash]

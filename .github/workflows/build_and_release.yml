@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: install esptools
+      - name: Install esptool
         run: pip install -U esptool
 
       - name: Generate release tag

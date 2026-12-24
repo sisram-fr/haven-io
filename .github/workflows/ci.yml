@@ -1,5 +1,5 @@
 # haven-io: checks every code push and every pull request.
-# Lint (web + C++), PC tests, web interface, firmware for the 3 boards, documentation, SonarQube.
+# Lint (web + C++), unit tests, web interface, firmware for the 3 boards, documentation, SonarQube.
 # Nothing is published here (see build_and_release.yml and pages.yml).
 name: CI
 
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   web:
-    name: Interface web (lint + build)
+    name: Web interface (lint + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -38,23 +38,23 @@ jobs:
         run: npm run build
 
   lint-firmware:
-    name: Firmware (lint C++)
+    name: Firmware (C++ lint)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: firmware
     steps:
       - uses: actions/checkout@v7
-      - name: Installer cppcheck
+      - name: Install cppcheck
         run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
       # Blocking: real errors only (invalid pointer, overflow...).
-      - name: cppcheck (erreurs)
+      - name: cppcheck (errors)
         run: >
           cppcheck --quiet --inline-suppr --std=c++17 --language=c++
           -I src -I include -D ARDUINO -D ESP32 -j "$(nproc)"
           --suppress=missingIncludeSystem --error-exitcode=1 src
       # For information: warnings and performance advice (not blocking).
-      - name: cppcheck (avertissements, non bloquant)
+      - name: cppcheck (warnings, not blocking)
         continue-on-error: true
         run: >
           cppcheck --quiet --inline-suppr --std=c++17 --language=c++
@@ -64,7 +64,7 @@ jobs:
           --template='::warning file=firmware/{file},line={line}::{id}: {message}' src
 
   firmware:
-    name: Firmware (tests + 3 cartes)
+    name: Firmware (unit tests + 3 boards)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +74,7 @@ jobs:
           path: ~/.platformio
           key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
           restore-keys: ${{ runner.os }}-pio-
-      - name: Tests sur PC
+      - name: Unit tests (native)
         run: pio test -e native
       - name: Build the 3 boards
         run: pio run

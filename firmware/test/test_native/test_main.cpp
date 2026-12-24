@@ -1,4 +1,4 @@
-// haven-io: automatic tests run on the PC (no ESP32 board).
+// haven-io: unit tests, run without an ESP32 board (locally and in the CI).
 // Lancer :  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate.

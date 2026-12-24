@@ -200,7 +200,7 @@ Do not move to a newer `espressif32`: from 7.1.0 (Arduino 3.x), the build fails 
 [#tests]
 === Run the automated tests
 
-Tests check, on your PC and without a board, the most sensitive calculations: AES encryption, 1W command signature and blind position estimate.
+Unit tests check, without a board, the most sensitive calculations: AES encryption, 1W command signature and blind position estimate.
 You need a C++ compiler (`g++`): on Windows, use WSL.
 
 [source,bash]

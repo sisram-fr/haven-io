@@ -28,7 +28,7 @@ firmware/          code du firmware
   src/core/        console (commandes), log_buffer, nvs, file_system, utils, delegate, tokens, firmware_version
   include/         SEULEMENT les réglages : user_config.h, board_config.h
   data/            copié tel quel dans la mémoire LittleFS de la carte (data_dir par défaut de PlatformIO)
-  test/            tests sur PC (test_native/, faux en-têtes dans stubs/)
+  test/            tests unitaires (test_native/, faux en-têtes dans stubs/)
   certs/           github-ca.pem (intégré au firmware) + notice github-ca.md
   scripts/         git_rev_macro.py (numéro de version)
 web/               interface web (Preact + Tailwind 4 + Vite)
@@ -61,7 +61,7 @@ docs/              documentation Antora FR + EN
 - Sous Windows directement, la **T3S3 échoue** (commande du compilateur > 32 767 caractères). Ce n'est pas un bug du code.
 - Système de fichiers : `pio run -e <carte> -t buildfs` (après `npm run build` dans `web/` si l'interface a changé).
 - Lint C++ (comme la CI, dans `firmware/`) : `cppcheck --quiet --inline-suppr --std=c++17 --language=c++ -I src -I include -D ARDUINO -D ESP32 --suppress=missingIncludeSystem --error-exitcode=1 src` ; un faux positif se masque avec `// cppcheck-suppress <id>` juste au-dessus de la ligne, avec un commentaire qui explique.
-- Tests sur PC : `pio test -e native` (il faut `g++`). 12 tests (AES, signature 1W, position des volets). Ajouter un test quand on touche à ces calculs.
+- Tests unitaires : `pio test -e native` (sans carte, aussi dans la CI) (il faut `g++`). 12 tests (AES, signature 1W, position des volets). Ajouter un test quand on touche à ces calculs.
 - **Versions figées** : `espressif32@7.0.1` + `framework-arduinoespressif32@~3.20017.0` (Arduino 2.0.17), bibliothèques avec `@ ~x.y.z`. Ne pas monter à 7.1.0+ (Arduino 3.x) sans porter le code (`mbedtls/aes.h` introuvable).
 - Place utilisée : Heltec ~55 %, LilyGo T3 ~78 %, T3S3 ~76 % (vérifié le 2026-12-24). Les deux LilyGo n'ont pas d'OTA (`no_ota.csv`) : `-DNO_UPDATE_CHECK` retire la vérification HTTPS des versions (~170 Ko).
 - Code en `-O3` ; `-O2` gagnerait ~70 Ko (pas testé sur carte). Ne pas mettre `-Os` : il est retiré par `build_unflags` (code sans optimisation, 124 %).
