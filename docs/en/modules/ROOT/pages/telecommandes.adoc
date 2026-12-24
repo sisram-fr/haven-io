@@ -15,7 +15,7 @@ On the *Log* page, the *Last received address* field shows its ID, for example `
 
 . *Add the remote.*
 On the *Devices* page, *Remotes* block, click *(+)*.
-Enter the ID you found and a name (for example "Living room remote").
+The last ID received is filled in for you; check it and enter a name (for example "Living room remote").
 
 . *Link it to a blind.*
 Click *Edit* on the remote's line.

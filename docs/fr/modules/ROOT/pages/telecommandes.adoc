@@ -15,15 +15,15 @@ Dans la page *Journal*, le champ *Dernière adresse reçue* affiche son identifi
 
 . *Ajoutez la télécommande.*
 Page *Appareils*, bloc *Télécommandes*, cliquez sur *(+)*.
-Saisissez l'identifiant trouvé et un nom (par exemple « Télécommande salon »).
+L'identifiant reçu en dernier est proposé tout seul ; vérifiez-le et donnez un nom (par exemple « Télécommande salon »).
 
 . *Liez-la à un volet.*
 Cliquez sur *Modifier* sur la ligne de la télécommande.
-Choisissez le volet dans la liste, puis cliquez sur *Link*.
+Choisissez le volet dans la liste, puis cliquez sur *Lier*.
 
 . Recommencez l'étape 3 pour chaque volet que commande cette télécommande.
 
-Pour retirer un lien, ouvrez la télécommande et cliquez sur *Unlink*.
+Pour retirer un lien, ouvrez la télécommande et cliquez sur *Délier*.
 
 TIP: Une télécommande peut être liée à plusieurs volets.
 Les liens sont enregistrés dans le fichier `RemoteMap.json` de la carte.
