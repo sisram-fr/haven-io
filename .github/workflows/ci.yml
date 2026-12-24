@@ -1,5 +1,5 @@
 # haven-io : vérification de chaque envoi de code et de chaque demande de fusion (pull request).
-# Lint (web + C++), tests sur PC, interface web, firmware des 3 cartes, documentation.
+# Lint (web + C++), tests sur PC, interface web, firmware des 3 cartes, documentation, SonarQube.
 # Rien n'est publié ici (voir build_and_release.yml et pages.yml).
 name: CI
 
@@ -78,6 +78,42 @@ jobs:
         run: pio test -e native
       - name: Compilation des 3 cartes
         run: pio run
+
+  # Analyse SonarQube (serveur de l'organisation, joint par Cloudflare Access).
+  # Secrets et variables de l'organisation sisram-fr ; ignorée s'ils sont absents (fork).
+  # Pour l'instant non bloquante : le code repris de l'original a encore beaucoup de remarques.
+  sonarqube:
+    name: SonarQube
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.SONAR_TOKEN != ''
+        with:
+          fetch-depth: 0   # historique complet : Sonar sait quel code est nouveau
+      - uses: n-vr/setup-platformio-action@v1
+        if: env.SONAR_TOKEN != ''
+      - uses: actions/cache@v6
+        if: env.SONAR_TOKEN != ''
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
+          restore-keys: ${{ runner.os }}-pio-
+      # Liste des commandes de compilation, lue par l'analyse C++
+      - name: compile_commands.json
+        if: env.SONAR_TOKEN != ''
+        run: pio run -e HeltecLoraV2ESP32 -t compiledb
+      - name: SonarQube
+        if: env.SONAR_TOKEN != ''
+        uses: ./.github/actions/sonarqube
+        with:
+          project-dir: .
+          sonar-token: ${{ secrets.SONAR_TOKEN }}
+          sonar-hostname: ${{ vars.SONAR_CI_HOSTNAME }}
+          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          quality-gate: 'false'
 
   docs:
     name: Documentation (Antora)

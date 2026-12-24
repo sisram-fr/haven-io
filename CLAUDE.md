@@ -29,7 +29,7 @@ firmware/          code du firmware
   scripts/         git_rev_macro.py (numéro de version)
 web/               interface web (Preact + Tailwind 4 + Vite)
 docs/              documentation Antora FR + EN
-.github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : publication)
+.github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc, SonarQube via Cloudflare Access, action .github/actions/sonarqube) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : publication)
 ```
 - Noms de fichiers en `snake_case`, rangés par thème ; les **classes gardent leur nom d'origine** (`iohcRadio`…).
 - `#include` du projet : chemin depuis `src/`, entre guillemets : `#include "radio/iohc_radio.h"`, `#include "user_config.h"` (`-I firmware/src` et `-I firmware/include` dans `platformio.ini`).
