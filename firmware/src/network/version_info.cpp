@@ -146,7 +146,7 @@ const char *githubCaPem() {
   const auto *bundleStart = _binary_certs_github_ca_pem_start;
   const auto *bundleEnd = _binary_certs_github_ca_pem_end;
   // Début et fin du certificat placés par l'éditeur de liens dans le même bloc : la soustraction est correcte.
-  // cppcheck-suppress comparePointers
+  // cppcheck-suppress [comparePointers,subtractPointers]
   const auto bundleSize = static_cast<unsigned int>(bundleEnd - bundleStart);
   if (bundleSize == 0) {
     Serial.println("Failed to locate embedded CA bundle");

@@ -27,5 +27,6 @@ Première version de **Haven-io** (produit de la marque sqidram), reprise de [rs
 
 ### Corrigé
 - Durée de fonctionnement : l'abréviation du jour suit maintenant la langue de l'interface (elle restait « j » partout).
+- Lecture des objets enregistrés : un texte trop long dans le fichier ne peut plus écrire hors de la mémoire prévue.
 - Écran OLED : le nom d'une télécommande inconnue pouvait s'afficher abîmé (texte lu après sa destruction).
 - Fuite de mémoire à l'envoi radio, stabilité de la connexion temps réel, de MQTT et du journal (corrections reprises de djbenbe).

@@ -1,6 +1,6 @@
 // Modifié par sqidram (2026) pour Haven-io : fichier renommé et rangé par thème (réorganisation du projet).
 // Modifié par sqidram (2026) pour Haven-io (nettoyage) : formats printf corrigés, contrôle du numéro de fabricant.
-// Modifié par sqidram (2026) pour Haven-io : corrections et nettoyage.
+// Modifié par sqidram (2026) pour Haven-io : corrections et nettoyage ; lecture d'un objet enregistré protégée contre un texte trop long.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -39,10 +39,13 @@ namespace IOHC {
     }
 
     iohcObject::iohcObject(std::string serialized) {
-        uint8_t eval[sizeof(object)];
+        uint8_t eval[sizeof(object)] = {};
 
+        // Texte trop long (fichier abîmé) : on le coupe pour ne pas écrire après la fin de eval.
+        if (serialized.size() > 2 * sizeof(object))
+            serialized.resize(2 * sizeof(object));
         hexStringToBytes(std::move(serialized), eval);
-        memcpy(object.node, eval, sizeof(object));
+        memcpy(&object, eval, sizeof(object));
     }
     
     address* iohcObject::getNode() {
