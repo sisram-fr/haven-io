@@ -7,6 +7,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): console task (Cmd::startConsole); discovery topic read through mqttDiscoveryTopic().
 // Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): addressReply() for 2W replies, toggleRxLed(), message on the screen when LittleFS is missing, comments translated, IRAM_ATTR removed from task code.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (key material on the serial port only), ESP-IDF messages kept with their level.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -90,12 +91,16 @@ constexpr uint8_t kNumScanFrequencies =
 
 using namespace IOHC;
 
-// Custom log vprintf that also stores to buffer
+// Messages of the ESP-IDF framework ("[  123][E][file.cpp:45] ..."): printed on the
+// serial port and kept in the log, with the level read from their letter.
 int log_to_buffer_and_serial(const char *format, va_list args) {
     char buf[256];
-    vsnprintf(buf, sizeof(buf), format, args); // format into the buffer
-    addLogMessage(String(buf));                // into the log buffer
-    return Serial.printf("%s", buf);           // and to the serial port
+    vsnprintf(buf, sizeof(buf), format, args);
+    const char *mark = strstr(buf, "][");
+    const char letter = mark ? mark[2] : 'I';
+    const LogLevel level = letter == 'E' ? LogLevel::Error : letter == 'W' ? LogLevel::Warning : LogLevel::Info;
+    if (letter != 'D' && letter != 'V') addLogMessage(level, String(buf));
+    return Serial.printf("%s", buf);
 }
 
 // haven-io: reason for the last boot, written to the log (from djbenbe, commit 705b405)
@@ -123,12 +128,11 @@ void setup() {
     esp_log_set_vprintf(log_to_buffer_and_serial);
     {
         const esp_reset_reason_t resetReason = esp_reset_reason();
-        addLogMessage(String("Boot reset reason: ") + resetReasonName(resetReason) +
-                      " (code=" + String(static_cast<int>(resetReason)) + ")");
+        logInfo("Boot reset reason: %s (code=%d)", resetReasonName(resetReason), static_cast<int>(resetReason));
     }
     esp_log_level_set("*", ESP_LOG_WARN);     // haven-io: was DEBUG; set ESP_LOG_DEBUG to diagnose
 
-    Serial.printf("Firmware version: %s\n", firmwareVersion());
+    logInfo("Firmware version: %s", firmwareVersion());
 
 
     initDisplay(); // Init OLED display
@@ -140,11 +144,11 @@ void setup() {
     // haven-io (audit, quality): before, a failure stopped setup() without a word on the
     // screen. The usual cause is a board flashed without its file system (web pages).
     if (!LittleFS.begin()) {
-        Serial.println("LittleFS: mount failed. Flash the file system too (pio run -t uploadfs), then restart.");
+        logError("LittleFS: mount failed. Flash the file system too (pio run -t uploadfs), then restart.");
         displayCustomMessage("No file system", "Flash it, then restart");
         return;
     }
-    Serial.println("LittleFS mounted successfully");
+    logInfo("LittleFS mounted successfully");
     nvs_init();
 
     // Load 1W device definitions before starting network services so
@@ -171,7 +175,7 @@ void setup() {
     Cmd::startConsole();  // haven-io (audit E3): own task, no longer in the esp_timer task
 
 
-    printf("Startup completed. type help to see what you can do!\n");
+    logInfo("Startup completed. Type help to see what you can do!");
     toggleRxLed();
 }
 
@@ -239,15 +243,14 @@ static void logIncomingFrame(IOHC::iohcPacket *iohc) {
       if (entry)
         deviceName = entry->name.c_str();
     }
-    addLogMessage("Command received from " + deviceId +
-                  " (" + deviceName + ")");
+    logInfo("Command received from %s (%s)", deviceId.c_str(), deviceName.c_str());
 }
 
 // 2W: device pairing (discovery, key transfer)
 static void handle2WPairing(IOHC::iohcPacket *iohc) {
     switch (iohc->payload.packet.header.cmd) {
         case iohcDevice::RECEIVED_DISCOVER_0x28: {
-            printf("2W Pairing Asked\n");
+            logInfo("2W pairing asked");
             if (!Cmd::pairMode) break;
 
             // Answer: ff c0, board address, manufacturer (0x0b OverKiz, 0x0c Atlantic), cc 00 00
@@ -268,17 +271,13 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             break;
         }
         case iohcDevice::RECEIVED_DISCOVER_ANSWER_0x29: {
-            printf("2W Device want to be paired\n");
+            logInfo("2W device wants to be paired");
             if (!Cmd::pairMode) break;
 
             std::vector<uint8_t> deviceAsked;
             deviceAsked.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 18);
-            for (unsigned char i: deviceAsked) {
-                printf("%02X ", i);
-            }
-            printf("\n");
-
-            printf("Sending SEND_DISCOVER_ACTUATOR_0x2C \n");
+            logDebug("2W device asked: %s", bytesToHexString(deviceAsked.data(), deviceAsked.size()).c_str());
+            logInfo("Sending SEND_DISCOVER_ACTUATOR_0x2C");
 
             std::vector<uint8_t> toSend = {};
 
@@ -302,7 +301,7 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             break;
         }
         case iohcDevice::RECEIVED_DISCOVER_ACTUATOR_0x2C: {
-            printf("2W Actuator Ack Asked\n");
+            logInfo("2W actuator ack asked");
             if (!Cmd::pairMode) break;
 
             std::vector<uint8_t> toSend = {};
@@ -321,24 +320,17 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             break;
         }
         case iohcDevice::RECEIVED_LAUNCH_KEY_TRANSFERT_0x38: {
-            printf("2W Key Transfert Asked after Command %2.2X\n", iohc->payload.packet.header.cmd);
+            logInfo("2W key transfer asked after command %2.2X", iohc->payload.packet.header.cmd);
             if (!Cmd::pairMode) break;
 
             std::vector<uint8_t> key_transfert;
             key_transfert.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 15);
 
-            for (unsigned char i: key_transfert) {
-                printf("%02X ", i);
-            }
-            printf("\n");
+            logDebug("2W key transfer data: %s", bytesToHexString(key_transfert.data(), key_transfert.size()).c_str());
             std::vector<uint8_t> data = {IOHC::iohcDevice::SEND_ASK_CHALLENGE_0x31}; //0x38
             unsigned char initial_value[16];
             constructInitialValue(data, initial_value, data.size(), key_transfert, nullptr);
-            Serial.printf("2) Initial value used for key encryption: ");
-            for (unsigned char i: initial_value) {
-                printf("%02X ", i);
-            }
-            printf("\n");
+            logDebug("2) Initial value used for key encryption: %s", bytesToHexString(initial_value, sizeof(initial_value)).c_str());
 
             AES_init_ctx(&ctx, transfert_key);
             uint8_t encrypted_key[16];
@@ -347,11 +339,8 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             for (int i = 0; i < 16; i++) {
                 encrypted_key[i] = initial_value[i] ^ transfert_key[i];
             }
-            printf("2) Encrypted 2-way key to be sent with SEND_KEY_TRANSFERT_0x32: ");
-            for (unsigned char i: encrypted_key) {
-                printf("%02X ", i);
-            }
-            printf("\n");
+            // Key material: serial port only (logDebug), never on the web page or syslog.
+            logDebug("2) Encrypted 2-way key to be sent with SEND_KEY_TRANSFERT_0x32: %s", bytesToHexString(encrypted_key, sizeof(encrypted_key)).c_str());
             std::vector<uint8_t> toSend;
             toSend.assign(encrypted_key, encrypted_key + 16);
 
@@ -395,8 +384,8 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
                 std::vector<uint8_t> challengeAsked;
                 challengeAsked.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 15);
                 const size_t lastSendCmd = IOHC::lastSendCmd.load();
-                printf("Challenge asked after LastSend Command %2.2X\n", lastSendCmd);
-                printf("Challenge asked after Memorized Command %2.2X\n", cozyDevice2W->memorizeSend.memorizedCmd);
+                logInfo("Challenge asked after last sent command %2.2X (memorized command %2.2X)",
+                        static_cast<unsigned>(lastSendCmd), static_cast<unsigned>(cozyDevice2W->memorizeSend.memorizedCmd));
 
                 if (Cmd::scanMode) {
                     otherDevice2W->mapValid[lastSendCmd] = iohcDevice::RECEIVED_CHALLENGE_REQUEST_0x3C;
@@ -438,10 +427,8 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
 
                 radioInstance->send(packet);
 
-                printf("Challenge response %2.2X: ", packet->payload.packet.header.cmd);
-                for (int i = 0; i < dataLen; i++)
-                    printf("%02X ", initial_value[i]);
-                printf("\n");
+                logDebug("Challenge response %2.2X: %s", packet->payload.packet.header.cmd,
+                         bytesToHexString(initial_value, dataLen).c_str());
 
                 toggleRxLed();
             }
@@ -527,10 +514,9 @@ static void handleNameExchange(IOHC::iohcPacket *iohc) {
             std::vector<uint8_t> nameReceived;
             nameReceived.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 25);
 
-            for (char byte: nameReceived) {
-                printf("%c", std::toupper(byte));
-            }
-            printf("\n");
+            std::string name;
+            for (char byte: nameReceived) name += static_cast<char>(std::toupper(static_cast<unsigned char>(byte)));
+            logInfo("2W name received: %s", name.c_str());
             break;
         }
         default:
@@ -574,14 +560,12 @@ static void handle1WLearning(IOHC::iohcPacket *iohc) {
                 keyCap[idx] = iohc->payload.packet.msg.p0x30.enc_key[idx];
 
             iohcCrypto::encrypt_1W_key((const uint8_t *) iohc->payload.packet.header.source, (uint8_t *) keyCap);
-            printf("CLEAR KEY: ");
-            for (unsigned char idx: keyCap)
-                printf("%2.2X", idx);
-            printf("\n");
+            // Key material: serial port only (logDebug), never on the web page or syslog.
+            logDebug("CLEAR KEY: %s", bytesToHexString(keyCap, sizeof(keyCap)).c_str());
             break;
         }
         case 0X2E: {
-            printf("1W Learning mode\n");
+            logInfo("1W learning mode");
             break;
         }
         case 0x39: {
@@ -589,10 +573,7 @@ static void handle1WLearning(IOHC::iohcPacket *iohc) {
             uint8_t hmac[16];
             std::vector<uint8_t> frame(&iohc->payload.packet.header.cmd, &iohc->payload.packet.header.cmd + 2);
             iohcCrypto::create_1W_hmac(hmac, iohc->payload.packet.msg.p0x39.sequence, keyCap, frame);
-            printf("MAC: ");
-            for (uint8_t idx = 0; idx < 6; idx++)
-                printf("%2.2X", hmac[idx]);
-            printf("\n");
+            logDebug("MAC: %s", bytesToHexString(hmac, 6).c_str());
             break;
         }
         default:
@@ -650,7 +631,7 @@ bool msgRcvd(IOHC::iohcPacket *iohc) {
         case 0x4A:
         case 0X05: break;
         default:
-            printf("Received Unknown command %02X ", iohc->payload.packet.header.cmd);
+            logInfo("Received unknown command %02X", iohc->payload.packet.header.cmd);
             return false;
     }
 

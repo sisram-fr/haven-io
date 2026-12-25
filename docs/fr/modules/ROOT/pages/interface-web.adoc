@@ -56,7 +56,8 @@ Voir xref:telecommandes.adoc[].
 
 Cette page (appelée *Aide* dans les anciennes versions) affiche en direct ce que fait la carte : ordres envoyés, trames radio reçues, erreurs.
 
-* Les boutons *Tout / Infos / Avertissements / Erreurs* filtrent les messages.
+* Les boutons *Tout / Infos / Avertissements / Erreurs* filtrent les messages, selon le niveau donné par la carte.
+* Les réponses des commandes tapées dans la console s'affichent aussi ici (par exemple `Usage: cat <file>`). Les longues listes (`help`, `list1W`, `cat`, `dump`) ne s'affichent que dans le moniteur série.
 * La gomme efface l'affichage (pas le journal de la carte).
 * *Dernière adresse reçue* montre l'adresse radio du dernier message reçu, avec un bouton pour la copier.
 Pratique pour trouver l'identifiant d'une télécommande.

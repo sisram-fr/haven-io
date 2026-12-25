@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit, quality): generated comments shortened.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): silent fileExists() and removeFile(), messages through the log API.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -18,6 +19,8 @@
 
 #include "core/file_system.h"
 #include "board_config.h"
+#include "core/log_buffer.h"
+#include <sys/stat.h>
 
 // Prints one file of dirName (name and size), indented by level.
 void printFileInfo(const char* dirName, const char* filePath, uint8_t level) {
@@ -57,8 +60,8 @@ void listFS() {
 
 // Prints the content of the file fname on the console.
 void cat(const char *fname) {
-    if (!LittleFS.exists(fname)) {
-      Serial.printf("File %s does not exists\n\n", fname);
+    if (!fileExists(fname)) {
+      logWarning("File %s does not exist", fname);
       return;
     }
     File file = LittleFS.open(fname, "r");
@@ -69,9 +72,19 @@ void cat(const char *fname) {
 
 // Deletes the file fname, if it exists.
 void rm(const char *fname) {
-    if (!LittleFS.exists(fname)) {
-      Serial.printf("File %s does not exists\n\n", fname);
+    if (!fileExists(fname)) {
+      logWarning("File %s does not exist", fname);
       return;
     }
-    LittleFS.remove(fname);
+    removeFile(fname);
+}
+
+// LittleFS is mounted at /littlefs: stat() answers without printing anything.
+bool fileExists(const char *path) {
+    struct stat st;
+    return ::stat((std::string("/littlefs") + path).c_str(), &st) == 0;
+}
+
+void removeFile(const char *path) {
+    if (fileExists(path)) LittleFS.remove(path);
 }

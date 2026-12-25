@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): bounded command payload on the heap; unreachable JSON console fallback removed; blind key no longer in the discovery.
 // Modified by sqidram (2026) for Haven-io (audit): settings under a lock; the client is reconfigured and connected only by the MQTT task.
 // Modified by sqidram (2026) for Haven-io (audit, quality): one parser for the blind topics (parseBlindTopic, descriptionOf), never-subscribed absolute/set topic removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -123,7 +124,7 @@ void setMqttSettings(const MqttSettings &s) {
     xSemaphoreGive(s_settingsMutex);
 
     if (connectionChanged) {
-        addLogMessage("MQTT settings changed, reconnecting");
+        logInfo("MQTT settings changed, reconnecting");
         s_reconfigure.store(true);
         if (s_mqttSchedulerTask) xTaskNotifyGive(s_mqttSchedulerTask);
     }
@@ -157,7 +158,7 @@ static void stopHeartbeat() {
 static void storeHardcodedConfigValue(const char* desc, const char* key, std::string &value) {
     if (!nvs_read_string(key, value)) {
         if (value.empty()) {
-            Serial.printf("%s not set\n", desc);
+            logWarning("%s not set", desc);
         } else {
             nvs_write_string(key, value);
         }
@@ -183,7 +184,7 @@ void initMqtt() {
 
     if (xTaskCreatePinnedToCore(mqttSchedulerTask, "mqttScheduler", 4096, nullptr,
                                 1, &s_mqttSchedulerTask, tskNO_AFFINITY) != pdPASS) {
-        Serial.println("Failed to create MQTT scheduler task");
+        logError("Failed to create MQTT scheduler task");
         s_mqttSchedulerTask = nullptr;
         return;
     }
@@ -479,16 +480,15 @@ static void connectNow() {
         return;  // Avoid parallel connection attempts
     }
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("WiFi not connected, skipping MQTT connection");
+        logInfo("WiFi not connected, skipping MQTT connection");
         return;
     }
     if (s_activeServer.empty()) {
-        Serial.println("MQTT server not configured");
+        logWarning("MQTT server not configured");
         return;
     }
     s_lastMqttConnectAttemptMs = millis();
-    Serial.printf("Connecting to MQTT at %s:%u...\n", s_activeServer.c_str(), s_activePort);
-    addLogMessage(String("Connecting to MQTT at ") + s_activeServer.c_str() + ":" + String(s_activePort));
+    logInfo("Connecting to MQTT at %s:%u...", s_activeServer.c_str(), static_cast<unsigned>(s_activePort));
     mqttStatus = ConnState::Connecting;
     updateDisplayStatus();
     mqttClient.connect();
@@ -502,8 +502,7 @@ void connectToMqtt() {
 }
 
 void onMqttConnect(bool sessionPresent) {
-    Serial.println("Connected to MQTT.");
-    addLogMessage(String("Connected to MQTT at ") + s_activeServer.c_str() + ":" + String(s_activePort));
+    logInfo("Connected to MQTT at %s:%u", s_activeServer.c_str(), static_cast<unsigned>(s_activePort));
     mqttStatus = ConnState::Connected;
     updateDisplayStatus();
 
@@ -521,9 +520,7 @@ void onMqttConnect(bool sessionPresent) {
 }
 
 void onMqttDisconnect(AsyncMqttClientDisconnectReason reason) {
-    Serial.print("Disconnected from MQTT. Reason: ");
-    Serial.println(static_cast<uint8_t>(reason));
-    addLogMessage(String("Disconnected from MQTT (reason ") + String(static_cast<uint8_t>(reason)) + ")");
+    logWarning("Disconnected from MQTT (reason %u)", static_cast<unsigned>(reason));
     mqttStatus = ConnState::Disconnected;
     updateDisplayStatus();
     stopHeartbeat();
@@ -696,26 +693,26 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
     // A message cut into several parts or longer than that is refused, and the
     // payload is copied on the heap (before: array on the stack sized by the network).
     if (index != 0 || len != total || total > MQTT_MAX_COMMAND_PAYLOAD) {
-        Serial.printf("MQTT: message on %s ignored (%u bytes)\n", topic, static_cast<unsigned>(total));
+        logWarning("MQTT: message on %s ignored (%u bytes)", topic, static_cast<unsigned>(total));
         return;
     }
 
     std::string topicStr(topic);
     std::string payloadStr(payload, len);
-    Serial.printf("Received MQTT %s %s\n", topic, payloadStr.c_str());
+    logInfo("Received MQTT %s %s", topic, payloadStr.c_str());
 
     // haven-io (audit, quality): one parser for every blind topic, havenio/<id>/<action>
     // (before: 7 nearly identical blocks, each with its own search of the blind).
     std::string id;
     std::string action;
     if (!parseBlindTopic(topicStr, MQTT_PREFIX, id, action)) {
-        Serial.printf("*> MQTT topic not handled: %s <*\n", topic);
+        logWarning("MQTT: topic not handled: %s", topic);
         return;
     }
     auto *blinds = IOHC::iohcRemote1W::getInstance();
     const std::string description = blinds->descriptionOf(id);
     if (description.empty()) {
-        Serial.printf("*> MQTT Unknown device %s <*\n", id.c_str());
+        logWarning("MQTT: unknown device %s", id.c_str());
         return;
     }
 
@@ -744,7 +741,7 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
         else if (payloadStr == "stop") run(IOHC::RemoteButton::Stop, "stop");
         else if (payloadStr == "vent") run(IOHC::RemoteButton::Vent, "vent");
         else if (payloadStr == "force") run(IOHC::RemoteButton::ForceOpen, "force");
-        else Serial.printf("*> MQTT Unknown %s <*\n", payloadStr.c_str());
+        else logWarning("MQTT: unknown command %s", payloadStr.c_str());
     } else if (action == "pair") {
         run(IOHC::RemoteButton::Pair, "pair");
     } else if (action == "add") {
@@ -752,7 +749,7 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
     } else if (action == "remove") {
         run(IOHC::RemoteButton::Remove, "remove");
     } else {
-        Serial.printf("*> MQTT topic not handled: %s <*\n", topic);
+        logWarning("MQTT: topic not handled: %s", topic);
         return;
     }
     // Clear the retained command, so that it is not run again at the next connection.

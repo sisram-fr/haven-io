@@ -98,7 +98,7 @@ The `ws://{mdns-host}/ws` endpoint sends live JSON messages:
 |===
 | `type` | Content
 
-| `log` | A log line (`message`)
+| `log` | A log line (`message`) and its level (`level`: `info`, `warning` or `error`)
 | `position` | A blind's position (`id`, `position`)
 | `lastaddr` | The last address received (`address`)
 | `init` | The list of blinds has changed

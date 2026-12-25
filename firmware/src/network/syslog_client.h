@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): single sendSyslog().
 /*
    Syslog helper for forwarding log messages to a remote server
 */
@@ -16,8 +17,6 @@ void initSyslog();
 void resetSyslog();
 
 // Legacy signature (no severity)
-void sendSyslog(const String &msg);
-
 // New signature with explicit severity (0..7)
 // 0 emerg, 1 alert, 2 crit, 3 err, 4 warn, 5 notice, 6 info, 7 debug
 void sendSyslog(const String &msg, int severity);

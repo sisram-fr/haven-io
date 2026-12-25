@@ -85,7 +85,7 @@ Réglage : *Réglages → Intégration → Syslog*.
 * Facultatif : un *tag* (par exemple `mamaison`) pour reconnaître vos messages.
 * Le bouton *Envoyer test* envoie un message d'essai.
 
-NOTE: Seuls les événements de la carte sont envoyés : aucun identifiant ni adresse IP.
+NOTE: Seuls les événements de la carte sont envoyés : aucun identifiant ni adresse IP. Chaque message garde son niveau (erreur, avertissement, info). Les clés (par exemple pendant l'apprentissage d'une télécommande) ne s'affichent que sur le moniteur série USB, jamais envoyées.
 
 IMPORTANT: Le transfert est *désactivé* par défaut.
 Le champ *serveur* est vide par défaut : rien n'est envoyé tant que vous n'indiquez pas votre propre serveur.

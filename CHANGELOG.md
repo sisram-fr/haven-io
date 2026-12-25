@@ -39,6 +39,9 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Web interface: English is the reference and fallback language (before: French); the browser language is still used when it is one of the 5 languages.
 - Code quality (audit): duplicated code grouped (blind search by address, MQTT topic handling, 2W reply addresses, LED blink, fallback network defaults now in `user_config.h`), compiler warnings enabled (`-Wall -Wextra`) for the project code, `IRAM_ATTR` kept only on the radio interrupt, comments rewritten (no more pasted radio logs or descriptions of parameters that do not exist), 2 more unit tests (MQTT topics).
 - Web interface: a new log line only redraws the *Log* screen (before: the whole interface); the level of a message from the board is read from its English words only.
+- Architecture (audit): one log API with a level (`logDebug`, `logInfo`, `logWarning`, `logError`), used by the whole firmware instead of 5 mixed ways (`Serial.printf`, `printf`, `ESP_LOGx`, `addLogMessage`…). The level goes to the web page (`level` in the WebSocket `log` message) and to syslog (severity); keys are only printed on the USB serial port. Radio frames are formatted once (`decode()` returns the text; the second copy `decodeToString()` is removed).
+- Architecture (audit): console commands kept in a `std::vector` (before: C array of 100 entries allocated with `malloc`); the 6 shared objects (radio, 1W blinds, remote map, 2W devices, system table) are created once even when two tasks ask at the same time.
+- Console: the short answers of commands (usage, errors, results) also appear on the *Log* page.
 
 ### Removed
 - Never-used code (about 22 KB less firmware): `discover2A` replay of a frame recorded at the original author's home, `fake0` and `ack` commands, `Other2W.json` file, code for the CC1101 radio and the ESP8266, CRC computation (done by the radio chip), test keys, never-read frame fields (`delayed`: the delay "to leave time to answer" never existed), never-called timer, radio and syslog functions, commented-out settings in `platformio.ini`.
@@ -46,6 +49,8 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 
 ### Fixed
 - When the file system is missing (board flashed without it), the screen now shows "No file system" and the serial console says how to fix it (before: the board stopped silently).
+- USB console: a line ending with only `LF` or only `CR` lost its last characters (`help` became `hel` and was unknown); two spaces between words gave an empty argument.
+- Serial port: two tasks writing at the same time no longer mix their lines; no more false "does not exist" errors for temporary files and the web page.
 - Bugs found by the code audit:
   - `setTemp`: from 25.6 °C the temperature wrapped (28.0 was sent as 2.4); it is now sent on 2 bytes, and only 0 or 7.0 to 28.0 is accepted;
   - 2W frames published on MQTT: `from` and `to` were swapped;

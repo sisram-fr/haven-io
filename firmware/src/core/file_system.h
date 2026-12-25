@@ -30,4 +30,9 @@
 void listFS();
 void cat(const char *fname);
 void rm(const char *fname);
+
+// haven-io (audit, architecture): LittleFS.exists() and LittleFS.remove() print an error
+// when the file is missing (normal for temporary files): these two stay silent.
+bool fileExists(const char *path);
+void removeFile(const char *path);  // deletes the file if it exists
 #endif // FILESYSTEMHELPERS_H

@@ -13,13 +13,8 @@ export const useLogs = () => useContext(LogContext);
 
 let nextId = 1;
 
-// Messages from the board are in English and carry no level: it is read from their words.
-// Messages of the interface give their level themselves (log(text, "error")).
-function boardLevel(text) {
-  if (/\berror\b|\bfail/i.test(text)) return "error";
-  if (/\bwarn/i.test(text)) return "warning";
-  return "info";
-}
+// Every message has a level: the board sends it (m.level), the interface gives it (log(text, "error")).
+const LEVELS = ["info", "warning", "error"];
 
 // day: the translated unit, t("time.day").
 export function formatUptime(seconds, day) {
@@ -99,7 +94,7 @@ export function AppProvider({ children }) {
   // Live messages from the board (/ws): log, blind positions, last address.
   const onMessage = useRef();
   onMessage.current = (m) => {
-    if (m.type === "log") log(m.message, boardLevel(m.message));
+    if (m.type === "log") log(m.message, LEVELS.includes(m.level) ? m.level : "info");
     else if (m.type === "position") setDevices((ds) => ds.map((d) => (d.id === m.id ? { ...d, position: m.position } : d)));
     else if (m.type === "init") refreshDevices();
     else if (m.type === "lastaddr") setLastAddr(m.address || "");

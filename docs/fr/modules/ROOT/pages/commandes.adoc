@@ -5,7 +5,7 @@ La carte comprend des *commandes texte*.
 Vous pouvez les taper :
 
 * dans la *console de l'interface web* (page *Journal*) ;
-* dans le *moniteur série* de PlatformIO (vitesse `115200`), carte branchée en USB.
+* dans le *moniteur série* de PlatformIO (vitesse `115200`), carte branchée en USB. Toutes les fins de ligne marchent (`LF`, `CR` ou `CR LF`).
 
 TIP: Dans l'interface web, l'appareil choisi dans la liste est *ajouté automatiquement* à la commande.
 Par exemple, volet « Salon » sélectionné + `position 40` revient à taper `position Salon 40` dans le moniteur série.

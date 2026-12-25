@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: Haven-io symbol on the screen; remote name returned by copy (invalid pointer); file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed, sqidram logo instead of the MiOpen.IO logo.
 // Modified by sqidram (2026) for Haven-io (audit): address shown with the saved name (B5).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -22,6 +23,7 @@
 #include "user_config.h"
 #if defined(SSD1306_DISPLAY)
 #include "display/oled.h"
+#include "core/log_buffer.h"
 #include "protocol/iohc_crypto.h"
 #include "devices/remote_map.h"
 #include "core/console.h"
@@ -170,7 +172,7 @@ bool initDisplay() {
 
     if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 4096, nullptr, 1,
                                 &displayTaskHandle, tskNO_AFFINITY) != pdPASS) {
-        Serial.println("Failed to create display task");
+        logError("Failed to create display task");
         return false;
     }
 

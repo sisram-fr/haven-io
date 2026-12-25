@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): recursive send lock (txMutex).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
 // Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed(), Arduino.h included, unused macro removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -85,7 +86,6 @@ namespace IOHC {
             void queueSend(std::vector<iohcPacket*> &iohcTx);
             void startQueuedSend();
 
-            static iohcRadio *_iohcRadio;
             static uint8_t _flags[2];
 
 

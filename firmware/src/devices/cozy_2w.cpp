@@ -5,6 +5,7 @@
 //   add/remove/list heaters; shared sending (sendTo); argument checks.
 // Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2); setTemp sends tenths of a degree on 2 bytes and checks 7-28 (B1).
 // Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed(), size printed with %u.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -23,6 +24,7 @@
 
 #include "devices/cozy_2w.h"
 #include <LittleFS.h>
+#include "core/file_system.h"
 #include "protocol/iohc_crypto.h"
 #include "core/log_buffer.h"
 #include <ArduinoJson.h>
@@ -30,18 +32,20 @@
 #include <cmath>
 
 namespace IOHC {
-    iohcCozyDevice2W *iohcCozyDevice2W::_iohcCozyDevice2W = nullptr;
 
     iohcCozyDevice2W::iohcCozyDevice2W() {
         gatewayAddress(gateway);
     }
 
+    // haven-io (audit, architecture): created once, on the first call, even when two tasks ask at
+    // the same time (C++ local static). Before: "if (!p) p = new ..." could create two of them.
     iohcCozyDevice2W *iohcCozyDevice2W::getInstance() {
-        if (!_iohcCozyDevice2W) {
-            _iohcCozyDevice2W = new iohcCozyDevice2W();
-            _iohcCozyDevice2W->load();
-        }
-        return _iohcCozyDevice2W;
+        static iohcCozyDevice2W *const instance = [] {
+            auto *created = new iohcCozyDevice2W();
+            created->load();
+            return created;
+        }();
+        return instance;
     }
 
     /**
@@ -80,7 +84,7 @@ namespace IOHC {
         if (data && data->size() > argIndex) {
             Address a{};
             if (hexStringToBytes(data->at(argIndex), a.data(), a.size()) != a.size()) {
-                addLogMessage(String("Invalid 2W address: ") + data->at(argIndex).c_str());
+                logWarning("Invalid 2W address: %s", data->at(argIndex).c_str());
                 return out;
             }
             out.push_back(a);
@@ -92,7 +96,7 @@ namespace IOHC {
             out.push_back(a);
         }
         if (out.empty())
-            addLogMessage("No 2W device known: add one with new2W <address> <name>");
+            logWarning("No 2W device known: add one with new2W <address> <name>");
         return out;
     }
 
@@ -121,14 +125,14 @@ namespace IOHC {
     /// Emulates device button press
     void iohcCozyDevice2W::cmd(DeviceButton cmd, Tokens *data) {
         if (!_radioInstance) {
-            Serial.println("NO RADIO INSTANCE");
+            logError("2W: no radio instance");
             _radioInstance = IOHC::iohcRadio::getInstance();
         }
         // Commands with a value: it is required (before: crash when it was missing).
         const bool needsValue = cmd == DeviceButton::setTemp || cmd == DeviceButton::setMode ||
                                 cmd == DeviceButton::setPresence || cmd == DeviceButton::setWindow;
         if (needsValue && (!data || data->size() < 2)) {
-            addLogMessage("Missing value, see the command list (help)");
+            logWarning("Missing value, see the command list (help)");
             return;
         }
         // Address argument: after the value, if there is one.
@@ -145,7 +149,7 @@ namespace IOHC {
             case DeviceButton::setTemp: {
                 const float temp = strtof(data->at(1).c_str(), nullptr);
                 if (temp != 0.0f && (temp < 7.0f || temp > 28.0f)) {
-                    addLogMessage("Temperature: 7.0 to 28.0 (0 = read the current one)");
+                    logWarning("Temperature: 7.0 to 28.0 (0 = read the current one)");
                     return;
                 }
                 // haven-io (audit B1): tenths of a degree on 2 bytes, low byte first. Before,
@@ -211,13 +215,13 @@ namespace IOHC {
     }
 
     void iohcCozyDevice2W::listDevices() const {
-        addLogMessage(String("Gateway 2W address: ") + bytesToHexString(gateway, 3).c_str());
+        logInfo("Gateway 2W address: %s", bytesToHexString(gateway, 3).c_str());
         if (devices.empty()) {
-            addLogMessage("No 2W device known");
+            logInfo("No 2W device known");
             return;
         }
         for (const auto &d: devices)
-            addLogMessage(String(bytesToHexString(d._node, 3).c_str()) + ": " + d._description.c_str());
+            logInfo("%s: %s", bytesToHexString(d._node, 3).c_str(), d._description.c_str());
     }
 
     /**
@@ -226,11 +230,11 @@ namespace IOHC {
     */
     bool iohcCozyDevice2W::load() {
         _radioInstance = iohcRadio::getInstance();
-        if (!LittleFS.exists(COZY_2W_FILE)) {
-            Serial.printf("*2W Cozy devices not available\n");
+        if (!fileExists(COZY_2W_FILE)) {
+            logWarning("2W Cozy devices file not available");
             return false;
         }
-        Serial.printf("Loading Cozy 2W devices settings from %s\n", COZY_2W_FILE);
+        logInfo("Loading Cozy 2W devices settings from %s", COZY_2W_FILE);
 
         fs::File f = LittleFS.open(COZY_2W_FILE, "r", true);
         JsonDocument doc;
@@ -239,8 +243,7 @@ namespace IOHC {
 
         // haven-io: do not go on with a damaged file (from djbenbe, commit caf99c7)
         if (error) {
-            Serial.print("Failed to parse JSON: ");
-            Serial.println(error.c_str());
+            logError("%s: failed to parse JSON: %s", COZY_2W_FILE, error.c_str());
             return false;
         }
 
@@ -251,7 +254,7 @@ namespace IOHC {
             d._description = kv.value()["description"] | "";
             devices.push_back(d);
         }
-        Serial.printf("Loaded %u x 2W devices\n", static_cast<unsigned>(devices.size()));
+        logInfo("Loaded %u x 2W devices", static_cast<unsigned>(devices.size()));
 
         return true;
     }

@@ -5,7 +5,7 @@ The board understands *text commands*.
 You can type them:
 
 * in the *web interface console* (*Log* page);
-* in the PlatformIO *serial monitor* (speed `115200`), with the board plugged in over USB.
+* in the PlatformIO *serial monitor* (speed `115200`), with the board plugged in over USB. Any line ending works (`LF`, `CR` or `CR LF`).
 
 TIP: In the web interface, the device chosen in the list is *added automatically* to the command.
 For example, blind "Living" selected + `position 40` is the same as typing `position Living 40` in the serial monitor.

@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 #ifndef IOHC_REMOTE_MAP_H
 #define IOHC_REMOTE_MAP_H
 
@@ -32,7 +33,6 @@ namespace IOHC {
     private:
         iohcRemoteMap();
         bool save();
-        static iohcRemoteMap* _instance;
         std::vector<entry> _entries;
     };
 }

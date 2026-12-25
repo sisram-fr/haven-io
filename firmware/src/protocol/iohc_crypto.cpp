@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: transfer key taken from crypto_2w_utils.h (it was written twice); CRC computation removed (done by the radio chip); ESP8266 and commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit): hexStringToBytes bounded by the destination size; no variable-length array.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -19,6 +20,7 @@
  */
 
 #include "protocol/iohc_crypto.h"
+#include "core/log_buffer.h"
 #include "protocol/crypto_2w_utils.h"
 #include <cctype>
 #include <cstdlib>
@@ -73,7 +75,7 @@ namespace iohcCrypto {
 
     std::vector<uint8_t> constructInitialValue(const std::vector<uint8_t>& frame_data, const uint8_t *challenge = nullptr, const uint8_t *sequence_number = nullptr) {
         if (!challenge && !sequence_number) {
-            printf("Cannot create initial value: no mode selected\n");
+            logError("Cannot create initial value: no mode selected");
             return {};
         }
 

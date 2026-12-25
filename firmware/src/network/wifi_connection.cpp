@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit): minimum WPA2 as named (B3); mDNS uses the saved name, deviceHostname() (B5).
 // Modified by sqidram (2026) for Haven-io (audit, quality): fallback defaults from user_config.h, unused PORTAL_TIMEOUT removed, comments translated.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (no more double serial + web lines).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -124,7 +125,7 @@ static void startTimeSync() {
         sntpServer[sizeof(sntpServer) - 1] = '\0';
     }
     configTzTime(TIME_ZONE, sntpServer);
-    addLogMessage(String("Time sync started with ") + sntpServer);
+    logInfo("Time sync started with %s", sntpServer);
 }
 
 static void handleWifiConnected() {
@@ -137,7 +138,7 @@ static void handleWifiConnected() {
         s_wifiReconnectAttempts = 0;
 
         if (WiFi.getMode() == WIFI_AP_STA) {
-            Serial.println("WiFi: connected, disabling fallback AP mode");
+            logInfo("WiFi: connected, disabling fallback AP mode");
             WiFi.mode(WIFI_STA);
         }
 
@@ -148,10 +149,10 @@ static void handleWifiConnected() {
         if (!mdnsStarted) {
             // haven-io (audit B5): the saved name (before: always DEVICE_HOSTNAME).
             if (!MDNS.begin(deviceHostname().c_str())) {
-                Serial.println("WiFi: mDNS start failed");
+                logWarning("WiFi: mDNS start failed");
             } else {
                 mdnsStarted = true;
-                Serial.printf("WiFi: mDNS started at http://%s.local\n", deviceHostname().c_str());
+                logInfo("WiFi: mDNS started at http://%s.local", deviceHostname().c_str());
             }
         }
 
@@ -166,7 +167,7 @@ static void handleWifiConnected() {
 }
 
 static void configureWifiDisconnected() {
-    Serial.println("WiFi: connection lost (event)");
+    logWarning("WiFi: connection lost (event)");
     wifiStatus.connectionStatus = ConnState::Disconnected;
     wifiStatus.signalStrengthPercent = 0;
     wifiStatus.rssi = 0;
@@ -288,10 +289,10 @@ static void applySavedNetworkSettings() {
 
     if (hasIp && hasGateway && hasMask) {
         if (!WiFi.config(ip, gateway, mask, dns1, dns2)) {
-            Serial.println("WiFi: static network config failed, falling back to DHCP");
+            logWarning("WiFi: static network config failed, falling back to DHCP");
         }
     } else {
-        Serial.println("WiFi: static network config incomplete, falling back to DHCP");
+        logWarning("WiFi: static network config incomplete, falling back to DHCP");
     }
 }
 
@@ -313,8 +314,7 @@ static uint32_t readFallbackTimeoutMs() {
 }
 
 static void resetWiFiStack() {
-    Serial.println("WiFi: Resetting WiFi stack after prolonged disconnect...");
-    addLogMessage("WiFi: resetting WiFi stack");
+    logWarning("WiFi: resetting the WiFi stack after a long disconnection");
     WiFi.disconnect(false, false);
     vTaskDelay(pdMS_TO_TICKS(250));
     WiFi.mode(WIFI_OFF);
@@ -330,7 +330,7 @@ static void runConfigPortal(const std::string& ssid, bool hasWifiConfiguration);
 
 static void triggerWiFiReconnect() {
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("WiFi: Trigger WiFi reconnect...");
+        logInfo("WiFi: Trigger WiFi reconnect...");
         applyAdvancedWiFiSettings();
         WiFi.mode(WIFI_STA);
         WiFi.begin();
@@ -343,8 +343,7 @@ static void triggerWiFiReconnect() {
         const uint16_t runtimeFallbackRetries = readFallbackU16(NVS_KEY_FB_RUN, FALLBACK_RUN_RETRIES);
         if (readFallbackEnabled() && runtimeFallbackRetries > 0 &&
             s_wifiReconnectAttempts >= runtimeFallbackRetries) {
-            Serial.println("WiFi: opening fallback AP after reconnect retries");
-            addLogMessage("WiFi: opening fallback AP after reconnect retries");
+            logWarning("WiFi: opening fallback AP after reconnect retries");
             s_wifiReconnectAttempts = 0;
             runConfigPortal(getConfiguredSSID(), true);
             return;
@@ -357,8 +356,7 @@ static void triggerWiFiReconnect() {
             }
 
             if (static_cast<int32_t>(now - s_wifiDisconnectedSinceMs) >= static_cast<int32_t>(WIFI_RESTART_AFTER_MS)) {
-                Serial.println("WiFi: disconnected too long, restarting device");
-                addLogMessage("WiFi: disconnected too long, restarting device");
+                logWarning("WiFi: disconnected too long, restarting device");
                 esp_restart();
             }
         }
@@ -381,7 +379,7 @@ static void startSetupAccessPoint() {
     s_setupDns.start(53, "*", SETUP_AP_IP);
     s_setupPortalActive = true;
     ensureWebServerStarted();
-    Serial.printf("WiFi: setup AP '%s' open, page http://%s/setup.html\n", SETUP_AP_SSID, SETUP_AP_IP.toString().c_str());
+    logInfo("WiFi: setup AP '%s' open, page http://%s/setup.html", SETUP_AP_SSID, SETUP_AP_IP.toString().c_str());
 }
 
 static void stopSetupAccessPoint() {
@@ -393,11 +391,9 @@ static void stopSetupAccessPoint() {
 
 static void runConfigPortal(const std::string& ssid, bool hasWifiConfiguration) {
     if (hasWifiConfiguration) {
-        Serial.println("WiFi: Configured network not found, opening setup portal...");
-        addLogMessage("WiFi: configured network not found, opening setup AP " SETUP_AP_SSID);
+        logWarning("WiFi: configured network not found, opening setup AP " SETUP_AP_SSID);
     } else {
-        Serial.println("WiFi: No WiFi network configured, opening setup portal...");
-        addLogMessage("WiFi: no network configured, opening setup AP " SETUP_AP_SSID);
+        logInfo("WiFi: no network configured, opening setup AP " SETUP_AP_SSID);
     }
 
     applyAdvancedWiFiSettings();
@@ -443,16 +439,16 @@ static void runConfigPortal(const std::string& ssid, bool hasWifiConfiguration) 
         vTaskDelay(pdMS_TO_TICKS(20));
 
         if (WiFi.status() == WL_CONNECTED) {
-            Serial.println("WiFi: connected, closing setup portal");
+            logInfo("WiFi: connected, closing setup portal");
             portalClosed = true;
         } else if (portalTimeoutMs > 0 && millisRemaining < 0) {
-            Serial.println("WiFi: Setup portal timeout, closing portal...");
+            logInfo("WiFi: Setup portal timeout, closing portal...");
             portalClosed = true;
 
             if (hasWifiConfiguration) {
-                Serial.printf("WiFi: Device keeps waiting for connection on network: %s. Restart to re-open the setup portal.\n", ssid.c_str());
+                logInfo("WiFi: Device keeps waiting for connection on network: %s. Restart to re-open the setup portal.", ssid.c_str());
             } else {
-                Serial.println("WiFi: Restart the device manually to re-open the setup portal!");
+                logInfo("WiFi: Restart the device manually to re-open the setup portal!");
             }
         }
     }
@@ -476,7 +472,7 @@ static void wifiWorker(void * pvParameters) {
         for (uint16_t attempt = 0; attempt < bootRetries && status != WL_CONNECTED; ++attempt) {
             applyAdvancedWiFiSettings();
             WiFi.begin();
-            Serial.printf("WiFi: Attempt connection to '%s' (%u/%u)...\n", ssid.c_str(), attempt + 1, bootRetries);
+            logInfo("WiFi: Attempt connection to '%s' (%u/%u)...", ssid.c_str(), attempt + 1, bootRetries);
             status = (wl_status_t)WiFi.waitForConnectResult(10000);
         }
     }
@@ -543,7 +539,7 @@ void initWifi() {
     WiFi.onEvent(onWiFiEvent);
     WiFi.setAutoReconnect(true);
 
-    Serial.printf("WiFi MAC: %s\n", WiFi.macAddress().c_str());
+    logInfo("WiFi MAC: %s", WiFi.macAddress().c_str());
 }
 
 void clearWifi() {

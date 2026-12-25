@@ -1,11 +1,13 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit): optional web password (setWebPassword).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): broadcastLog() with a level.
 #ifndef WEB_SERVER_HANDLER_H
 #define WEB_SERVER_HANDLER_H
 
 #include <Arduino.h>
 #include "user_config.h"
 #include <string>
+#include "core/log_buffer.h"
 
 // Forward declaration if ESPAsyncWebServer is used
 class ESPAsyncWebServer;
@@ -13,7 +15,7 @@ class ESPAsyncWebServer;
 #if defined(WEBSERVER)
 void setupWebServer();
 void loopWebServer(); // If any loop processing is needed for the web server
-void broadcastLog(const String &msg);
+void broadcastLog(LogLevel level, const String &msg);
 void broadcastDevicePosition(const String &id, int position);
 void broadcastLastAddress(const String &addr);
 // haven-io (audit C1): web password (empty = none). False unless 8 to 64 characters.

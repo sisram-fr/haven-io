@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): memory leak fixed in sent(), old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit): no serial message on every radio state change; received frame freed when there is no callback.
 // Modified by sqidram (2026) for Haven-io: lock on the radio send queue,
+// Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API.
 // transmit safety timeout, callback task stack size.
 // Modified by sqidram (2026) for Haven-io: never-compiled or never-called code removed (CC1101 radio, ESP8266, i_preamble, i_payload,
 //   never-read RSSI/SNR/AFC measurements, old commented-out send function, send_lock).
@@ -38,7 +39,6 @@
 static constexpr uint8_t RADIO_FIFO_SIZE = 64;  // SX1276 FIFO size in FSK mode (bytes)
 
 namespace IOHC {
-    iohcRadio *iohcRadio::_iohcRadio = nullptr;
     uint8_t iohcRadio::_flags[2] = {0, 0};
     volatile iohcRadio::RadioState iohcRadio::radioState = iohcRadio::RadioState::IDLE;
     volatile bool iohcRadio::txComplete = false;
@@ -137,17 +137,17 @@ namespace IOHC {
         callbackQueue = xQueueCreate(20, sizeof(struct Callback *));
         auto callbackTaskCode = xTaskCreatePinnedToCore(callbackTaskLoop, "CallbackTask", 8192 /* haven-io: 4096 too small (commit 3ae26ca) */, NULL, 5, &callbackTask, 0);
         if (callbackTaskCode != pdPASS || callbackQueue == NULL) {
-            printf("ERROR: Can't create callback-task or corresponding queue %d\n", callbackTaskCode);
+            logError("Radio: cannot create the callback task or its queue (%d)", callbackTaskCode);
             return;
         }
 
         // start state machine
-        printf("Starting Interrupt Handler...\n");
+        logInfo("Starting interrupt handler...");
         BaseType_t task_code = xTaskCreatePinnedToCore(handle_interrupt_task, "handle_interrupt_task", 8192,
                                                        this /*nullptr*//*device*/, /*tskIDLE_PRIORITY*/4,
                                                        &handle_interrupt, /*tskNO_AFFINITY*/xPortGetCoreID());
         if (task_code != pdPASS) {
-            printf("ERROR STATEMACHINE Can't create task %d\n", task_code);
+            logError("Radio: cannot create the state machine task (%d)", task_code);
             return;
         }
     }
@@ -158,10 +158,11 @@ namespace IOHC {
      *
      * @return An instance of the `iohcRadio` class is being returned.
      */
+    // haven-io (audit, architecture): created once, on the first call, even when two tasks ask at
+    // the same time (C++ local static). Before: "if (!p) p = new ..." could create two of them.
     iohcRadio *iohcRadio::getInstance() {
-        if (!_iohcRadio)
-            _iohcRadio = new iohcRadio();
-        return _iohcRadio;
+        static iohcRadio *const instance = new iohcRadio();
+        return instance;
     }
 
 // Starts the radio in receive mode on scan_freqs[0]. scanTimeUs = 0 uses the default
@@ -330,7 +331,6 @@ void iohcRadio::onTxTicker(void *arg) {
     }
 
     // ✅ TXDONE received
-    ESP_LOGD("RADIO", "TXDONE flag set, ready to send repeat or next packet.\n");
 
     // 🔁 Repeat logic
     if (packet->repeat > 0) {
@@ -401,8 +401,7 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         bool ret = false;
         if (packet) {
             packetStamp = esp_timer_get_time();
-            packet->decode(true);
-            addLogMessage(String(packet->decodeToString(true).c_str()));
+            logInfo("%s", packet->decode(true).c_str());
         }
         // haven-io: the packet is freed here when there is no callback (before: memory leak).
         // Otherwise, the callback task frees it after use (callbackTaskLoop).
@@ -451,8 +450,7 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
             return true;
         }
 
-        iohc->decode(true);
-        addLogMessage(String(iohc->decodeToString(true).c_str()));
+        logInfo("%s", iohc->decode(true).c_str());
 
         if (!rxCB || !queueCallback(&rxCB, iohc)) {
             delete iohc;

@@ -1,16 +1,18 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit): invalid RemoteMap.json addresses skipped at load.
 // Modified by sqidram (2026) for Haven-io (audit, quality): size printed with %u.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 #include "devices/remote_map.h"
+#include "core/log_buffer.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+#include "core/file_system.h"
 #include "protocol/iohc_crypto.h"
 #include "devices/remote_1w.h"
 #include <cstring>
 #include <algorithm>
 
 namespace IOHC {
-    iohcRemoteMap* iohcRemoteMap::_instance = nullptr;
 
     static std::string resolveDevice(const std::string &device) {
         const auto &remotes = iohcRemote1W::getInstance()->getRemotes();
@@ -23,20 +25,23 @@ namespace IOHC {
         return device;
     }
 
+    // haven-io (audit, architecture): created once, on the first call, even when two tasks ask at
+    // the same time (C++ local static). Before: "if (!p) p = new ..." could create two of them.
     iohcRemoteMap* iohcRemoteMap::getInstance() {
-        if (!_instance) {
-            _instance = new iohcRemoteMap();
-            _instance->load();
-        }
-        return _instance;
+        static iohcRemoteMap *const instance = [] {
+            auto *created = new iohcRemoteMap();
+            created->load();
+            return created;
+        }();
+        return instance;
     }
 
     iohcRemoteMap::iohcRemoteMap() = default;
 
     bool iohcRemoteMap::load() {
         _entries.clear();
-        if (!LittleFS.exists(REMOTE_MAP_FILE)) {
-            Serial.printf("*remote map not available\n");
+        if (!fileExists(REMOTE_MAP_FILE)) {
+            logWarning("Remote map file not available");
             return false;
         }
         fs::File f = LittleFS.open(REMOTE_MAP_FILE, "r");
@@ -44,14 +49,13 @@ namespace IOHC {
         DeserializationError error = deserializeJson(doc, f);
         f.close();
         if (error) {
-            Serial.print("Failed to parse JSON: ");
-            Serial.println(error.c_str());
+            logError("%s: failed to parse JSON: %s", REMOTE_MAP_FILE, error.c_str());
             return false;
         }
         for (JsonPair kv : doc.as<JsonObject>()) {
             entry e{};
             if (hexStringToBytes(kv.key().c_str(), e.node) != sizeof(e.node)) {
-                Serial.printf("RemoteMap.json: invalid address skipped: %s\n", kv.key().c_str());
+                logWarning("RemoteMap.json: invalid address skipped: %s", kv.key().c_str());
                 continue;
             }
             JsonObject obj = kv.value().as<JsonObject>();
@@ -62,7 +66,7 @@ namespace IOHC {
             }
             _entries.push_back(e);
         }
-        Serial.printf("Loaded %u remotes map\n", static_cast<unsigned>(_entries.size()));
+        logInfo("Loaded %u remotes map", static_cast<unsigned>(_entries.size()));
         return true;
     }
 
@@ -81,7 +85,7 @@ namespace IOHC {
     bool iohcRemoteMap::save() {
         fs::File f = LittleFS.open(REMOTE_MAP_FILE, "w");
         if (!f) {
-            Serial.println("Failed to open remote map for writing");
+            logError("Failed to open remote map for writing");
             return false;
         }
         JsonDocument doc;
@@ -100,7 +104,7 @@ namespace IOHC {
 
     bool iohcRemoteMap::add(const address node, const std::string &name) {
         if (find(node)) {
-            Serial.println("Remote already exists");
+            logWarning("Remote already exists");
             return false;
         }
         entry e{};
@@ -118,11 +122,11 @@ namespace IOHC {
                     e.devices.push_back(desc);
                     return save();
                 }
-                Serial.println("Device already linked");
+                logWarning("Device already linked");
                 return false;
             }
         }
-        Serial.println("Remote not found");
+        logWarning("Remote not found");
         return false;
     }
 
@@ -135,11 +139,11 @@ namespace IOHC {
                     e.devices.erase(it);
                     return save();
                 }
-                Serial.println("Device not found");
+                logWarning("Device not found");
                 return false;
             }
         }
-        Serial.println("Remote not found");
+        logWarning("Remote not found");
         return false;
     }
 
@@ -147,7 +151,7 @@ namespace IOHC {
         auto it = std::find_if(_entries.begin(), _entries.end(),
                                [&](const entry &e) { return memcmp(e.node, node, sizeof(address)) == 0; });
         if (it == _entries.end()) {
-            Serial.println("Remote not found");
+            logWarning("Remote not found");
             return false;
         }
         it->name = name;
@@ -158,7 +162,7 @@ namespace IOHC {
         auto it = std::find_if(_entries.begin(), _entries.end(),
                                [&](const entry &e) { return memcmp(e.node, node, sizeof(address)) == 0; });
         if (it == _entries.end()) {
-            Serial.println("Remote not found");
+            logWarning("Remote not found");
             return false;
         }
         _entries.erase(it);

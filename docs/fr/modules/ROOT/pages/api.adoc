@@ -98,7 +98,7 @@ L'adresse `ws://{mdns-host}/ws` envoie des messages JSON en direct :
 |===
 | `type` | Contenu
 
-| `log` | Une ligne de journal (`message`)
+| `log` | Une ligne de journal (`message`) et son niveau (`level` : `info`, `warning` ou `error`)
 | `position` | La position d'un volet (`id`, `position`)
 | `lastaddr` | La dernière adresse reçue (`address`)
 | `init` | La liste des volets a changé

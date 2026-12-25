@@ -1,7 +1,9 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: version check removed on boards without OTA (NO_UPDATE_CHECK). GitHub certificate moved to certs/. Note for cppcheck. Embedded certificate name follows its path from the root.
 // Modified by sqidram (2026) for Haven-io (audit, quality): helpers only built with the update check, user agent from DEVICE_HOSTNAME.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 #include "network/version_info.h"
+#include "core/log_buffer.h"
 
 #include "core/firmware_version.h"
 #include "user_config.h"
@@ -129,12 +131,7 @@ void publishVersionInfoUpdate() {
 #endif
 
   const auto versionInfo = getVersionInfo();
-  Serial.printf(
-      "Firmware update check results:\n"
-      " - latestVersion: %s\n"
-      " - hasUpdate: %s\n"
-      " - checkSucceeded: %s\n"
-      " - checkError: %s\n",
+  logInfo("Firmware update check: latest=%s update=%s ok=%s error=%s",
       versionInfo.latestVersion.c_str(),
       versionInfo.updateAvailable ? "true" : "false",
       versionInfo.checkOk ? "true" : "false",
@@ -149,7 +146,7 @@ const char *githubCaPem() {
   // cppcheck-suppress [comparePointers,subtractPointers]
   const auto bundleSize = static_cast<unsigned int>(bundleEnd - bundleStart);
   if (bundleSize == 0) {
-    Serial.println("Failed to locate embedded CA bundle");
+    logError("Failed to locate embedded CA bundle");
     return nullptr;
   }
 
@@ -159,7 +156,7 @@ const char *githubCaPem() {
   }
 
   if (s_globalCaPem.empty()) {
-    Serial.println("Embedded CA bundle is empty");
+    logError("Embedded CA bundle is empty");
     return nullptr;
   }
 
@@ -292,7 +289,7 @@ void checkLatestRelease() {
     state.lastCheckAtMs = now;
   });
 
-  Serial.printf("Version check: current=%s latest=%s update=%s\n",
+  logInfo("Version check: current=%s latest=%s update=%s",
                 firmwareVersion(), latestVersion.c_str(),
                 updateAvailable ? "yes" : "no");
   publishVersionInfoUpdate();
@@ -339,20 +336,20 @@ void initVersionInfo() {
 #if defined(NO_UPDATE_CHECK)
   // No check on this board: it is updated over USB.
   s_versionInfoState.error = "Update check disabled on this board (no OTA): update over USB";
-  Serial.println("Version check disabled on this board (no OTA).");
+  logInfo("Version check disabled on this board (no OTA).");
 #else
   if (std::string(firmwareVersion()) == "DEV") {
-    Serial.println("Disabling automatic version check for DEV versions. Only officially released versions have automated version checking.");
+    logInfo("Disabling automatic version check for DEV versions. Only officially released versions have automated version checking.");
   } else {
     s_versionInfoMutex = xSemaphoreCreateMutex();
     if (!s_versionInfoMutex) {
-      Serial.println("Failed to create version info mutex");
+      logError("Failed to create version info mutex");
       return;
     }
 
     if (xTaskCreatePinnedToCore(versionInfoTask, "versionInfo", 8192, nullptr, 1,
                                 &s_versionInfoTask, tskNO_AFFINITY) != pdPASS) {
-      Serial.println("Failed to create version info task");
+      logError("Failed to create version info task");
       vSemaphoreDelete(s_versionInfoMutex);
       s_versionInfoMutex = nullptr;
       s_versionInfoTask = nullptr;

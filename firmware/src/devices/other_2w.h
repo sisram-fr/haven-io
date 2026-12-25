@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: address tested by scanMode (scanTarget); no more hard-coded address;
 //   discover2A, fake0, ack, pairMode and Other2W.json (never used) removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -57,7 +58,6 @@ namespace IOHC {
 
     private:
         iohcOtherDevice2W();
-        static iohcOtherDevice2W *_iohcOtherDevice2W;
     };
 }
 #endif

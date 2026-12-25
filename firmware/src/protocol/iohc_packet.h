@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-read fields removed (lock, delayed, afc, snr, rssi, lna, source_originator).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused macros removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): decode() returns the text.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -229,8 +230,7 @@ namespace IOHC {
         uint8_t repeat = 0;
 
 
-        void decode(bool verbosity = false);
-        std::string decodeToString(bool verbosity = false);
+        std::string decode(bool verbosity = false);  // the frame as one line of text
 
     };
 }

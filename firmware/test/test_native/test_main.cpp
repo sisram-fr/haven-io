@@ -5,6 +5,7 @@
 // MQTT topic parsing.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -14,6 +15,12 @@
 #include "../../src/protocol/iohc_crypto.cpp"
 #include "../../src/devices/blind_position.cpp"
 #include "../../src/network/mqtt_topic.cpp"
+
+// The log functions of the firmware (core/log_buffer.cpp needs the board): messages ignored.
+void logDebug(const char *, ...) {}
+void logInfo(const char *, ...) {}
+void logWarning(const char *, ...) {}
+void logError(const char *, ...) {}
 
 void setUp() { g_fakeTimeUs = 0; }
 void tearDown() {}

@@ -7,6 +7,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): list of blinds behind a recursive lock (ListGuard), getRemotes() returns a copy; position/absolute require the percentage.
 // Modified by sqidram (2026) for Haven-io (audit): mode4 variant as an argument, not the address (B4); restoreFrom (B6); no per-blind MQTT subscription (B8).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf() (one blind search), pasted radio logs replaced by short notes, toggleRxLed().
+// Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -26,6 +27,7 @@
 #include "devices/remote_1w.h"
 #include "core/log_buffer.h"
 #include <LittleFS.h>
+#include "core/file_system.h"
 #include <ArduinoJson.h>
 
 #include "protocol/iohc_crypto.h"
@@ -43,7 +45,6 @@
 #endif
 
 namespace IOHC {
-    iohcRemote1W* iohcRemote1W::_iohcRemote1W = nullptr;
     static constexpr uint32_t DEFAULT_TRAVEL_TIME_SEC = 10;
 
     // haven-io (audit E1): the list of blinds is used by several tasks at once:
@@ -92,14 +93,17 @@ namespace IOHC {
 
     iohcRemote1W::iohcRemote1W() = default;
 
+    // haven-io (audit, architecture): created once, on the first call, even when two tasks ask at
+    // the same time (C++ local static). Before: "if (!p) p = new ..." could create two of them.
     iohcRemote1W* iohcRemote1W::getInstance() {
-        if (!_iohcRemote1W) {
-            _iohcRemote1W = new iohcRemote1W();
-            _iohcRemote1W->load();
+        static iohcRemote1W *const instance = [] {
+            auto *created = new iohcRemote1W();
+            created->load();
             xTaskCreatePinnedToCore(positionTaskLoop, "positionTracker", 4096,
-                                    _iohcRemote1W, 1, nullptr, 1);
-        }
-        return _iohcRemote1W;
+                                    created, 1, nullptr, 1);
+            return created;
+        }();
+        return instance;
     }
 
     void iohcRemote1W::forgePacket(iohcPacket* packet, uint16_t typn) {
@@ -167,7 +171,7 @@ namespace IOHC {
         void sendAndReport(iohcRadio *radio, Remote &r, std::vector<iohcPacket *> &packets, RemoteButton cmd) {
             radio->send(packets);
             display1WAction(r.node, remoteButtonToString(cmd), "TX", r.name.c_str());
-            Serial.printf("%s position: %.0f%%\n", r.name.c_str(), r.positionTracker.getPosition());
+            logDebug("%s position: %.0f%%", r.name.c_str(), r.positionTracker.getPosition());
             display1WPosition(r.node, r.positionTracker.getPosition(), r.name.c_str());
         }
 
@@ -227,12 +231,12 @@ namespace IOHC {
 
     void iohcRemote1W::cmd(RemoteButton cmd, Tokens* data) {
         if (!data || data->size() < 2) {
-            addLogMessage("Missing device, see list1W");
+            logWarning("Missing device, see list1W");
             return;
         }
         // haven-io (audit E5): the percentage is required (before: the command name was read as 0 %).
         if ((cmd == RemoteButton::Position || cmd == RemoteButton::Absolute) && data->size() < 3) {
-            addLogMessage("Usage: position|absolute <device> <0-100>");
+            logWarning("Usage: position|absolute <device> <0-100>");
             return;
         }
         std::string description = data->at(1).c_str();
@@ -243,7 +247,7 @@ namespace IOHC {
               } );
 
         if (it == remotes.end()) {
-            addLogMessage(String("1W device not found: ") + description.c_str());
+            logWarning("1W device not found: %s", description.c_str());
             return;
         }
 
@@ -415,7 +419,7 @@ namespace IOHC {
                 if (r.repeatOnNoResponse) {
                     packet->repeat = 8;
                     packet->repeatTime = 40;
-                    Serial.printf("1W repeatOnNoResponse active for %s: repeats=%u\n",
+                    logInfo("1W repeatOnNoResponse active for %s: repeats=%u",
                                   r.name.c_str(), packet->repeat);
                 }
                 finishPacket(packet);
@@ -429,10 +433,10 @@ namespace IOHC {
    bool iohcRemote1W::load() {
         _radioInstance = iohcRadio::getInstance();
 
-        if (LittleFS.exists(IOHC_1W_REMOTE))
-            Serial.printf("Loading 1W remote settings from %s\n", IOHC_1W_REMOTE);
+        if (fileExists(IOHC_1W_REMOTE))
+            logInfo("Loading 1W remote settings from %s", IOHC_1W_REMOTE);
         else {
-            Serial.printf("*1W remote not available\n");
+            logWarning("1W remote file not available");
             return false;
         }
 
@@ -442,8 +446,7 @@ namespace IOHC {
         DeserializationError error = deserializeJson(doc, f);
 
         if (error) {
-            Serial.print("Failed to parse JSON: ");
-            Serial.println(error.c_str());
+            logError("1W.json: failed to parse JSON: %s", error.c_str());
             f.close();
             return false;
         }
@@ -464,7 +467,7 @@ namespace IOHC {
                 hexStringToBytes(keyText, r.key) != sizeof(r.key) ||
                 hexStringToBytes(sequenceText, btmp) != sizeof(btmp) ||
                 jobj["type"].as<JsonArray>().size() == 0) {
-                addLogMessage(String("1W.json: invalid entry skipped: ") + kv.key().c_str());
+                logWarning("1W.json: invalid entry skipped: %s", kv.key().c_str());
                 continue;
             }
             uint16_t file_seq = (btmp[0] << 8) + btmp[1];
@@ -534,7 +537,7 @@ namespace IOHC {
 
         ListGuard guard;
         remotes = loadedRemotes;
-        Serial.printf("Loaded %u x 1W remotes\n", static_cast<unsigned>(remotes.size()));
+        logInfo("Loaded %u x 1W remotes", static_cast<unsigned>(remotes.size()));
         // Ensure JSON reflects the latest sequence values and persist defaults
         if (updateFile) {
             this->save();
@@ -547,9 +550,9 @@ namespace IOHC {
     // between the replacement and the reload.
     bool iohcRemote1W::restoreFrom(const char *uploadedFile) {
         ListGuard guard;
-        LittleFS.remove(IOHC_1W_REMOTE);
+        removeFile(IOHC_1W_REMOTE);
         if (!LittleFS.rename(uploadedFile, IOHC_1W_REMOTE)) {
-            LittleFS.remove(uploadedFile);
+            removeFile(uploadedFile);
             return false;
         }
         return load();
@@ -558,16 +561,16 @@ namespace IOHC {
    bool iohcRemote1W::save() {
         ListGuard guard;
         if (remotes.empty()) {
-            Serial.printf("Refusing to save empty 1W remote list to %s\n", IOHC_1W_REMOTE);
+            logWarning("Refusing to save empty 1W remote list to %s", IOHC_1W_REMOTE);
             return false;
         }
 
         constexpr const char *tempFile = "/1W.json.tmp";
         constexpr const char *backupFile = "/1W.json.bak";
-        LittleFS.remove(tempFile);
+        removeFile(tempFile);
         fs::File f = LittleFS.open(tempFile, "w");
         if (!f) {
-            Serial.printf("Failed to open temporary 1W settings file %s\n", tempFile);
+            logError("Failed to open temporary 1W settings file %s", tempFile);
             return false;
         }
         JsonDocument doc;
@@ -600,27 +603,27 @@ namespace IOHC {
         f.flush();
         f.close();
         if (written == 0) {
-            LittleFS.remove(tempFile);
-            Serial.println("Failed to serialize 1W settings");
+            removeFile(tempFile);
+            logError("Failed to serialize 1W settings");
             return false;
         }
 
-        LittleFS.remove(backupFile);
-        if (LittleFS.exists(IOHC_1W_REMOTE) &&
+        removeFile(backupFile);
+        if (fileExists(IOHC_1W_REMOTE) &&
             !LittleFS.rename(IOHC_1W_REMOTE, backupFile)) {
-            LittleFS.remove(tempFile);
-            Serial.println("Failed to back up 1W settings file");
+            removeFile(tempFile);
+            logError("Failed to back up 1W settings file");
             return false;
         }
         if (!LittleFS.rename(tempFile, IOHC_1W_REMOTE)) {
-            Serial.println("Failed to replace 1W settings file");
-            LittleFS.remove(tempFile);
-            if (LittleFS.exists(backupFile)) {
+            logError("Failed to replace 1W settings file");
+            removeFile(tempFile);
+            if (fileExists(backupFile)) {
                 LittleFS.rename(backupFile, IOHC_1W_REMOTE);
             }
             return false;
         }
-        LittleFS.remove(backupFile);
+        removeFile(backupFile);
 
         return true;
     }
@@ -703,11 +706,11 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
             return e.description == description;
         });
         if (it == remotes.end()) {
-            Serial.printf("Device %s not found\n", description.c_str());
+            logWarning("Device %s not found", description.c_str());
             return false;
         }
         if (it->paired) {
-            Serial.println("WARNING: Device is paired. Unpair before removing.");
+            logWarning("Device is paired. Unpair it before removing it.");
             return false;
         }
         std::string id = bytesToHexString(it->node, sizeof(it->node));
@@ -728,7 +731,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
             return e.description == description;
         });
         if (it == remotes.end()) {
-            Serial.printf("Device %s not found\n", description.c_str());
+            logWarning("Device %s not found", description.c_str());
             return false;
         }
         it->name = name;
@@ -749,7 +752,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
             return e.description == description;
         });
         if (it == remotes.end()) {
-            Serial.printf("Device %s not found\n", description.c_str());
+            logWarning("Device %s not found", description.c_str());
             return;
         }
         remote &r = *it;
@@ -809,7 +812,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
             return e.description == description;
         });
         if (it == remotes.end()) {
-            Serial.printf("Device %s not found\n", description.c_str());
+            logWarning("Device %s not found", description.c_str());
             return false;
         }
         it->travelTime = travelTime;
@@ -824,7 +827,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
             return e.description == description;
         });
         if (it == remotes.end()) {
-            Serial.printf("Device %s not found\n", description.c_str());
+            logWarning("Device %s not found", description.c_str());
             return false;
         }
         it->repeatOnNoResponse = repeatOnNoResponse;

@@ -85,7 +85,7 @@ Setting: *Settings → Integration → Syslog*.
 * Optional: a *tag* (for example `myhome`) to recognise your messages.
 * The *Send test* button sends a test message.
 
-NOTE: Only the board's events are sent: no credentials and no IP addresses.
+NOTE: Only the board's events are sent: no credentials and no IP addresses. Each message keeps its level (error, warning, info). Keys (for example when learning a remote) are only shown on the USB serial monitor, never sent.
 
 IMPORTANT: Forwarding is *off* by default.
 The *server* field is empty by default: nothing is sent until you enter your own server.

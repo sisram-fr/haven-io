@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -46,7 +47,6 @@ namespace IOHC {
             bool save();
             void clear();
 
-            static iohcSystemTable *_iohcSystemTable;
             Objects _objects;
     };
 }

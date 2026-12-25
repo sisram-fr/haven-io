@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): commands through Cmd::execute; MQTT settings through getMqttSettings/setMqttSettings.
 // Modified by sqidram (2026) for Haven-io (audit): backup restore checked before replacing the file (B6); MQTT user and password can be removed (B7).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf(), fallback defaults from user_config.h, commented-out include removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -17,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <LittleFS.h>
+#include "core/file_system.h"
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
@@ -75,7 +77,8 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
     for (const auto &m : logMsgs) {
       JsonDocument logDoc;
       logDoc["type"] = "log";
-      logDoc["message"] = m;
+      logDoc["message"] = m.text;
+      logDoc["level"] = logLevelName(m.level);
       String logPayload;
       serializeJson(logDoc, logPayload);
       client->text(logPayload);
@@ -106,11 +109,11 @@ static void startWsSendTask() {
   if (s_wsSendQueue) return;
   s_wsSendQueue = xQueueCreate(WS_SEND_QUEUE_LEN, sizeof(char *));
   if (!s_wsSendQueue) {
-    Serial.println("WS send queue creation failed");
+    logError("WS send queue creation failed");
     return;
   }
   if (xTaskCreatePinnedToCore(wsSendTask, "wsSend", 4096, nullptr, 1, nullptr, tskNO_AFFINITY) != pdPASS) {
-    Serial.println("WS send task creation failed");
+    logError("WS send task creation failed");
     vQueueDelete(s_wsSendQueue);
     s_wsSendQueue = nullptr;
   }
@@ -125,10 +128,11 @@ static void queueWsText(const String &payload) {
   }
 }
 
-void broadcastLog(const String &msg) {
+void broadcastLog(LogLevel level, const String &msg) {
   JsonDocument doc;
   doc["type"] = "log";
   doc["message"] = msg;
+  doc["level"] = logLevelName(level);  // haven-io (audit, architecture): the page no longer guesses it
   String payload;
   serializeJson(doc, payload);
   queueWsText(payload);
@@ -172,7 +176,7 @@ bool setWebPassword(const std::string &password) {
   if (!isValidWebPassword(password)) return false;
   nvs_write_string(NVS_KEY_WEB_PASSWORD, password);
   s_webPassword = password;
-  addLogMessage(password.empty() ? "Web password removed" : "Web password changed");
+  logInfo("%s", password.empty() ? "Web password removed" : "Web password changed");
   return true;
 }
 
@@ -302,7 +306,7 @@ void handleApiRemotes(AsyncWebServerRequest *request, JsonArray &root) {
 }
 
 void handleDownloadDevices(AsyncWebServerRequest *request) {
-  if (LittleFS.exists(IOHC_1W_REMOTE)) {
+  if (fileExists(IOHC_1W_REMOTE)) {
     request->send(LittleFS, IOHC_1W_REMOTE, "application/json", true);
   } else {
     request->send(404, "application/json",
@@ -311,7 +315,7 @@ void handleDownloadDevices(AsyncWebServerRequest *request) {
 }
 
 void handleDownloadRemotes(AsyncWebServerRequest *request) {
-  if (LittleFS.exists(REMOTE_MAP_FILE)) {
+  if (fileExists(REMOTE_MAP_FILE)) {
     request->send(LittleFS, REMOTE_MAP_FILE, "application/json", true);
   } else {
     request->send(404, "application/json",
@@ -331,7 +335,7 @@ static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint
                               size_t len, bool final) {
   if (!index) {
     s_backupUploadValid = false;
-    LittleFS.remove(UPLOAD_TEMP_FILE);
+    removeFile(UPLOAD_TEMP_FILE);
     request->_tempFile = LittleFS.open(UPLOAD_TEMP_FILE, "w");
   }
   if (!request->_tempFile) {
@@ -339,7 +343,7 @@ static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint
   }
   if (index + len > MAX_BACKUP_FILE_SIZE) {
     request->_tempFile.close();
-    LittleFS.remove(UPLOAD_TEMP_FILE);
+    removeFile(UPLOAD_TEMP_FILE);
     return;
   }
   if (len) {
@@ -352,7 +356,7 @@ static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint
     s_backupUploadValid = f && !deserializeJson(doc, f) && doc.is<JsonObject>();
     f.close();
     if (!s_backupUploadValid) {
-      LittleFS.remove(UPLOAD_TEMP_FILE);
+      removeFile(UPLOAD_TEMP_FILE);
     }
   }
 }
@@ -388,9 +392,9 @@ void handleUploadRemotesDone(AsyncWebServerRequest *request) {
     return;
   }
   s_backupUploadValid = false;
-  LittleFS.remove(REMOTE_MAP_FILE);
+  removeFile(REMOTE_MAP_FILE);
   if (!LittleFS.rename(UPLOAD_TEMP_FILE, REMOTE_MAP_FILE)) {
-    LittleFS.remove(UPLOAD_TEMP_FILE);
+    removeFile(UPLOAD_TEMP_FILE);
     request->send(500, "application/json", "{\"success\":false,\"message\":\"Remotes file not restored\"}");
     return;
   }
@@ -437,7 +441,8 @@ void handleApiCommand(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
   const bool success = Cmd::execute(segments);
   const String message = success ? "Command executed" : "Unknown command";
 
-  addLogMessage(message);
+  if (success) logInfo("%s", message.c_str());
+  else logWarning("%s", message.c_str());
 
   root["success"] = success;
   root["message"] = message;
@@ -489,7 +494,7 @@ void handleApiAction(AsyncWebServerRequest *request, JsonObject &doc, JsonObject
                           static_cast<int>(it->positionTracker.getPosition()));
 
   String msg = "Action " + action + " sent to " + String(it->name.c_str());
-  addLogMessage(msg);
+  logInfo("%s", msg.c_str());
 
   root["success"] = true;
   root["message"] = msg;
@@ -517,8 +522,8 @@ void handleApiInfo(AsyncWebServerRequest *request, JsonObject &root) {
 
 void handleApiLogs(AsyncWebServerRequest *request, JsonArray &root) {
   auto logs = getLogMessages();
-  for (const auto &msg : logs) {
-    root.add(msg);
+  for (const auto &entry : logs) {
+    root.add(entry.text);
   }
 }
 
@@ -958,7 +963,7 @@ static uint32_t s_firmwareTargetAddress = 0;
 static void setFirmwareUploadError(const char *message) {
   s_firmwareUploadFailed = true;
   snprintf(s_firmwareUploadError, sizeof(s_firmwareUploadError), "%s", message);
-  addLogMessage(String("Firmware update: ") + message);
+  logError("Firmware update: %s", message);
 }
 
 void handleFirmwareUpdate(AsyncWebServerRequest *request) {
@@ -979,7 +984,7 @@ void handleFirmwareUpload(AsyncWebServerRequest *request, String filename,
                           size_t index, uint8_t *data, size_t len,
                           bool final) {
   if (!index) {
-    Serial.printf("Firmware upload start: %s\n", filename.c_str());
+    logInfo("Firmware upload start: %s", filename.c_str());
     s_firmwareUploadFailed = false;
     s_firmwareUploadError[0] = '\0';
     const esp_partition_t *running = esp_ota_get_running_partition();
@@ -1014,7 +1019,7 @@ void handleFirmwareUpload(AsyncWebServerRequest *request, String filename,
       setFirmwareUploadError("Firmware written but the new slot was not selected for boot");
       return;
     }
-    Serial.printf("Firmware upload complete: %u bytes\n", index + len);
+    logInfo("Firmware upload complete: %u bytes", static_cast<unsigned>(index + len));
   }
 }
 
@@ -1034,7 +1039,7 @@ void handleFilesystemUpload(AsyncWebServerRequest *request, String filename,
                             size_t index, uint8_t *data, size_t len,
                             bool final) {
   if (!index) {
-    Serial.printf("Filesystem upload start: %s\n", filename.c_str());
+    logInfo("Filesystem upload start: %s", filename.c_str());
     LittleFS.end();
     if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_SPIFFS)) {
       Update.printError(Serial);
@@ -1050,14 +1055,14 @@ void handleFilesystemUpload(AsyncWebServerRequest *request, String filename,
     if (!Update.end(true)) {
       Update.printError(Serial);
     } else {
-      Serial.printf("Filesystem upload complete: %u bytes\n", index + len);
+      logInfo("Filesystem upload complete: %u bytes", static_cast<unsigned>(index + len));
     }
   }
 }
 
 // haven-io: interface "Restart" button (from djbenbe, commit d33b10d)
 void handleApiReboot(AsyncWebServerRequest *request) {
-  addLogMessage("Reboot requested from web interface");
+  logInfo("Reboot requested from web interface");
   request->send(200, "application/json", "{\"success\":true,\"message\":\"Rebooting\"}");
   scheduleRestart("api-reboot");
 }
@@ -1190,7 +1195,7 @@ void handleApiSecuritySet(AsyncWebServerRequest *request, JsonObject &doc, JsonO
 }
 
 void setupWebServer() {
-  Serial.println("Initializing HTTP server ...");
+  logInfo("Initializing HTTP server ...");
   loadWebPassword();
   server.addMiddleware(setupPortalGuard);
   server.addMiddleware(securityGuard);
@@ -1200,9 +1205,9 @@ void setupWebServer() {
   // or how you upload them (e.g., SPIFFS, LittleFS).
   // The path "/" serves index.html from the data directory.
   // haven-io: the interface is shipped compressed (index.html.gz): the server sends the .gz as is.
-  if (!LittleFS.exists("/web_interface_data/index.html") &&
-      !LittleFS.exists("/web_interface_data/index.html.gz")) {
-    Serial.println("Warning: /web_interface_data/index.html(.gz) not found");
+  if (!fileExists("/web_interface_data/index.html") &&
+      !fileExists("/web_interface_data/index.html.gz")) {
+    logWarning("/web_interface_data/index.html(.gz) not found");
   }
 
   // API Endpoints
@@ -1277,7 +1282,7 @@ void setupWebServer() {
   });
 
   server.begin();
-  Serial.println("HTTP server started");
+  logInfo("HTTP server started");
 }
 
 void loopWebServer() {

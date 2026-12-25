@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): getRemotes() returns a copy taken under the lock.
 // Modified by sqidram (2026) for Haven-io (audit): restoreFrom (B6).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf().
+// Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -95,7 +96,6 @@ namespace IOHC {
     private:
         iohcRemote1W();
 
-        static iohcRemote1W* _iohcRemote1W;
 
     protected:
         int8_t target[3];

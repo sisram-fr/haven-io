@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: init(), consoleTimer, LOG macro and commented-out includes (never used) removed.
 // Modified by sqidram (2026) for Haven-io (audit): console in its own task; Cmd::execute, one command at a time.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): C command table (_cmdEntry, MAXCMDS) and unused includes removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -46,25 +47,9 @@ extern "C" {
 #include "core/utils.h"
 #include "core/tokens.h"
 
-namespace IOHC {
-  class iohcRemote1W;
-}
-
-#if defined(ESP32)
-  #include "radio/ticker_us.h"
-  #define MAXCMDS 100
-#endif
-
 enum class ConnState { Connecting, Connected, Disconnected };
 extern std::atomic<ConnState> mqttStatus;  // haven-io (audit E2): written by the MQTT callbacks, read everywhere
 void tokenize(std::string const &str, const char delim, Tokens &out);
-
-struct _cmdEntry {
-    char cmd[15];
-    char description[61];
-    void (*handler)(Tokens*);
-};
-
 
 namespace Cmd {
 
@@ -72,9 +57,9 @@ extern std::atomic<bool> verbosity;
 extern std::atomic<bool> pairMode;
 extern std::atomic<bool> scanMode;
 
-
-
-bool addHandler(char *cmd, char *description, void (*handler)(Tokens*));
+// haven-io (audit, architecture): adds a console command (name, help line, function).
+// False if the name is already taken.
+bool addHandler(const char *name, const char *description, void (*handler)(Tokens *));
 // Runs one command (name + arguments); false if unknown. Safe from any task.
 bool execute(Tokens &segments);
 // Starts the USB console task (reads the serial port, runs the commands).

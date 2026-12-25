@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address (board: gatewayAddress; heaters: Cozy2W.json, added with new2W).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -64,7 +65,6 @@ namespace IOHC {
 
     private:
         iohcCozyDevice2W();
-        static iohcCozyDevice2W *_iohcCozyDevice2W;
 
         typedef std::array<uint8_t, 3> Address;
         std::vector<Address> targets(Tokens *data, size_t argIndex) const;

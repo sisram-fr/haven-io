@@ -1,6 +1,8 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: lock against simultaneous writes
 // (from djbenbe/miopen.io, commit 4655381).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): log functions with a level; web filter by level instead of words.
+#include <cstdarg>
 #include <deque>
 #include <vector>
 #include <Arduino.h>
@@ -17,84 +19,100 @@
 #endif
 
 namespace {
-    std::deque<String> logDeque;
+    std::deque<LogEntry> logDeque;
     const size_t MAX_LOG_ENTRIES = 50;
+    constexpr size_t MAX_LOG_LINE = 256;   // longer messages are cut
 
     // Radio, Wi-Fi, MQTT and the web page can write at the same time: without a lock,
     // the message queue can be corrupted (crash). Created at boot, before the tasks.
     SemaphoreHandle_t logMutex = xSemaphoreCreateMutex();
 
 #if defined(WEBSERVER)
-    // Keeps the WS log stream from flooding: always let through the rare,
-    // genuinely one-off events (boot/crash diagnostics), always drop
-    // debug/verbose chatter, and rate-limit everything else - including
-    // packet decode traces - to at most one broadcast per 50ms. Packet
-    // traces always contain the literal string "1W"/"2W" as their protocol
-    // marker, so they must NOT be in the always-allow bucket: during a
-    // burst of real RF traffic every trace line matches, defeating the
-    // rate limit entirely and flooding/crashing WS clients (confirmed via
-    // direct WS capture: 14 messages in 0.3s during live traffic, followed
-    // by a corrupted frame and a dropped connection).
-    bool shouldBroadcastLog(const String &msg) {
-        if (msg.length() == 0) {
-            return false;
-        }
-
-        if (msg.indexOf("Boot reset reason") >= 0 ||
-            msg.indexOf("Last crash marker") >= 0) {
-            return true;
-        }
-
-        if (msg.startsWith("[D]") || msg.startsWith("[V]")) {
-            return false;
-        }
-
-        if (msg.indexOf("TX: TX-RX DONE") >= 0 ||
-            msg.indexOf("State:") >= 0) {
-            return false;
-        }
-
+    // Keeps the live log of the web page from flooding during a burst of radio traffic
+    // (14 messages in 0.3 s once broke the connection): warnings and errors always go,
+    // other messages at most one every 50 ms. They all stay in the stored log.
+    // haven-io (audit, architecture): decided by the level (before: by words in the text).
+    bool shouldBroadcastLog(LogLevel level) {
+        if (level >= LogLevel::Warning) return true;
         static unsigned long lastBroadcastMs = 0;
         const unsigned long now = millis();
-        if (now - lastBroadcastMs < 50) {
-            return false;
-        }
+        if (now - lastBroadcastMs < 50) return false;
         lastBroadcastMs = now;
         return true;
     }
 #endif
+
+#if defined(SYSLOG)
+    int syslogSeverity(LogLevel level) {
+        switch (level) {
+            case LogLevel::Error: return 3;
+            case LogLevel::Warning: return 4;
+            default: return 6;
+        }
+    }
+#endif
+
+    void logV(LogLevel level, const char *format, va_list args) {
+        char buf[MAX_LOG_LINE];
+        vsnprintf(buf, sizeof(buf), format, args);
+        // One write for the text and its line end: two tasks can no longer mix their lines.
+        Serial.printf("%s\r\n", buf);
+        if (level != LogLevel::Debug) addLogMessage(level, String(buf));
+    }
 }
 
-void addLogMessage(const String &msg) {
+const char *logLevelName(LogLevel level) {
+    switch (level) {
+        case LogLevel::Debug: return "debug";
+        case LogLevel::Warning: return "warning";
+        case LogLevel::Error: return "error";
+        default: return "info";
+    }
+}
+
+#define HAVEN_LOG_FUNCTION(name, level)          \
+    void name(const char *format, ...) {         \
+        va_list args;                            \
+        va_start(args, format);                  \
+        logV(level, format, args);               \
+        va_end(args);                            \
+    }
+HAVEN_LOG_FUNCTION(logDebug, LogLevel::Debug)
+HAVEN_LOG_FUNCTION(logInfo, LogLevel::Info)
+HAVEN_LOG_FUNCTION(logWarning, LogLevel::Warning)
+HAVEN_LOG_FUNCTION(logError, LogLevel::Error)
+#undef HAVEN_LOG_FUNCTION
+
+void addLogMessage(LogLevel level, const String &msg) {
+    if (msg.length() == 0) return;
     if (!logMutex || xSemaphoreTake(logMutex, portMAX_DELAY) != pdTRUE) {
-        Serial.println(msg);
         return;
     }
     if (logDeque.size() >= MAX_LOG_ENTRIES) {
         logDeque.pop_front();
     }
-    logDeque.push_back(msg);
+    logDeque.push_back({level, msg});
 #if defined(WEBSERVER)
-    const bool broadcast = shouldBroadcastLog(msg);
+    const bool broadcast = shouldBroadcastLog(level);
 #endif
     xSemaphoreGive(logMutex);
 
     // Outgoing sends stay outside the lock: they may log themselves.
 #if defined(WEBSERVER)
     if (broadcast) {
-        broadcastLog(msg);
+        broadcastLog(level, msg);
     }
 #endif
 #if defined(SYSLOG)
-    sendSyslog(msg);
+    sendSyslog(msg, syslogSeverity(level));
 #endif
 }
 
-std::vector<String> getLogMessages() {
+std::vector<LogEntry> getLogMessages() {
     if (!logMutex || xSemaphoreTake(logMutex, portMAX_DELAY) != pdTRUE) {
         return {};
     }
-    std::vector<String> logs(logDeque.begin(), logDeque.end());
+    std::vector<LogEntry> logs(logDeque.begin(), logDeque.end());
     xSemaphoreGive(logMutex);
     return logs;
 }

@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: JSON read errors checked.
 // Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
+// Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -20,17 +21,18 @@
 #include "devices/system_table.h"
 #include "core/log_buffer.h"
 #include <LittleFS.h>
+#include "core/file_system.h"
 #include <ArduinoJson.h>
 
 namespace IOHC {
-    iohcSystemTable *iohcSystemTable::_iohcSystemTable = nullptr;
 
     iohcSystemTable::iohcSystemTable() { this->load(); }
 
+    // haven-io (audit, architecture): created once, on the first call, even when two tasks ask at
+    // the same time (C++ local static). Before: "if (!p) p = new ..." could create two of them.
     iohcSystemTable *iohcSystemTable::getInstance() {
-        if (!_iohcSystemTable)
-            _iohcSystemTable = new iohcSystemTable();
-        return _iohcSystemTable;
+        static iohcSystemTable *const instance = new iohcSystemTable();
+        return instance;
     }
 
     bool iohcSystemTable::addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags) {
@@ -40,7 +42,7 @@ namespace IOHC {
         const bool inserted = it == _objects.end();
         if (!inserted) delete it->second;   // before: the old object was never freed
         _objects[key] = obj;
-        addLogMessage(String("Discovered: ") + obj->describe().c_str());
+        logInfo("Discovered: %s", obj->describe().c_str());
         this->save();
         return inserted;
     }
@@ -53,15 +55,14 @@ namespace IOHC {
 
     iohcSystemTable::~iohcSystemTable() {
         clear();
-        if (_iohcSystemTable == this) _iohcSystemTable = nullptr;
     }
 
     bool iohcSystemTable::load()  {
-        if (!LittleFS.exists(IOHC_SYS_TABLE)) {
-            Serial.printf("*systable objects not available\n");
+        if (!fileExists(IOHC_SYS_TABLE)) {
+            logWarning("System table file not available");
             return false;
         }
-        Serial.printf("Loading systable objects from %s\n", IOHC_SYS_TABLE);
+        logInfo("Loading systable objects from %s", IOHC_SYS_TABLE);
 
         fs::File f = LittleFS.open(IOHC_SYS_TABLE, "r", true);
         JsonDocument doc;
@@ -70,8 +71,7 @@ namespace IOHC {
 
         // haven-io: do not go on with a damaged file (from djbenbe, commit caf99c7)
         if (error) {
-            Serial.print("Failed to parse JSON: ");
-            Serial.println(error.c_str());
+            logError("%s: failed to parse JSON: %s", IOHC_SYS_TABLE, error.c_str());
             return false;
         }
 
@@ -98,10 +98,10 @@ namespace IOHC {
 
     void iohcSystemTable::dump() const {
         if (_objects.empty()) {
-            addLogMessage("No device discovered yet (only 2W devices answer a discovery)");
+            logInfo("No device discovered yet (only 2W devices answer a discovery)");
             return;
         }
         for (const auto &kv : _objects)
-            addLogMessage(String(kv.second->describe().c_str()));
+            logInfo("%s", kv.second->describe().c_str());
     }
 }

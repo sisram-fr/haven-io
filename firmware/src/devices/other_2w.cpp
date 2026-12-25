@@ -5,6 +5,7 @@
 //   discover2A (replay of a frame recorded at the original author's home), fake0, ack and Other2W.json (never used) removed.
 // Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed().
+// Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -29,19 +30,21 @@
 #include <vector>
 
 namespace IOHC {
-    iohcOtherDevice2W *iohcOtherDevice2W::_iohcOtherDevice2W = nullptr;
 
     iohcOtherDevice2W::iohcOtherDevice2W() {
         gatewayAddress(gateway);
     }
 
+    // haven-io (audit, architecture): created once, on the first call, even when two tasks ask at
+    // the same time (C++ local static). Before: "if (!p) p = new ..." could create two of them.
     iohcOtherDevice2W *iohcOtherDevice2W::getInstance() {
-        if (!_iohcOtherDevice2W) {
-            _iohcOtherDevice2W = new iohcOtherDevice2W();
-            _iohcOtherDevice2W->_radioInstance = iohcRadio::getInstance();
-            _iohcOtherDevice2W->initializeValid();
-        }
-        return _iohcOtherDevice2W;
+        static iohcOtherDevice2W *const instance = [] {
+            auto *created = new iohcOtherDevice2W();
+            created->_radioInstance = iohcRadio::getInstance();
+            created->initializeValid();
+            return created;
+        }();
+        return instance;
     }
 
     // io-homecontrol standard broadcast address (all 2W devices).
@@ -76,7 +79,7 @@ namespace IOHC {
     // Reads the address (6 hex digits) given as argument number index; message in the Log otherwise.
     static bool readAddress(Tokens *data, size_t index, address out, const char *usage) {
         if (!data || data->size() <= index || hexStringToBytes(data->at(index), out, sizeof(address)) != sizeof(address)) {
-            addLogMessage(String("Usage: ") + usage);
+            logWarning("Usage: %s", usage);
             return false;
         }
         return true;
@@ -146,7 +149,7 @@ namespace IOHC {
                 address target{};
                 if (!readAddress(data, 1, target, "custom60 <address> <value 0-255>")) return;
                 if (data->size() < 3) {
-                    addLogMessage("Usage: custom60 <address> <value 0-255>");
+                    logWarning("Usage: custom60 <address> <value 0-255>");
                     return;
                 }
                 const std::vector<uint8_t> toSend = {0x0C, 0x60, 0x01,
@@ -248,7 +251,7 @@ namespace IOHC {
                     }
                     toSend.clear();
                 }
-                Serial.printf("valid %u\n", counter);
+                logDebug("valid %u", counter);
                 toggleRxLed();
 
                 _radioInstance->send(packets2send);
@@ -286,8 +289,7 @@ namespace IOHC {
     // NRDY (not ready), 00 (no answer).
     void iohcOtherDevice2W::scanDump() {
         auto emit = [](const std::string &line) {
-            Serial.println(line.c_str());
-            addLogMessage(String(line.c_str()));
+            logInfo("%s", line.c_str());
         };
         emit(std::string("Scan result for ") + bytesToHexString(scanTarget, sizeof(scanTarget)) + ":");
 

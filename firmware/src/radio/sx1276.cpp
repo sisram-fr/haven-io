@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-called or commented-out code removed (empty calibrate, readBurst, preambleDetected, syncedAddress).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused define and include removed, IRAM_ATTR removed (task code).
+// Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API, dump on Serial.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -21,6 +22,7 @@
 #include <Arduino.h>
 
 #include "radio/sx1276.h"
+#include "core/log_buffer.h"
 #include "board_config.h"
 
 #if defined(RADIO_SX127X)
@@ -67,7 +69,7 @@ namespace Radio {
  * the availability of the radio, configures SPI settings, and puts the radio chip in standby mode.
  */
     void initHardware() {
-        printf("\nSPI Init");
+        logInfo("SPI init");
 
 
         pinMode(RADIO_MISO, INPUT_PULLUP);
@@ -104,7 +106,7 @@ namespace Radio {
         pinMode(SCAN_LED, OUTPUT);
         digitalWrite(SCAN_LED, 1);
 
-        printf("\nRadio Chip is ready\n");
+        logInfo("Radio chip is ready");
     }
 
 void setPreambleLength(uint16_t preambleLen) {
@@ -388,11 +390,11 @@ void setPreambleLength(uint16_t preambleLen) {
         readBytes(0x01, registers + 1, 0x7F);
         for (int idx = 0; idx < sizeof(registers); idx++) {
             if (idx != 0) {
-                printf(",");
+                Serial.printf(",");
             }
-            printf("0x%2.2x", registers[idx]);
+            Serial.printf("0x%2.2x", registers[idx]);
         }
-        printf("\n");
+        Serial.printf("\n");
 
         dump_fsk_registers(registers);
     }
