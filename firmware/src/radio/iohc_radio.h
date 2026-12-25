@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-used members removed (send_lock, i_preamble, i_payload, LOCKED/ERROR states).
+// Modified by sqidram (2026) for Haven-io (audit): recursive send lock (txMutex).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -104,8 +105,9 @@ namespace IOHC {
             IohcPacketDelegate txCB = nullptr;
             std::vector<iohcPacket*> packets2send{};
             std::queue<std::vector<iohcPacket*>> sendQueue{};
-            // haven-io: send queue lock (MQTT, web and timer can send at the same time)
-            SemaphoreHandle_t sendQueueMutex = xSemaphoreCreateMutex();
+            // haven-io (audit E4): send lock (queue, send state and radio writes): MQTT, web,
+            // console and the send timer can send at the same time. Recursive, see TxGuard.
+            SemaphoreHandle_t txMutex = xSemaphoreCreateRecursiveMutex();
             uint64_t txStartedAtUs = 0;  // haven-io: time of the last send, to detect a stall
 
     };

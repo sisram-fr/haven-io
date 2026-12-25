@@ -4,6 +4,8 @@
 // Modified by sqidram (2026) for Haven-io: 2W heaters managed by new2W/del2W/list2W, discovered devices (discovered);
 //   target address as an argument of 2W commands; discover2A, init() and commented-out blocks removed.
 // Modified by sqidram (2026) for Haven-io (audit): webPass command (optional web password).
+// Modified by sqidram (2026) for Haven-io (audit): console in its own task (no longer in the esp_timer task); one entry point
+//   for the console and the web (Cmd::execute), one command at a time; cat, rm and editRemote check their arguments.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -41,10 +43,10 @@
 #include "network/web_server.h"
 #endif
 
-ConnState mqttStatus = ConnState::Disconnected;
+std::atomic<ConnState> mqttStatus{ConnState::Disconnected};
 
-_cmdEntry* _cmdHandler[MAXCMDS];
-uint8_t lastEntry = 0;
+static _cmdEntry* _cmdHandler[MAXCMDS];
+static uint8_t lastEntry = 0;
 
 
 void tokenize(std::string const &str, const char delim, Tokens &out) {
@@ -60,9 +62,6 @@ namespace Cmd {
 std::atomic<bool> verbosity = true;   // haven-io: shared between tasks (commit 5067cc6)
 std::atomic<bool> pairMode = false;
 std::atomic<bool> scanMode = false;
-#if defined(ESP32)
-TimersUS::TickerUsESP32 kbd_tick;
-#endif
 
 static char _rxbuffer[512];
 static uint16_t _len = 0;   // haven-io: uint8_t overflowed at 256 with a 512-byte buffer
@@ -243,7 +242,7 @@ void createCommands() {
         IOHC::iohcRemoteMap::getInstance()->add(node, name);
     });
     Cmd::addHandler((char *) "editRemote", (char *) "Edit remote name", [](Tokens *cmd)-> void {
-        if (cmd->size() < 2) {
+        if (cmd->size() < 3) {
             Serial.println("Usage: editRemote <address> <name>");
             return;
         }
@@ -332,64 +331,57 @@ void createCommands() {
         Radio::dump();
     });
     Cmd::addHandler((char *) "ls", (char *) "List filesystem", [](Tokens *cmd)-> void { listFS(); });
-    Cmd::addHandler((char *) "cat", (char *) "Print file content", [](Tokens *cmd)-> void { cat(cmd->at(1).c_str()); });
-    Cmd::addHandler((char *) "rm", (char *) "Remove file", [](Tokens *cmd)-> void { rm(cmd->at(1).c_str()); });
+    // haven-io (audit E5): file name required (before: crash without it).
+    Cmd::addHandler((char *) "cat", (char *) "Print file content: cat <file>", [](Tokens *cmd)-> void {
+        if (cmd->size() < 2) { Serial.println("Usage: cat <file>"); return; }
+        cat(cmd->at(1).c_str());
+    });
+    Cmd::addHandler((char *) "rm", (char *) "Remove file: rm <file>", [](Tokens *cmd)-> void {
+        if (cmd->size() < 2) { Serial.println("Usage: rm <file>"); return; }
+        rm(cmd->at(1).c_str());
+    });
     Cmd::addHandler((char *) "lastAddr", (char *) "Show last received address", [](Tokens *cmd)-> void {
         const IOHC::Address3 addr = IOHC::lastFromAddress.load();
         Serial.println(bytesToHexString(addr.b, sizeof(addr.b)).c_str());
     });
 #if defined(MQTT)
+    // haven-io (audit E2): the settings go through setMqttSettings(); the MQTT task
+    // reconnects by itself (before: the client was reconfigured from the console task).
     Cmd::addHandler((char *) "mqttIp", (char *) "Set MQTT server IP", [](Tokens *cmd)-> void {
         if (cmd->size() < 2) {
             Serial.println("Usage: mqttIp <ip>");
             return;
         }
-        mqtt_server = cmd->at(1);
-
-        nvs_write_string(NVS_KEY_MQTT_SERVER, mqtt_server);
-
-        mqttClient.disconnect();
-        mqttClient.setServer(mqtt_server.c_str(), mqtt_port);
-        connectToMqtt();
+        MqttSettings s = getMqttSettings();
+        s.server = cmd->at(1);
+        setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttUser", (char *) "Set MQTT username", [](Tokens *cmd)-> void {
         if (cmd->size() < 2) {
             Serial.println("Usage: mqttUser <username>");
             return;
         }
-        mqtt_user = cmd->at(1);
-
-        nvs_write_string(NVS_KEY_MQTT_USER, mqtt_user);
-
-        mqttClient.disconnect();
-        mqttClient.setCredentials(mqtt_user.c_str(), mqtt_password.c_str());
-        connectToMqtt();
+        MqttSettings s = getMqttSettings();
+        s.user = cmd->at(1);
+        setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttId", (char *) "Set MQTT client ID", [](Tokens *cmd)-> void {
         if (cmd->size() < 2) {
             Serial.println("Usage: mqttId <id>");
             return;
         }
-        mqtt_client_id = cmd->at(1);
-
-        nvs_write_string(NVS_KEY_MQTT_CLIENT_ID, mqtt_client_id);
-
-        mqttClient.disconnect();
-        mqttClient.setClientId(mqtt_client_id.c_str());
-        connectToMqtt();
+        MqttSettings s = getMqttSettings();
+        s.clientId = cmd->at(1);
+        setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttPass", (char *) "Set MQTT password", [](Tokens *cmd)-> void {
         if (cmd->size() < 2) {
             Serial.println("Usage: mqttPass <password>");
             return;
         }
-        mqtt_password = cmd->at(1);
-
-        nvs_write_string(NVS_KEY_MQTT_PASSWORD, mqtt_password);
-
-        mqttClient.disconnect();
-        mqttClient.setCredentials(mqtt_user.c_str(), mqtt_password.c_str());
-        connectToMqtt();
+        MqttSettings s = getMqttSettings();
+        s.password = cmd->at(1);
+        setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttPort", (char *) "Set MQTT port", [](Tokens *cmd)-> void {
         if (cmd->size() < 2) {
@@ -401,25 +393,18 @@ void createCommands() {
             Serial.println("Invalid port value");
             return;
         }
-        mqtt_port = static_cast<uint16_t>(port);
-
-        nvs_write_u16(NVS_KEY_MQTT_PORT, mqtt_port);
-
-        mqttClient.disconnect();
-        mqttClient.setServer(mqtt_server.c_str(), mqtt_port);
-        connectToMqtt();
+        MqttSettings s = getMqttSettings();
+        s.port = static_cast<uint16_t>(port);
+        setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttDiscovery", (char *) "Set MQTT discovery topic", [](Tokens *cmd)-> void {
         if (cmd->size() < 2) {
             Serial.println("Usage: mqttDiscovery <topic>");
             return;
         }
-        mqtt_discovery_topic = cmd->at(1);
-
-        nvs_write_string(NVS_KEY_MQTT_DISCOVERY, mqtt_discovery_topic);
-
-        if (mqttStatus == ConnState::Connected)
-            handleMqttConnect();
+        MqttSettings s = getMqttSettings();
+        s.discoveryTopic = cmd->at(1);
+        setMqttSettings(s);
     });
 #endif
     Cmd::addHandler((char *) "wifiClear", (char *) "Clear configured WiFi settings and restart device", [](Tokens *cmd)-> void {
@@ -463,7 +448,7 @@ bool addHandler(char *cmd, char *description, void (*handler)(Tokens*)) {
   return false;
 }
 
-char *cmdReceived(bool echo) {
+static char *cmdReceived(bool echo) {
   _avail = Serial.available();
   if (_avail) {
     // haven-io: never write past the buffer (keep 1 byte for the '\0')
@@ -485,18 +470,17 @@ char *cmdReceived(bool echo) {
   return nullptr;
 }
 
-void cmdFuncHandler() {
-  constexpr char delim = ' ';
-  Tokens segments;
+// haven-io (audit E3): one entry point for every command (USB console and web
+// interface), one command at a time. Commands touch shared objects (2W devices,
+// files, radio) that are not made to be used by two tasks at once.
+static SemaphoreHandle_t s_commandMutex = xSemaphoreCreateMutex();
 
-  char *cmd = cmdReceived(true);
-  if (!cmd)
-    return;
-  if (!strlen(cmd))
-    return;
-
-  tokenize(cmd, delim, segments);
-  if (strcmp((char *)"help", segments[0].c_str()) == 0) {
+bool execute(Tokens &segments) {
+  if (segments.empty())
+    return false;
+  xSemaphoreTake(s_commandMutex, portMAX_DELAY);
+  bool found = false;
+  if (segments[0] == "help") {
     Serial.printf("\nRegistered commands:\n");
     for (uint8_t idx = 0; idx <= lastEntry; ++idx) {
       if (_cmdHandler[idx] == nullptr)
@@ -504,18 +488,47 @@ void cmdFuncHandler() {
       Serial.printf("- %s\t%s\n", _cmdHandler[idx]->cmd, _cmdHandler[idx]->description);
     }
     Serial.printf("- %s\t%s\n\n", (char *)"help", (char *)"This command");
-    Serial.printf("\n");
-    return;
-  }
-  for (uint8_t idx = 0; idx <= lastEntry; ++idx) {
-    if (_cmdHandler[idx] == nullptr)
-      continue;
-    if (strcmp(_cmdHandler[idx]->cmd, segments[0].c_str()) == 0) {
-      _cmdHandler[idx]->handler(&segments);
-      return;
+    found = true;
+  } else {
+    for (uint8_t idx = 0; idx <= lastEntry; ++idx) {
+      if (_cmdHandler[idx] != nullptr && strcmp(_cmdHandler[idx]->cmd, segments[0].c_str()) == 0) {
+        _cmdHandler[idx]->handler(&segments);
+        found = true;
+        break;
+      }
     }
   }
-  Serial.printf("*> Unknown <*\n");
+  xSemaphoreGive(s_commandMutex);
+  return found;
+}
+
+static void cmdFuncHandler() {
+  char *cmd = cmdReceived(true);
+  if (!cmd || !strlen(cmd))
+    return;
+
+  Tokens segments;
+  tokenize(cmd, ' ', segments);
+  if (!execute(segments))
+    Serial.printf("*> Unknown <*\n");
+}
+
+// haven-io (audit E3): the USB console has its own task. Before, it ran in the
+// esp_timer task, so a long command (Wi-Fi scan, file listing) delayed every
+// timer, including the one that sends radio frames.
+static constexpr uint32_t CONSOLE_POLL_MS = 50;
+
+static void consoleTask(void *) {
+  while (true) {
+    cmdFuncHandler();
+    vTaskDelay(pdMS_TO_TICKS(CONSOLE_POLL_MS));
+  }
+}
+
+void startConsole() {
+  if (xTaskCreatePinnedToCore(consoleTask, "console", 8192, nullptr, 1, nullptr, tskNO_AFFINITY) != pdPASS) {
+    Serial.println("Failed to create the console task");
+  }
 }
 
 }

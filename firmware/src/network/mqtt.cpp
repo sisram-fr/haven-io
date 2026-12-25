@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: configurable "havenio/..." topics and "havenio_..." IDs (user_config.h), renaming, removal of the original project's services and stability fixes.
 // Modified by sqidram (2026) for Haven-io (audit): bounded command payload on the heap; unreachable JSON console fallback removed; blind key no longer in the discovery.
+// Modified by sqidram (2026) for Haven-io (audit): settings under a lock; the client is reconfigured and connected only by the MQTT task.
 #include "network/mqtt.h"
 
 #if defined(MQTT)
@@ -68,6 +69,80 @@ static void publishHeartbeat();
 static void mqttPostConnectTask(void*);
 static void handleMqttConnectImpl();
 
+// ---- haven-io (audit E2): MQTT settings shared between tasks ----
+// The console and the web interface change the settings (setMqttSettings), every
+// task reads them (getMqttSettings, mqttDiscoveryTopic): always under s_settingsMutex.
+// The MQTT library keeps pointers to the server, user, password and client ID: it is
+// given the s_active* copies, changed only by the MQTT task while disconnected.
+static SemaphoreHandle_t s_settingsMutex = xSemaphoreCreateMutex();
+static std::atomic<bool> s_reconfigure{false};      // settings changed: reconnect with them
+static std::atomic<bool> s_connectRequested{false}; // connect now (Wi-Fi up, new settings)
+static std::string s_activeServer;
+static std::string s_activeUser;
+static std::string s_activePassword;
+static std::string s_activeClientId;
+static uint16_t s_activePort = 0;
+
+MqttSettings getMqttSettings() {
+    xSemaphoreTake(s_settingsMutex, portMAX_DELAY);
+    MqttSettings s{mqtt_server, mqtt_port, mqtt_user, mqtt_password, mqtt_client_id, mqtt_discovery_topic};
+    xSemaphoreGive(s_settingsMutex);
+    return s;
+}
+
+std::string mqttDiscoveryTopic() {
+    xSemaphoreTake(s_settingsMutex, portMAX_DELAY);
+    std::string topic = mqtt_discovery_topic;
+    xSemaphoreGive(s_settingsMutex);
+    return topic;
+}
+
+static void saveIfChanged(const char *key, std::string &current, const std::string &value, bool &changed) {
+    if (current == value) return;
+    current = value;
+    nvs_write_string(key, current);
+    changed = true;
+}
+
+void setMqttSettings(const MqttSettings &s) {
+    bool connectionChanged = false;
+    bool discoveryChanged = false;
+    xSemaphoreTake(s_settingsMutex, portMAX_DELAY);
+    saveIfChanged(NVS_KEY_MQTT_SERVER, mqtt_server, s.server, connectionChanged);
+    saveIfChanged(NVS_KEY_MQTT_USER, mqtt_user, s.user, connectionChanged);
+    saveIfChanged(NVS_KEY_MQTT_PASSWORD, mqtt_password, s.password, connectionChanged);
+    saveIfChanged(NVS_KEY_MQTT_CLIENT_ID, mqtt_client_id, s.clientId, connectionChanged);
+    saveIfChanged(NVS_KEY_MQTT_DISCOVERY, mqtt_discovery_topic, s.discoveryTopic, discoveryChanged);
+    if (mqtt_port != s.port) {
+        mqtt_port = s.port;
+        nvs_write_u16(NVS_KEY_MQTT_PORT, mqtt_port);
+        connectionChanged = true;
+    }
+    xSemaphoreGive(s_settingsMutex);
+
+    if (connectionChanged) {
+        addLogMessage("MQTT settings changed, reconnecting");
+        s_reconfigure.store(true);
+        if (s_mqttSchedulerTask) xTaskNotifyGive(s_mqttSchedulerTask);
+    }
+    if (discoveryChanged && mqttStatus == ConnState::Connected) {
+        handleMqttConnect();  // publish the discovery under the new topic
+    }
+}
+
+// MQTT task only (or initMqtt before the task exists), while disconnected.
+static void applySettingsToClient() {
+    const MqttSettings s = getMqttSettings();
+    s_activeServer = s.server;
+    s_activeUser = s.user;
+    s_activePassword = s.password;
+    s_activeClientId = s.clientId;
+    s_activePort = s.port;
+    mqttClient.setClientId(s_activeClientId.c_str());
+    mqttClient.setCredentials(s_activeUser.c_str(), s_activePassword.c_str());
+    mqttClient.setServer(s_activeServer.c_str(), s_activePort);
+}
+
 static void startHeartbeat() {
     s_heartbeatEnabled.store(true);
     s_nextHeartbeatAtMs.store(millis() + 60000UL);
@@ -99,9 +174,7 @@ void initMqtt() {
     }
 
     mqttClient.setWill(AVAILABILITY_TOPIC, 0, true, "offline");
-    mqttClient.setClientId(mqtt_client_id.c_str());
-    mqttClient.setCredentials(mqtt_user.c_str(), mqtt_password.c_str());
-    mqttClient.setServer(mqtt_server.c_str(), mqtt_port);
+    applySettingsToClient();  // the MQTT task does not exist yet: no other user
     mqttClient.onConnect(onMqttConnect);
     mqttClient.onDisconnect(onMqttDisconnect);
     mqttClient.onMessage(onMqttMessage);
@@ -148,7 +221,7 @@ static void publishVersionDiscovery() {
 
     std::string versionPayload;
     size_t versionLen = serializeJson(versionDoc, versionPayload);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" + VERSION_ENTITY_ID + "/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" + VERSION_ENTITY_ID + "/config").c_str(),
                        0, true, versionPayload.c_str(), versionLen);
 
     JsonDocument latestDoc;
@@ -162,7 +235,7 @@ static void publishVersionDiscovery() {
 
     std::string latestPayload;
     size_t latestLen = serializeJson(latestDoc, latestPayload);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" + VERSION_LATEST_ENTITY_ID + "/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" + VERSION_LATEST_ENTITY_ID + "/config").c_str(),
                        0, true, latestPayload.c_str(), latestLen);
 
     JsonDocument updateDoc;
@@ -178,7 +251,7 @@ static void publishVersionDiscovery() {
 
     std::string updatePayload;
     size_t updateLen = serializeJson(updateDoc, updatePayload);
-    mqttClient.publish((mqtt_discovery_topic + "/binary_sensor/" + VERSION_UPDATE_ENTITY_ID + "/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/binary_sensor/" + VERSION_UPDATE_ENTITY_ID + "/config").c_str(),
                        0, true, updatePayload.c_str(), updateLen);
 }
 
@@ -193,7 +266,7 @@ static void publishButtonDiscovery(const std::string &id, const std::string &nam
     std::string payload;
     size_t len = serializeJson(doc, payload);
 
-    std::string topic = mqtt_discovery_topic + "/button/" + haId(id) + "_" + action + "/config";
+    std::string topic = mqttDiscoveryTopic() + "/button/" + haId(id) + "_" + action + "/config";
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 }
 
@@ -213,7 +286,7 @@ void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
     std::string payload;
     size_t len = serializeJson(doc, payload);
 
-    std::string topic = mqtt_discovery_topic + "/number/" + haId(id) + "_travel_time/config";
+    std::string topic = mqttDiscoveryTopic() + "/number/" + haId(id) + "_travel_time/config";
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 
     // publish current value
@@ -250,7 +323,7 @@ void publishDiscovery(const std::string &id, const std::string &name) {
     std::string payload;
     size_t len = serializeJson(doc, payload);
 
-    std::string topic = mqtt_discovery_topic + "/cover/" + haId(id) + "/config";
+    std::string topic = mqttDiscoveryTopic() + "/cover/" + haId(id) + "/config";
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 
     publishButtonDiscovery(id, name, "pair");
@@ -259,11 +332,11 @@ void publishDiscovery(const std::string &id, const std::string &name) {
 }
 
 void removeDiscovery(const std::string &id) {
-    std::string topic = mqtt_discovery_topic + "/cover/" + haId(id) + "/config";
+    std::string topic = mqttDiscoveryTopic() + "/cover/" + haId(id) + "/config";
     mqttClient.publish(topic.c_str(), 0, true, "", 0);
 
     auto removeButton = [&](const std::string &action) {
-        std::string t = mqtt_discovery_topic + "/button/" + haId(id) + "_" + action + "/config";
+        std::string t = mqttDiscoveryTopic() + "/button/" + haId(id) + "_" + action + "/config";
         mqttClient.publish(t.c_str(), 0, true, "", 0);
     };
 
@@ -271,7 +344,7 @@ void removeDiscovery(const std::string &id) {
     removeButton("add");
     removeButton("remove");
 
-    std::string t = mqtt_discovery_topic + "/number/" + haId(id) + "_travel_time/config";
+    std::string t = mqttDiscoveryTopic() + "/number/" + haId(id) + "_travel_time/config";
     mqttClient.publish(t.c_str(), 0, true, "", 0);
 }
 
@@ -398,7 +471,8 @@ static void handleMqttConnectImpl() {
     publishVersionInfo();
 }
 
-void connectToMqtt() {
+// MQTT task only: starts a connection with the active settings.
+static void connectNow() {
     if (mqttClient.connected() || mqttStatus == ConnState::Connecting) {
         return;  // Avoid parallel connection attempts
     }
@@ -406,21 +480,28 @@ void connectToMqtt() {
         Serial.println("WiFi not connected, skipping MQTT connection");
         return;
     }
-    if (mqtt_server.empty()) {
+    if (s_activeServer.empty()) {
         Serial.println("MQTT server not configured");
         return;
     }
     s_lastMqttConnectAttemptMs = millis();
-    Serial.printf("Connecting to MQTT at %s:%u...\n", mqtt_server.c_str(), mqtt_port);
-    addLogMessage(String("Connecting to MQTT at ") + mqtt_server.c_str() + ":" + String(mqtt_port));
+    Serial.printf("Connecting to MQTT at %s:%u...\n", s_activeServer.c_str(), s_activePort);
+    addLogMessage(String("Connecting to MQTT at ") + s_activeServer.c_str() + ":" + String(s_activePort));
     mqttStatus = ConnState::Connecting;
     updateDisplayStatus();
     mqttClient.connect();
 }
 
+// haven-io (audit E2): any task asks, the MQTT task connects (before: the Wi-Fi
+// task, the console and the web interface connected the client themselves).
+void connectToMqtt() {
+    s_connectRequested.store(true);
+    if (s_mqttSchedulerTask) xTaskNotifyGive(s_mqttSchedulerTask);
+}
+
 void onMqttConnect(bool sessionPresent) {
     Serial.println("Connected to MQTT.");
-    addLogMessage(String("Connected to MQTT at ") + mqtt_server.c_str() + ":" + String(mqtt_port));
+    addLogMessage(String("Connected to MQTT at ") + s_activeServer.c_str() + ":" + String(s_activePort));
     mqttStatus = ConnState::Connected;
     updateDisplayStatus();
 
@@ -447,14 +528,35 @@ void onMqttDisconnect(AsyncMqttClientDisconnectReason reason) {
 }
 
 static void mqttSchedulerTask(void*) {
+    bool disconnectSent = false;  // settings change: DISCONNECT already asked
     while (true) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        // Wakes up every second, or at once on connectToMqtt() / setMqttSettings().
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
 
         const uint32_t now = millis();
 
+        // haven-io (audit E2): new settings: disconnect first, then give them to the
+        // library once it no longer uses the old ones, then connect at once.
+        if (s_reconfigure.load()) {
+            if (mqttStatus == ConnState::Disconnected && !mqttClient.connected()) {
+                s_reconfigure.store(false);
+                disconnectSent = false;
+                applySettingsToClient();
+                s_connectRequested.store(true);
+            } else {
+                if (!disconnectSent) {
+                    mqttClient.disconnect(mqttStatus != ConnState::Connected);  // force while still connecting
+                    disconnectSent = true;
+                }
+                continue;  // check again on the next turn (every second)
+            }
+        }
+
+        const bool retryDue = static_cast<int32_t>(now - s_lastMqttConnectAttemptMs) >=
+                              static_cast<int32_t>(MQTT_RECONNECT_INTERVAL_MS);
         if (mqttStatus == ConnState::Disconnected && WiFi.status() == WL_CONNECTED &&
-            static_cast<int32_t>(now - s_lastMqttConnectAttemptMs) >= static_cast<int32_t>(MQTT_RECONNECT_INTERVAL_MS)) {
-            connectToMqtt();
+            (s_connectRequested.exchange(false) || retryDue)) {
+            connectNow();
         }
 
         if (s_heartbeatEnabled.load() &&
@@ -472,14 +574,14 @@ static void mqttSchedulerTask(void*) {
 static void publishIohcFrameDiscovery() {
     JsonDocument configDoc;
     configDoc["name"] = "IOHC Frame";
-    configDoc["state_topic"] = mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "frame/state";
+    configDoc["state_topic"] = mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/state";
     configDoc["unique_id"] = MQTT_ID_PREFIX "frame";
-    configDoc["json_attributes_topic"] = mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "frame/state";
+    configDoc["json_attributes_topic"] = mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/state";
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string cfg;
     size_t cfgLen = serializeJson(configDoc, cfg);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "frame/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/config").c_str(),
                        0, true, cfg.c_str(), cfgLen);
 }
 
@@ -530,7 +632,7 @@ static void publishRadioLogDiscovery() {
 
     std::string payload;
     const size_t length = serializeJson(doc, payload);
-    mqttClient.publish((mqtt_discovery_topic + "/event/" MQTT_ID_PREFIX "radio_log/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/event/" MQTT_ID_PREFIX "radio_log/config").c_str(),
                        0, true, payload.c_str(), length);
 }
 
@@ -547,7 +649,7 @@ static void publishFreeMemDiscovery() {
 
     std::string cfg;
     size_t cfgLen = serializeJson(configDoc, cfg);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "free_mem/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "free_mem/config").c_str(),
                        0, true, cfg.c_str(), cfgLen);
 }
 
@@ -563,7 +665,7 @@ static void publishIpAddressDiscovery() {
 
     std::string cfg;
     size_t cfgLen = serializeJson(configDoc, cfg);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "ip/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "ip/config").c_str(),
                        0, true, cfg.c_str(), cfgLen);
 }
 
@@ -580,7 +682,7 @@ static void publishWifiStrengthDiscovery() {
 
     std::string cfg;
     size_t cfgLen = serializeJson(configDoc, cfg);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "wifi_rssi/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "wifi_rssi/config").c_str(),
                        0, true, cfg.c_str(), cfgLen);
 }
 

@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io: never-compiled or never-called code removed (CC1101 radio, ESP8266, i_preamble, i_payload,
 //   never-read RSSI/SNR/AFC measurements, old commented-out send function, send_lock).
 // Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
+// Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -48,6 +49,18 @@ namespace IOHC {
     struct Callback {
         IohcPacketDelegate *callback;
         iohcPacket *packet;
+    };
+
+    // haven-io (audit E4): holds the send lock for a scope. Recursive: onTxTicker()
+    // calls startQueuedSend() at the end of a send while it holds the lock.
+    class TxGuard {
+    public:
+        explicit TxGuard(SemaphoreHandle_t m) : mutex(m) { xSemaphoreTakeRecursive(mutex, portMAX_DELAY); }
+        ~TxGuard() { xSemaphoreGiveRecursive(mutex); }
+        TxGuard(const TxGuard &) = delete;
+        TxGuard &operator=(const TxGuard &) = delete;
+    private:
+        SemaphoreHandle_t mutex;
     };
 
 
@@ -263,19 +276,21 @@ void iohcRadio::queueSend(std::vector<iohcPacket *> &iohcTx) {
         return;
     }
     // haven-io: queue protected by a lock (from djbenbe/miopen.io, commit 31577c2)
-    xSemaphoreTake(sendQueueMutex, portMAX_DELAY);
-    sendQueue.push(std::move(iohcTx));
-    const auto queueDepth = sendQueue.size();
-    xSemaphoreGive(sendQueueMutex);
+    size_t queueDepth;
+    {
+        TxGuard guard(txMutex);
+        sendQueue.push(std::move(iohcTx));
+        queueDepth = sendQueue.size();
+    }
     ets_printf("TX: Queued send batch. Queue depth=%d\n", static_cast<int>(queueDepth));
 }
 
 void iohcRadio::startQueuedSend() {
-    // Take the next batch under the lock: two simultaneous calls must not
-    // take the same batch or start two sends at the same time.
-    xSemaphoreTake(sendQueueMutex, portMAX_DELAY);
+    // haven-io (audit E4): the whole start runs under the lock, radio writes included:
+    // two simultaneous calls (web, MQTT, console, onTxTicker) must not take the same
+    // batch, start two sends, or mix their writes to the radio.
+    TxGuard guard(txMutex);
     if (radioState == RadioState::TX || packets2send.size() > 0 || sendQueue.empty()) {
-        xSemaphoreGive(sendQueueMutex);
         return;
     }
 
@@ -284,7 +299,6 @@ void iohcRadio::startQueuedSend() {
     txCounter = 0;
     txComplete = false;
     setRadioState(RadioState::TX);
-    xSemaphoreGive(sendQueueMutex);
     ets_printf("TX: Preparing %d packet(s)\n", packets2send.size());
 
     auto packet = packets2send[txCounter];
@@ -320,6 +334,12 @@ void iohcRadio::send(std::vector<iohcPacket *> &iohcTx) {
 
 void iohcRadio::onTxTicker(void *arg) {
     iohcRadio *radio = (iohcRadio *)arg;
+    // haven-io (audit E4): same lock as startQueuedSend(): the send state (packets2send,
+    // txCounter) and the radio are never changed by two tasks at once.
+    TxGuard guard(radio->txMutex);
+    if (radio->txCounter >= radio->packets2send.size()) {
+        return;  // late tick after the end of the send: nothing left to do
+    }
     auto packet = radio->packets2send[radio->txCounter];
 
     // 🩵 Fallback: Check IRQFLAGS2 (0x3F) for PacketSent in FSK mode

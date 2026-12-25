@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): unknown blind reported in the Log.
 // Modified by sqidram (2026) for Haven-io: lock field (never read) and unused variable removed.
 // Modified by sqidram (2026) for Haven-io (audit): invalid 1W.json entries skipped at load (bounded hex parsing); blind key no longer sent to MQTT.
+// Modified by sqidram (2026) for Haven-io (audit): list of blinds behind a recursive lock (ListGuard), getRemotes() returns a copy; position/absolute require the percentage.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -43,25 +44,20 @@ namespace IOHC {
     iohcRemote1W* iohcRemote1W::_iohcRemote1W = nullptr;
     static constexpr uint32_t DEFAULT_TRAVEL_TIME_SEC = 10;
 
-    // Serializes save() against itself: it's called both from command
-    // handlers (web/MQTT/serial task) and from positionTaskLoop (its own
-    // dedicated task, every 1s while a device is moving), with no other
-    // coordination between them. Without this, two overlapping calls can
-    // race on the same /1W.json.tmp file (observed live: "Cannot rename;
-    // src is open").
-    static SemaphoreHandle_t saveMutex = xSemaphoreCreateMutex();
+    // haven-io (audit E1): the list of blinds is used by several tasks at once:
+    // web and MQTT commands (async_tcp), USB console, radio callbacks and
+    // positionTaskLoop (every second). Every access goes through this lock; it is
+    // recursive because save() and the MQTT publications are called while it is held.
+    // It also serializes save() (before: two overlapping saves raced on the same
+    // /1W.json.tmp file, "Cannot rename; src is open").
+    static SemaphoreHandle_t listMutex = xSemaphoreCreateRecursiveMutex();
 
-    // save() has several early-return failure paths; a scope guard ensures
-    // the mutex is released on every one of them without having to pair
-    // xSemaphoreGive with each individual return.
-    class MutexGuard {
+    class ListGuard {
     public:
-        explicit MutexGuard(SemaphoreHandle_t m) : mutex(m) { xSemaphoreTake(mutex, portMAX_DELAY); }
-        ~MutexGuard() { xSemaphoreGive(mutex); }
-        MutexGuard(const MutexGuard &) = delete;
-        MutexGuard &operator=(const MutexGuard &) = delete;
-    private:
-        SemaphoreHandle_t mutex;
+        ListGuard() { xSemaphoreTakeRecursive(listMutex, portMAX_DELAY); }
+        ~ListGuard() { xSemaphoreGiveRecursive(listMutex); }
+        ListGuard(const ListGuard &) = delete;
+        ListGuard &operator=(const ListGuard &) = delete;
     };
 
     static void positionTaskLoop(void *arg) {
@@ -204,9 +200,9 @@ namespace IOHC {
             r.targetPosition = target;
         }
 
+        // Percentage given after the device: position <device> <0-100> (checked by cmd()).
         int percentArgument(Tokens *data) {
-            const int index = (data->size() > 2) ? 2 : 0;
-            return std::clamp(atoi(data->at(index).c_str()), 0, 100);
+            return std::clamp(atoi(data->at(2).c_str()), 0, 100);
         }
     }
 
@@ -228,8 +224,17 @@ namespace IOHC {
     }
 
     void iohcRemote1W::cmd(RemoteButton cmd, Tokens* data) {
-        if (data->size() == 1) {return; }
+        if (!data || data->size() < 2) {
+            addLogMessage("Missing device, see list1W");
+            return;
+        }
+        // haven-io (audit E5): the percentage is required (before: the command name was read as 0 %).
+        if ((cmd == RemoteButton::Position || cmd == RemoteButton::Absolute) && data->size() < 3) {
+            addLogMessage("Usage: position|absolute <device> <0-100>");
+            return;
+        }
         std::string description = data->at(1).c_str();
+        ListGuard guard;
 
         auto it = std::find_if( remotes.begin(), remotes.end(),  [&] ( const remote &r  ) {
                  return description == r.description;
@@ -569,6 +574,7 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
             loadedRemotes.push_back(r);
         }
 
+        ListGuard guard;
         remotes = loadedRemotes;
         Serial.printf("Loaded %d x 1W remotes\n", remotes.size()); // _type.size());
         // Ensure JSON reflects the latest sequence values and persist defaults
@@ -578,7 +584,7 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
         return true;
     }
    bool iohcRemote1W::save() {
-        MutexGuard guard(saveMutex);
+        ListGuard guard;
         if (remotes.empty()) {
             Serial.printf("Refusing to save empty 1W remote list to %s\n", IOHC_1W_REMOTE);
             return false;
@@ -647,11 +653,14 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
         return true;
     }
 
-const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
+// haven-io (audit E1): a copy taken under the lock, safe to read from any task.
+std::vector<iohcRemote1W::remote> iohcRemote1W::getRemotes() const {
+    ListGuard guard;
     return remotes;
 }
 
     bool iohcRemote1W::addRemote(const std::string &name) {
+        ListGuard guard;
         remote r{};
 
         // Generate unique address
@@ -709,6 +718,7 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
     }
 
     bool iohcRemote1W::removeRemote(const std::string &description) {
+        ListGuard guard;
         auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
             return e.description == description;
         });
@@ -739,6 +749,7 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
     }
 
     bool iohcRemote1W::renameRemote(const std::string &description, const std::string &name) {
+        ListGuard guard;
         auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
             return e.description == description;
         });
@@ -759,6 +770,7 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
     }
 
     void iohcRemote1W::handleRemoteAction(RemoteButton cmd, const std::string &description) {
+        ListGuard guard;
         auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
             return e.description == description;
         });
@@ -818,6 +830,7 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
     }
 
     bool iohcRemote1W::setTravelTime(const std::string &description, uint32_t travelTime) {
+        ListGuard guard;
         auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
             return e.description == description;
         });
@@ -832,6 +845,7 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
     }
 
     bool iohcRemote1W::setRepeatOnNoResponse(const std::string &description, bool repeatOnNoResponse) {
+        ListGuard guard;
         auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
             return e.description == description;
         });
@@ -845,6 +859,7 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
     }
 
     void iohcRemote1W::updatePositions() {
+        ListGuard guard;
         for (auto &r : remotes) {
             r.positionTracker.update();
 

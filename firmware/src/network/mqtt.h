@@ -1,9 +1,11 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit): discovery functions no longer take the blind key.
+// Modified by sqidram (2026) for Haven-io (audit): MQTT settings shared between tasks (getMqttSettings/setMqttSettings).
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
 #include <cstddef>
+#include <string>
 
 // haven-io: start of all topics ("havenio/") and its length, to split received topics.
 #define MQTT_PREFIX MQTT_BASE_TOPIC "/"
@@ -20,8 +22,22 @@ constexpr size_t MQTT_PREFIX_LEN = sizeof(MQTT_PREFIX) - 1;
 
 extern AsyncMqttClient mqttClient;
 
+// haven-io (audit E2): MQTT settings, safe to read and change from any task.
+// After a change, the MQTT task disconnects and reconnects with the new settings.
+struct MqttSettings {
+    std::string server;
+    uint16_t port;
+    std::string user;
+    std::string password;
+    std::string clientId;
+    std::string discoveryTopic;
+};
+MqttSettings getMqttSettings();
+void setMqttSettings(const MqttSettings &settings);  // saved in NVS
+std::string mqttDiscoveryTopic();
+
 void initMqtt();
-void connectToMqtt();
+void connectToMqtt();  // asks the MQTT task to connect now
 void publishDiscovery(const std::string &id, const std::string &name);
 void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
                                 uint32_t travelTime);

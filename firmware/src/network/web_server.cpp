@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: renaming, removal of the original project's services and stability fixes.
 // Modified by sqidram (2026) for Haven-io (audit): CSRF header, local host names only, same-origin /ws, optional web password (Digest); MQTT password no longer sent back.
 // Modified by sqidram (2026) for Haven-io: web password chosen on the setup page (required while none is set), 8 characters minimum.
+// Modified by sqidram (2026) for Haven-io (audit): commands through Cmd::execute; MQTT settings through getMqttSettings/setMqttSettings.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -392,22 +393,9 @@ void handleApiCommand(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
     segments.insert(segments.begin() + 1, it->description);
   }
 
-  bool success = false;
-  String message;
-  for (uint8_t idx = 0; idx <= lastEntry; ++idx) {
-    if (_cmdHandler[idx] == nullptr)
-      continue;
-    if (strcmp(_cmdHandler[idx]->cmd, segments[0].c_str()) == 0) {
-      _cmdHandler[idx]->handler(&segments);
-      success = true;
-      break;
-    }
-  }
-
-  if (success)
-    message = "Command executed";
-  else
-    message = "Unknown command";
+  // haven-io (audit E3): same entry point as the USB console, one command at a time.
+  const bool success = Cmd::execute(segments);
+  const String message = success ? "Command executed" : "Unknown command";
 
   addLogMessage(message);
 
@@ -875,14 +863,17 @@ void handleApiSyslogTest(AsyncWebServerRequest *request, JsonObject &doc, JsonOb
 #endif
 
 #if defined(MQTT)
+// haven-io (audit E2): settings read and changed through mqtt.cpp (under its lock);
+// the MQTT task reconnects by itself (before: the client was reconfigured from here).
 void handleApiMqttGet(AsyncWebServerRequest *request, JsonObject &root) {
-  root["server"] = mqtt_server.c_str();
-  root["user"] = mqtt_user.c_str();
+  const MqttSettings s = getMqttSettings();
+  root["server"] = s.server.c_str();
+  root["user"] = s.user.c_str();
   // haven-io (audit C3): the password is never sent back, only whether one is saved.
-  root["passwordSet"] = !mqtt_password.empty();
-  root["discovery"] = mqtt_discovery_topic.c_str();
-  root["clientId"] = mqtt_client_id.c_str();
-  root["port"] = mqtt_port;
+  root["passwordSet"] = !s.password.empty();
+  root["discovery"] = s.discoveryTopic.c_str();
+  root["clientId"] = s.clientId.c_str();
+  root["port"] = s.port;
 }
 
 void handleApiMqttSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
@@ -901,51 +892,15 @@ void handleApiMqttSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
     }
   }
 
-  bool mqttChanged = false;
-  bool discChanged = false;
-
-  if (!server.isEmpty()) {
-    mqtt_server = server.c_str();
-    nvs_write_string(NVS_KEY_MQTT_SERVER, mqtt_server);
-    mqttChanged = true;
-  }
-  if (!user.isEmpty()) {
-    mqtt_user = user.c_str();
-    nvs_write_string(NVS_KEY_MQTT_USER, mqtt_user);
-    mqttChanged = true;
-  }
-  if (!password.isEmpty()) {
-    mqtt_password = password.c_str();
-    nvs_write_string(NVS_KEY_MQTT_PASSWORD, mqtt_password);
-    mqttChanged = true;
-  }
-  if (!discovery.isEmpty()) {
-    mqtt_discovery_topic = discovery.c_str();
-    nvs_write_string(NVS_KEY_MQTT_DISCOVERY, mqtt_discovery_topic);
-    discChanged = true;
-  }
-  if (!clientId.isEmpty() && mqtt_client_id != clientId.c_str()) {
-    mqtt_client_id = clientId.c_str();
-    nvs_write_string(NVS_KEY_MQTT_CLIENT_ID, mqtt_client_id);
-    mqttChanged = true;
-  }
-
-  if (portValue > 0 && portValue <= 65535 && mqtt_port != static_cast<uint16_t>(portValue)) {
-    mqtt_port = static_cast<uint16_t>(portValue);
-    nvs_write_u16(NVS_KEY_MQTT_PORT, mqtt_port);
-    mqttChanged = true;
-  }
-
-  if (mqttChanged) {
-    mqttClient.disconnect();
-    mqttClient.setServer(mqtt_server.c_str(), mqtt_port);
-    mqttClient.setCredentials(mqtt_user.c_str(), mqtt_password.c_str());
-    mqttClient.setClientId(mqtt_client_id.c_str());
-  }
-
-  if (discChanged && mqttStatus == ConnState::Connected) {
-    handleMqttConnect();
-  }
+  // An empty field keeps the saved value.
+  MqttSettings s = getMqttSettings();
+  if (!server.isEmpty()) s.server = server.c_str();
+  if (!user.isEmpty()) s.user = user.c_str();
+  if (!password.isEmpty()) s.password = password.c_str();
+  if (!discovery.isEmpty()) s.discoveryTopic = discovery.c_str();
+  if (!clientId.isEmpty()) s.clientId = clientId.c_str();
+  if (portValue > 0 && portValue <= 65535) s.port = static_cast<uint16_t>(portValue);
+  setMqttSettings(s);
 
   root["success"] = true;
   root["message"] = "MQTT configuration updated";

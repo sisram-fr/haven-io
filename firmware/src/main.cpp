@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io: time zone and boot reason in the log.
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address or name in 2W answers (board address, GATEWAY_NAME);
 //   msgArchive, txUserBuffer and never-used declarations removed; never-read frame fields (delayed, lock) removed.
+// Modified by sqidram (2026) for Haven-io (audit): console task (Cmd::startConsole); discovery topic read through mqttDiscoveryTopic().
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -165,7 +166,7 @@ void setup() {
 #if defined(MQTT)
     initMqtt();
 #endif
-    Cmd::kbd_tick.attach_ms(500, Cmd::cmdFuncHandler);
+    Cmd::startConsole();  // haven-io (audit E3): own task, no longer in the esp_timer task
 
 
     printf("Startup completed. type help to see what you can do!\n");
@@ -705,7 +706,7 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
     size_t messageSize = serializeJson(doc, message);
 #if defined(MQTT)
     mqttClient.publish(MQTT_PREFIX "Frame", 1, false, message.c_str(), messageSize);
-    mqttClient.publish((mqtt_discovery_topic + "/sensor/" MQTT_ID_PREFIX "frame/state").c_str(), 0, false, message.c_str(), messageSize);
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/state").c_str(), 0, false, message.c_str(), messageSize);
 #endif
     return false;
 }

@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io (audit): getRemotes() returns a copy taken under the lock.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -79,7 +80,7 @@ namespace IOHC {
 
         static void forgePacket(iohcPacket* packet, uint16_t typn);
 
-        const std::vector<remote>& getRemotes() const;
+        std::vector<remote> getRemotes() const;  // haven-io (audit E1): copy taken under the lock
         bool addRemote(const std::string &name);
         bool removeRemote(const std::string &description);
         bool renameRemote(const std::string &description, const std::string &name);

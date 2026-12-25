@@ -42,6 +42,13 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Never-used code (about 22 KB less firmware): `discover2A` replay of a frame recorded at the original author's home, `fake0` and `ack` commands, `Other2W.json` file, code for the CC1101 radio and the ESP8266, CRC computation (done by the radio chip), test keys, never-read frame fields (`delayed`: the delay "to leave time to answer" never existed), never-called timer, radio and syslog functions, commented-out settings in `platformio.ini`.
 
 ### Fixed
+- Tasks running at the same time (code audit):
+  - the list of blinds is protected by a lock: web, MQTT, console, radio and the position tracker no longer read it while another task changes it;
+  - MQTT settings (server, user, password, client ID, discovery topic) are changed under a lock, and only the MQTT task reconfigures and reconnects the client (before: the console, the web interface and the Wi-Fi task did it themselves, while the client was using the old values);
+  - the USB console runs in its own task: a long command no longer delays the timers, among them the one that sends radio frames;
+  - console and web commands go through one entry point (`Cmd::execute`), one at a time;
+  - the whole radio send cycle (queue, frame being sent, writes to the radio) runs under one lock.
+- Commands without their argument no longer restart the board: `cat`, `rm`, `editRemote` with only an address. `position` and `absolute` without a percentage are refused (before: the blind went to 0 %).
 - 2W devices: no more hard-coded address. Each board has its own 2W address, taken from its MAC address (before: `BA11AD`, the same for all); the name sent is `GATEWAY_NAME` (before: "MY_GATEWAY"). Heaters are kept in `Cozy2W.json` (shipped empty) and managed with `new2W`, `del2W`, `list2W`; their commands take an optional address. `getName`, `custom` and `custom60` take the address of the target device.
 - Discovered devices: `discovered` command (in the *Log*). The `sysTable.json` file got damaged on the 2nd discovery (appended instead of replaced).
 - The main loop kept a processor core at 100%: it now pauses for 10 ms.

@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names gathered here (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
 // Modified by sqidram (2026) for Haven-io (audit): unused admin/admin credentials replaced by WEB_USERNAME (optional web password).
+// Modified by sqidram (2026) for Haven-io (audit): MQTT settings only accessed through network/mqtt.cpp.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -44,8 +45,8 @@ inline const char *wifi_passwd = "";
 
 #define MQTT
 
-// Default MQTT configuration. These values can be changed at runtime through
-// the interactive command interface. Leave empty to rely on stored values.
+// Default MQTT configuration, saved in NVS at the first start. Read and changed only
+// in network/mqtt.cpp, under its lock: elsewhere use getMqttSettings() / setMqttSettings().
 inline std::string mqtt_client_id = DEVICE_HOSTNAME;
 inline std::string mqtt_server = "";
 inline std::string mqtt_user = "mosquitto";

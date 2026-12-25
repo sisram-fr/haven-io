@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: init(), consoleTimer, LOG macro and commented-out includes (never used) removed.
+// Modified by sqidram (2026) for Haven-io (audit): console in its own task; Cmd::execute, one command at a time.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -55,7 +56,7 @@ namespace IOHC {
 #endif
 
 enum class ConnState { Connecting, Connected, Disconnected };
-extern ConnState mqttStatus;
+extern std::atomic<ConnState> mqttStatus;  // haven-io (audit E2): written by the MQTT callbacks, read everywhere
 void tokenize(std::string const &str, const char delim, Tokens &out);
 
 struct _cmdEntry {
@@ -63,8 +64,6 @@ struct _cmdEntry {
     char description[61];
     void (*handler)(Tokens*);
 };
-extern _cmdEntry* _cmdHandler[MAXCMDS];
-extern uint8_t lastEntry;
 
 
 namespace Cmd {
@@ -73,14 +72,13 @@ extern std::atomic<bool> verbosity;
 extern std::atomic<bool> pairMode;
 extern std::atomic<bool> scanMode;
 
-#if defined(ESP32)
-  extern TimersUS::TickerUsESP32 kbd_tick;
-#endif
 
 
 bool addHandler(char *cmd, char *description, void (*handler)(Tokens*));
-char *cmdReceived(bool echo = false);
-void cmdFuncHandler();
+// Runs one command (name + arguments); false if unknown. Safe from any task.
+bool execute(Tokens &segments);
+// Starts the USB console task (reads the serial port, runs the commands).
+void startConsole();
 void createCommands();
 
 }
