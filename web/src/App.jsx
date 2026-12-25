@@ -1,9 +1,11 @@
 // haven-io: interface frame: header, menu (top on desktop, bottom on phone), footer.
+// Reminder to set a web password while the board has none.
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { Blinds, Moon, ScrollText, Settings, Sun } from "lucide-preact";
+import { Blinds, Lock, Moon, ScrollText, Settings, Sun } from "lucide-preact";
 import { I18nContext, LANGUAGES, initialLanguage, loadLanguage, makeTranslator, useI18n } from "./i18n/index.js";
 import { AppProvider, formatUptime, useApp } from "./store.jsx";
 import { Brand, LogoMark, Wordmark } from "./components/Logo.jsx";
+import { Notice } from "./components/ui.jsx";
 import { DevicesPage } from "./pages/Devices.jsx";
 import { LogPage } from "./pages/Log.jsx";
 import { SettingsPage } from "./pages/Settings.jsx";
@@ -110,6 +112,16 @@ function Shell() {
       </header>
 
       <main class="mx-auto max-w-6xl px-4 pt-6">
+        {info.webPasswordSet === false && (
+          <div class="mb-6">
+            <Notice tone="warn">
+              <Lock size={14} class="mr-1.5 inline -translate-y-px" />{t("security.reminder")}{" "}
+              <a href="#settings" class="font-bold underline" onClick={() => { try { sessionStorage.setItem("tab", "system"); } catch { /* ignore */ } }}>
+                {t("security.reminderLink")}
+              </a>
+            </Notice>
+          </div>
+        )}
         <Page />
       </main>
 

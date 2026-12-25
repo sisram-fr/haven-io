@@ -24,7 +24,7 @@ Et les radiateurs, chaudières, thermostats (Atlantic, Thermor, Sauter) ?::
 Ce sont des appareils *2W*. Des commandes existent (`setTemp`, `setMode`…), mais cette partie est *instable* et n'est pas le but principal du projet.
 
 Puis-je accéder à l'interface depuis l'extérieur de chez moi ?::
-Ne mettez *jamais* la carte directement sur Internet : l'interface n'a pas de HTTPS et son mot de passe est facultatif.
+Ne mettez *jamais* la carte directement sur Internet : l'interface n'a pas de HTTPS.
 Passez par Home Assistant (et son accès à distance), ou par un VPN.
 
 Home Assistant est-il obligatoire ?::

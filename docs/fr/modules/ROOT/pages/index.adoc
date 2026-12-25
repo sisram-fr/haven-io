@@ -65,7 +65,7 @@ Les auteurs ne sont pas responsables d'une mauvaise utilisation ou d'un dommage.
 
 * Le projet se concentre sur les appareils *1W* (« one-way » : les volets et screens commandés par une télécommande simple).
 La partie *2W* (« two-way » : radiateurs, chaudières…) existe mais est considérée comme *instable*.
-* L'interface web n'a *pas de HTTPS*, et son mot de passe est facultatif (xref:api.adoc#protection[en régler un]).
+* L'interface web n'a *pas de HTTPS* ; elle est protégée par le mot de passe choisi à la première installation (xref:api.adoc#protection[détails]).
 Elle est faite pour un usage sur votre réseau local uniquement.
 
 == Origine du projet

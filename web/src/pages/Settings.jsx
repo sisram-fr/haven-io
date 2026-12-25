@@ -330,13 +330,15 @@ function UploadRow({ label, url, accept, disabled, after }) {
 // Optional password of the web interface (audit C1). The browser asks for it.
 function SecurityCard() {
   const { t } = useI18n();
-  const { act } = useApp();
+  const { act, toast, refreshInfo } = useApp();
   const [busy, setBusy] = useState(false);
-  const [c, set] = useConfig("/api/security", (d) => ({ user: d.user || "admin", passwordSet: !!d.passwordSet, password: "" }));
+  const [c, set] = useConfig("/api/security", (d) => ({ user: d.user || "admin", passwordSet: !!d.passwordSet, password: "", confirm: "" }));
   const save = async (password) => {
+    if (password && password.length < 8) return toast(t("security.tooShort"), true);
+    if (password && password !== c.confirm) return toast(t("security.mismatch"), true);
     setBusy(true);
     const r = await act(() => api.post("/api/security", { password }));
-    if (r) set({ password: "", passwordSet: !!r.passwordSet });
+    if (r) { set({ password: "", confirm: "", passwordSet: !!r.passwordSet }); refreshInfo(); }
     setBusy(false);
   };
   return (
@@ -346,6 +348,9 @@ function SecurityCard() {
           <Notice tone={c.passwordSet ? undefined : "warn"}>{c.passwordSet ? t("security.on", { user: c.user }) : t("security.off")}</Notice>
           <Field label={t("security.password")} hint={t("security.hint")}>
             <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
+          </Field>
+          <Field label={t("security.confirm")}>
+            <PasswordInput value={c.confirm} onValue={(v) => set({ confirm: v })} autoComplete="new-password" maxLength={64} />
           </Field>
           <div class="mt-5 flex flex-wrap gap-2">
             <Button busy={busy} disabled={!c.password} onClick={() => save(c.password)}>{t("common.save")}</Button>

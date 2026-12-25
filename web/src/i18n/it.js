@@ -185,8 +185,13 @@ export default {
   "security.on": "Protetta: il browser chiede l'utente «{user}» e questa password.",
   "security.off": "Nessuna password: chiunque sulla tua rete può controllare la scheda.",
   "security.password": "Nuova password",
-  "security.hint": "Al massimo 64 caratteri. Dimenticata? Digita webPass sulla console USB per rimuoverla.",
+  "security.hint": "Da 8 a 64 caratteri. Dimenticata? Digita webPass sulla console USB per rimuoverla.",
   "security.remove": "Rimuovi la password",
+  "security.confirm": "Conferma la password",
+  "security.tooShort": "La password deve avere almeno 8 caratteri.",
+  "security.mismatch": "Le due password sono diverse.",
+  "security.reminder": "Nessuna password protegge questa interfaccia: qualsiasi dispositivo della rete può comandare le tapparelle.",
+  "security.reminderLink": "Imposta una password",
 
   "footer.by": "Una soluzione sviluppata da",
 
@@ -195,4 +200,8 @@ export default {
   "setup.current": "Rete salvata: {ssid}",
   "setup.done": "Salvato. La scheda si riavvia e si collega a \"{ssid}\". Ricollega questo telefono al tuo Wi-Fi abituale, poi apri http://{host}.local.",
   "setup.doneHint": "Se dopo un minuto non funziona nulla, la rete di configurazione ricompare: forse la password era sbagliata.",
+  "setup.webIntro": "Scegli una password per l'interfaccia web (almeno 8 caratteri). Il browser la chiederà con l'utente admin.",
+  "setup.webKeep": "Una password protegge già l'interfaccia. Per cambiarla: Impostazioni → Sistema, una volta connesso.",
+  "setup.webNeeded": "Scegli una password per l'interfaccia web.",
+  "setup.webDone": "L'interfaccia chiederà l'utente admin e la password scelta.",
 };

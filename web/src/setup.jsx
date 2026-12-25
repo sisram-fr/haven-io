@@ -1,8 +1,9 @@
 // haven-io: Wi-Fi setup portal page ("haven-io-setup" network).
 // Only /api/wifi, /api/wifi-scan, /api/network and /api/info are allowed in this mode (see setupPortalGuard).
+// It also sets the interface password, required while the board has none; never replaces one.
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { CircleCheck, RefreshCw, Wifi } from "lucide-preact";
+import { CircleCheck, Lock, RefreshCw, Wifi } from "lucide-preact";
 import "./styles.css";
 import { api } from "./api.js";
 import { useI18n } from "./i18n/index.js";
@@ -20,6 +21,10 @@ function Setup() {
   const [host, setHost] = useState("haven-io");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Interface password: required while the board has none (first installation).
+  const [webPassword, setWebPassword] = useState("");
+  const [webConfirm, setWebConfirm] = useState("");
+  const [webPasswordSet, setWebPasswordSet] = useState(false);
 
   const errText = (e) => (e && e.message === "unreachable" ? t("err.unreachable") : (e && e.message) || "?");
   const scan = () => {
@@ -29,7 +34,11 @@ function Setup() {
 
   useEffect(() => {
     scan();
-    api.get("/api/wifi").then((d) => { setSaved(d.ssid || ""); setSsid((s) => s || d.ssid || ""); }).catch(() => {});
+    api.get("/api/wifi").then((d) => {
+      setSaved(d.ssid || "");
+      setSsid((s) => s || d.ssid || "");
+      setWebPasswordSet(!!d.webPasswordSet);
+    }).catch(() => {});
     api.get("/api/network").then((d) => d.hostname && setHost(d.hostname)).catch(() => {});
   }, []);
 
@@ -38,9 +47,12 @@ function Setup() {
     e.preventDefault();
     setError("");
     if (!ssid.trim()) return setError(t("wifi.needSsid"));
+    if (!webPasswordSet && !webPassword) return setError(t("setup.webNeeded"));
+    if (webPassword && webPassword.length < 8) return setError(t("security.tooShort"));
+    if (webPassword !== webConfirm) return setError(t("security.mismatch"));
     setBusy(true);
     try {
-      await api.post("/api/wifi", { ssid: ssid.trim(), password });
+      await api.post("/api/wifi", { ssid: ssid.trim(), password, webPassword });
       setDone(true);
     } catch (err) {
       setError(errText(err));
@@ -65,6 +77,7 @@ function Setup() {
               <CircleCheck size={48} class="mx-auto text-emerald-500" />
               <p class="mt-3 text-sm font-semibold">{t("setup.done", { ssid: ssid.trim(), host })}</p>
               <p class="mt-2 text-xs text-slate-500">{t("setup.doneHint")}</p>
+              {webPassword && <p class="mt-2 text-xs text-slate-500">{t("setup.webDone")}</p>}
             </div>
           ) : (
             <form onSubmit={submit}>
@@ -83,6 +96,16 @@ function Setup() {
               )}
               <Field label={t("wifi.ssid")}><TextInput value={ssid} onValue={setSsid} autoCapitalize="off" maxLength={32} /></Field>
               <Field label={t("wifi.password")}><PasswordInput value={password} onValue={setPassword} autoComplete="new-password" maxLength={64} /></Field>
+              <div class="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <span class="label m-0 flex items-center gap-1.5"><Lock size={14} />{t("security.title")}</span>
+                <p class="mt-1 text-xs text-slate-500">{webPasswordSet ? t("setup.webKeep") : t("setup.webIntro")}</p>
+                {!webPasswordSet && (
+                  <>
+                    <Field label={t("security.password")}><PasswordInput value={webPassword} onValue={setWebPassword} autoComplete="new-password" maxLength={64} /></Field>
+                    <Field label={t("security.confirm")}><PasswordInput value={webConfirm} onValue={setWebConfirm} autoComplete="new-password" maxLength={64} /></Field>
+                  </>
+                )}
+              </div>
               {error && <Notice tone="error">{error}</Notice>}
               <Button type="submit" class="mt-5 w-full py-3" busy={busy} onClick={submit}>{t("common.saveReboot")}</Button>
             </form>

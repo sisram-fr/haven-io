@@ -24,7 +24,7 @@ What about heaters, boilers and thermostats (Atlantic, Thermor, Sauter)?::
 These are *2W* devices. Some commands exist (`setTemp`, `setMode`…), but this part is *unstable* and is not the main goal of the project.
 
 Can I reach the interface from outside my home?::
-*Never* put the board directly on the Internet: the interface has no HTTPS and its password is optional.
+*Never* put the board directly on the Internet: the interface has no HTTPS.
 Go through Home Assistant (and its remote access), or through a VPN.
 
 Is Home Assistant required?::

@@ -185,8 +185,13 @@ export default {
   "security.on": "Beveiligd: de browser vraagt om de gebruiker \"{user}\" en dit wachtwoord.",
   "security.off": "Geen wachtwoord: iedereen op uw netwerk kan de module bedienen.",
   "security.password": "Nieuw wachtwoord",
-  "security.hint": "Maximaal 64 tekens. Vergeten? Typ webPass in de USB-console om het te verwijderen.",
+  "security.hint": "8 tot 64 tekens. Vergeten? Typ webPass in de USB-console om het te verwijderen.",
   "security.remove": "Wachtwoord verwijderen",
+  "security.confirm": "Wachtwoord bevestigen",
+  "security.tooShort": "Het wachtwoord moet minstens 8 tekens hebben.",
+  "security.mismatch": "De twee wachtwoorden zijn verschillend.",
+  "security.reminder": "Geen wachtwoord beschermt deze interface: elk apparaat op uw netwerk kan uw rolluiken bedienen.",
+  "security.reminderLink": "Wachtwoord instellen",
 
   "footer.by": "Een oplossing ontwikkeld door",
 
@@ -195,4 +200,8 @@ export default {
   "setup.current": "Opgeslagen netwerk: {ssid}",
   "setup.done": "Opgeslagen. Het bord herstart en maakt verbinding met „{ssid}“. Verbind deze telefoon weer met uw gewone Wi-Fi en open http://{host}.local.",
   "setup.doneHint": "Werkt er na een minuut niets, dan komt het configuratienetwerk terug: het wachtwoord was misschien fout.",
+  "setup.webIntro": "Kies een wachtwoord voor de webinterface (8 tekens of meer). De browser vraagt het met de gebruiker admin.",
+  "setup.webKeep": "Een wachtwoord beschermt de interface al. Wijzigen: Instellingen → Systeem, eenmaal verbonden.",
+  "setup.webNeeded": "Kies een wachtwoord voor de webinterface.",
+  "setup.webDone": "De interface vraagt de gebruiker admin en het gekozen wachtwoord.",
 };

@@ -16,7 +16,8 @@ void loopWebServer(); // If any loop processing is needed for the web server
 void broadcastLog(const String &msg);
 void broadcastDevicePosition(const String &id, int position);
 void broadcastLastAddress(const String &addr);
-// haven-io (audit C1): optional web password (empty = none). False if too long.
+// haven-io (audit C1): web password (empty = none). False unless 8 to 64 characters.
+static constexpr size_t WEB_PASSWORD_MIN_LEN = 8;
 static constexpr size_t WEB_PASSWORD_MAX_LEN = 64;
 bool setWebPassword(const std::string &password);
 #else

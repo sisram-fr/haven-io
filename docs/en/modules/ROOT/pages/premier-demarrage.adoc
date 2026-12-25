@@ -17,13 +17,17 @@ This network has no password.
 . A setup page opens by itself.
 If it does not, open a browser and go to `http://192.168.4.1/setup.html`.
 . The *Haven-io – Wi-Fi setup* page lists the networks found. Tap yours.
-. Type its password, then tap *Save*.
+. Type its password.
+. *First installation*: also choose a *password for the web interface* (8 characters or more), twice.
+The interface will then ask for the user `admin` and this password.
+If the board already has one, the page says so and keeps it.
+. Tap *Save*.
 . The board restarts and connects to your router. Reconnect your phone to your usual Wi-Fi.
 
 If the password was wrong, the board cannot join the network: the `{setup-ap}` network comes back after about one minute, try again.
 
 TIP: This page uses the board's API. You can also give the Wi-Fi with a command, once connected to the `{setup-ap}` network:
-`curl -X POST http://192.168.4.1/api/wifi -H "Content-Type: application/json" -d '{"ssid":"MyRouter","password":"..."}'`.
+`curl -X POST http://192.168.4.1/api/wifi -H "Content-Type: application/json" -H "X-Haven-Request: 1" -d '{"ssid":"MyRouter","password":"...","webPassword":"..."}'`.
 See xref:api.adoc#mode-configuration[the API in setup mode].
 
 NOTE: The setup network stays open for *about 10 minutes* (adjustable, see below).

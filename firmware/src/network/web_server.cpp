@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): a single restart function (scheduleRestart), fork names taken from user_config.h; setup portal filter (setupPortalGuard); compressed Preact interface (.gz, /a/ folder).
 // Modified by sqidram (2026) for Haven-io: renaming, removal of the original project's services and stability fixes.
 // Modified by sqidram (2026) for Haven-io (audit): CSRF header, local host names only, same-origin /ws, optional web password (Digest); MQTT password no longer sent back.
+// Modified by sqidram (2026) for Haven-io: web password chosen on the setup page (required while none is set), 8 characters minimum.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -149,6 +150,29 @@ void broadcastLastAddress(const String &addr) {
   String payload;
   serializeJson(doc, payload);
   queueWsText(payload);
+}
+
+// haven-io (audit C1): web password, empty = none. Chosen on the setup page at the
+// first installation, changed in Settings > System or with webPass (USB).
+static std::string s_webPassword;
+static bool isSetupPortalRequest(AsyncWebServerRequest *request);
+
+static void loadWebPassword() {
+  std::string saved;
+  s_webPassword = nvs_read_string(NVS_KEY_WEB_PASSWORD, saved) ? saved : "";
+}
+
+static bool isValidWebPassword(const std::string &password) {
+  return password.empty() ||
+         (password.size() >= WEB_PASSWORD_MIN_LEN && password.size() <= WEB_PASSWORD_MAX_LEN);
+}
+
+bool setWebPassword(const std::string &password) {
+  if (!isValidWebPassword(password)) return false;
+  nvs_write_string(NVS_KEY_WEB_PASSWORD, password);
+  s_webPassword = password;
+  addLogMessage(password.empty() ? "Web password removed" : "Web password changed");
+  return true;
 }
 
 // Structure describing a device entry returned to the web UI
@@ -460,6 +484,7 @@ void handleApiInfo(AsyncWebServerRequest *request, JsonObject &root) {
   root["otaAvailable"] = otaAvailable;
   root["otaRunningPartition"] = runningPartition ? runningPartition->label : "";
   root["otaNextPartition"] = nextPartition ? nextPartition->label : "";
+  root["webPasswordSet"] = !s_webPassword.empty();  // the interface reminds to set one
 }
 
 void handleApiLogs(AsyncWebServerRequest *request, JsonArray &root) {
@@ -599,6 +624,7 @@ void handleApiWifiGet(AsyncWebServerRequest *request, JsonObject &root) {
   root["ip"] = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "";
   root["rssi"] = wifiStatus.rssi.load();
   root["quality"] = wifiStatus.signalStrengthPercent.load();
+  root["webPasswordSet"] = !s_webPassword.empty();  // setup page: password required if false
 }
 
 void handleApiWifiScan(AsyncWebServerRequest *request, JsonObject &root) {
@@ -653,6 +679,30 @@ void handleApiWifiSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
     request->send(400, "application/json",
                   "{\"success\":false,\"message\":\"Password is too long\"}");
     return;
+  }
+
+  // haven-io: the setup page also sets the web password. On the setup network it is
+  // required while the board has none, so every board gets its own from the start.
+  // It can never replace an existing one: the setup network is open to anyone nearby
+  // (change it in Settings > System, or webPass on the USB console).
+  const std::string webPassword = doc["webPassword"] | "";
+  if (!isValidWebPassword(webPassword)) {
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"Web password: 8 to 64 characters\"}");
+    return;
+  }
+  if (!webPassword.empty() && !s_webPassword.empty()) {
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"A web password is already set: change it in Settings > System\"}");
+    return;
+  }
+  if (webPassword.empty() && s_webPassword.empty() && isSetupPortalRequest(request)) {
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"Choose a password for the web interface\"}");
+    return;
+  }
+  if (!webPassword.empty()) {
+    setWebPassword(webPassword);
   }
 
   saveWiFiCredentials(ssid, password);
@@ -1063,20 +1113,6 @@ static void setupPortalGuard(AsyncWebServerRequest *request, ArMiddlewareNext ne
 // 4. Optional password (Settings > System, or webPass on the USB console):
 //    asked by the browser (Digest, the password never travels in clear).
 static constexpr char WEB_REQUEST_HEADER[] = "X-Haven-Request";
-static std::string s_webPassword;
-
-static void loadWebPassword() {
-  std::string saved;
-  s_webPassword = nvs_read_string(NVS_KEY_WEB_PASSWORD, saved) ? saved : "";
-}
-
-bool setWebPassword(const std::string &password) {
-  if (password.size() > WEB_PASSWORD_MAX_LEN) return false;
-  nvs_write_string(NVS_KEY_WEB_PASSWORD, password);
-  s_webPassword = password;
-  addLogMessage(password.empty() ? "Web password removed" : "Web password changed");
-  return true;
-}
 
 // Name without the port ("haven-io.local:80" -> "haven-io.local"), in lower case.
 static String hostWithoutPort(String host) {
@@ -1147,7 +1183,7 @@ void handleApiSecurityGet(AsyncWebServerRequest *request, JsonObject &root) {
 void handleApiSecuritySet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
   const std::string password = doc["password"] | "";
   if (!setWebPassword(password)) {
-    request->send(400, "application/json", "{\"success\":false,\"message\":\"Password is too long\"}");
+    request->send(400, "application/json", "{\"success\":false,\"message\":\"Web password: 8 to 64 characters\"}");
     return;
   }
   root["success"] = true;

@@ -11,7 +11,7 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 ### Security
 - Web API protected against CSRF: every change must carry the `X-Haven-Request` header (sent by the interface).
 - Web API and `/ws` answer only to an IP address or a local name (DNS rebinding); `/ws` only from the board's own page.
-- Optional web interface password (Settings → System, or `webPass` on the USB console), checked with Digest authentication.
+- Web interface password, checked with Digest authentication: chosen on the setup page at the first installation (8 to 64 characters, required there, and never replaceable from that open network), changed in Settings → System or with `webPass` on the USB console. A board without one shows a reminder at the top of every page.
 - Blind keys are no longer published in the Home Assistant discovery (`serial_number`); `GET /api/mqtt` no longer sends the MQTT password back.
 - Hex parsing bounded by the destination size: a too long address or key can no longer overwrite memory; invalid `1W.json` and `RemoteMap.json` entries are skipped.
 - Received radio frames bounded by the 32-byte buffer; MQTT commands longer than 64 bytes or split into parts are ignored (no more stack array sized by the network).

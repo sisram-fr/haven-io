@@ -65,7 +65,7 @@ The authors are not responsible for any misuse or damage.
 
 * The project focuses on *1W* devices ("one-way": blinds and screens controlled by a simple remote).
 The *2W* part ("two-way": heaters, boilers…) exists but is considered *unstable*.
-* The web interface has *no HTTPS*, and its password is optional (xref:api.adoc#protection[set one]).
+* The web interface has *no HTTPS*; it is protected by the password chosen at the first installation (xref:api.adoc#protection[details]).
 It is meant for use on your local network only.
 
 == Where the project comes from

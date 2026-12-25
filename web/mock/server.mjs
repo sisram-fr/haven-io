@@ -22,10 +22,10 @@ const remotes = [
 const gets = {
   "/api/devices": () => devices,
   "/api/remotes": () => remotes,
-  "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false }),
+  "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false, webPasswordSet: false }),
   "/api/lastaddr": () => ({ address: "B60D1A" }),
   "/api/mqtt": () => ({ server: "192.168.1.10", port: 1883, user: "mqtt", passwordSet: true, discovery: "homeassistant" }),
-  "/api/wifi": () => ({ ssid: "MonWiFi", currentSsid: "MonWiFi", connected: true }),
+  "/api/wifi": () => ({ ssid: "MonWiFi", currentSsid: "MonWiFi", connected: true, webPasswordSet: false }),
   "/api/network": () => ({ dhcp: true, ip: "192.168.1.50", mask: "255.255.255.0", gateway: "192.168.1.1", dns1: "192.168.1.1", dns2: "", hostname: "haven-io", sntp: "pool.ntp.org" }),
   "/api/wifi-scan": () => ({ networks: [
     { ssid: "MonWiFi", rssi: -48, secure: true }, { ssid: "Livebox-1234", rssi: -67, secure: true },

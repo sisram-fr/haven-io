@@ -185,8 +185,13 @@ export default {
   "security.on": "Geschützt: Der Browser fragt nach dem Benutzer „{user}“ und diesem Passwort.",
   "security.off": "Kein Passwort: Jeder in Ihrem Netzwerk kann die Platine steuern.",
   "security.password": "Neues Passwort",
-  "security.hint": "Höchstens 64 Zeichen. Vergessen? Geben Sie webPass in der USB-Konsole ein, um es zu entfernen.",
+  "security.hint": "8 bis 64 Zeichen. Vergessen? Geben Sie webPass in der USB-Konsole ein, um es zu entfernen.",
   "security.remove": "Passwort entfernen",
+  "security.confirm": "Passwort bestätigen",
+  "security.tooShort": "Das Passwort muss mindestens 8 Zeichen haben.",
+  "security.mismatch": "Die beiden Passwörter sind verschieden.",
+  "security.reminder": "Kein Passwort schützt diese Oberfläche: Jedes Gerät in Ihrem Netzwerk kann Ihre Rollläden steuern.",
+  "security.reminderLink": "Passwort festlegen",
 
   "footer.by": "Eine Lösung entwickelt von",
 
@@ -195,4 +200,8 @@ export default {
   "setup.current": "Gespeichertes Netzwerk: {ssid}",
   "setup.done": "Gespeichert. Die Platine startet neu und verbindet sich mit „{ssid}“. Verbinden Sie dieses Telefon wieder mit Ihrem WLAN und öffnen Sie http://{host}.local.",
   "setup.doneHint": "Wenn nach einer Minute nichts funktioniert, erscheint das Einrichtungsnetzwerk wieder: Das Passwort war vielleicht falsch.",
+  "setup.webIntro": "Wählen Sie ein Passwort für die Weboberfläche (mindestens 8 Zeichen). Der Browser fragt es mit dem Benutzer admin ab.",
+  "setup.webKeep": "Ein Passwort schützt die Oberfläche bereits. Zum Ändern: Einstellungen → System, sobald verbunden.",
+  "setup.webNeeded": "Wählen Sie ein Passwort für die Weboberfläche.",
+  "setup.webDone": "Die Oberfläche fragt nach dem Benutzer admin und dem gewählten Passwort.",
 };

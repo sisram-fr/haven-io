@@ -17,13 +17,17 @@ Ce réseau n'a pas de mot de passe.
 . Une page de configuration s'ouvre toute seule.
 Si ce n'est pas le cas, ouvrez un navigateur et allez sur `http://192.168.4.1/setup.html`.
 . La page *Haven-io – Configuration du Wi-Fi* liste les réseaux trouvés. Touchez le vôtre.
-. Tapez son mot de passe, puis touchez *Enregistrer*.
+. Tapez son mot de passe.
+. *Première installation* : choisissez aussi un *mot de passe pour l'interface web* (8 caractères ou plus), deux fois.
+L'interface demandera ensuite l'utilisateur `admin` et ce mot de passe.
+Si la carte en a déjà un, la page le signale et le garde.
+. Touchez *Enregistrer*.
 . La carte redémarre et se connecte à votre box. Reconnectez votre téléphone à votre Wi-Fi habituel.
 
 Si le mot de passe était faux, la carte ne trouve pas le réseau : le réseau `{setup-ap}` revient au bout d'environ une minute, recommencez.
 
 TIP: Cette page utilise l'API de la carte. On peut donc aussi donner le Wi-Fi par une commande, une fois connecté au réseau `{setup-ap}` :
-`curl -X POST http://192.168.4.1/api/wifi -H "Content-Type: application/json" -d '{"ssid":"MaBox","password":"..."}'`.
+`curl -X POST http://192.168.4.1/api/wifi -H "Content-Type: application/json" -H "X-Haven-Request: 1" -d '{"ssid":"MaBox","password":"...","webPassword":"..."}'`.
 Voir xref:api.adoc#mode-configuration[l'API en mode configuration].
 
 NOTE: Le réseau de configuration reste ouvert *environ 10 minutes* (valeur réglable, voir plus bas).

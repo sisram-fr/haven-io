@@ -102,7 +102,7 @@ You will then have to wait for the `{setup-ap}` fallback network, or reinstall t
 ** *Clear the interface cache*: use it if the page still shows the old interface after an update.
 * *Update*: send a new firmware or a new filesystem.
 On LilyGo boards, a message reminds you that the firmware cannot be updated over Wi-Fi (not enough space): use USB or the web flasher.
-* *Interface password*: optional. Once set, the browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it.
+* *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page.
 * *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`).
 
 Everything is explained in xref:mises-a-jour.adoc[].
@@ -112,6 +112,6 @@ An unexpected restart is therefore visible right away; its reason is written at 
 
 == Limits to know
 
-* *No HTTPS*, and *no password by default*: without one, any device on your network can control your blinds. Set one in the System tab.
+* *No HTTPS*: the password travels protected (Digest), but not the pages themselves. Without a password (board installed before this version, or password removed), any device on your network can control your blinds.
 This is on purpose, the ESP32 being too limited for HTTPS.
 * Tip: put the board in a *separate network for connected devices* (IoT VLAN), and *never* expose it on the Internet.

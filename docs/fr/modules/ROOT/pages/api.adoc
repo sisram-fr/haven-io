@@ -16,7 +16,8 @@ WARNING: L'API n'a pas de HTTPS. Ne l'exposez jamais sur Internet.
 * *Noms locaux seulement* : `/api/…` et `/ws` ne répondent que si l'adresse utilisée est une adresse IP, un nom sans point (`haven-io`) ou un nom du réseau local (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`).
   Sinon la carte répond `403`.
 * *`/ws` depuis la même page seulement* : un navigateur ne peut ouvrir le WebSocket que depuis l'interface de la carte.
-* *Mot de passe facultatif* : à régler dans *Réglages → Système → Mot de passe de l'interface* (ou `webPass` sur la console USB).
+* *Mot de passe web* : choisi sur la page de configuration à la première installation, modifiable dans *Réglages → Système → Mot de passe de l'interface* (ou `webPass` sur la console USB).
+Une carte installée avant cette version n'en a pas tant que vous n'en réglez pas un : l'interface affiche alors un rappel.
   Le navigateur demande alors l'utilisateur `admin` et ce mot de passe (authentification Digest : le mot de passe ne circule jamais en clair).
   Les scripts le donnent avec `--digest -u admin:<mot de passe>`.
   Oublié : tapez `webPass` seul sur la console USB pour le retirer.
@@ -83,6 +84,9 @@ Pour la sécurité, les appareils connectés à *ce réseau* n'ont accès qu'à 
 
 Les autres adresses de l'API répondent `403`, et les autres pages renvoient vers `/setup.html`.
 Depuis votre réseau habituel, toute l'API reste disponible.
+
+`POST /api/wifi` prend `ssid`, `password` et `webPassword` (mot de passe de l'interface web, 8 à 64 caractères).
+En mode configuration, `webPassword` est *obligatoire* tant que la carte n'en a pas, et *refusé* une fois qu'il est réglé : ce réseau ouvert ne peut jamais le remplacer (changez-le dans *Réglages → Système* ou avec `webPass` sur la console USB).
 
 Après `POST /api/wifi` en mode configuration, la carte enregistre le réseau, répond, puis redémarre au bout de 3 secondes.
 

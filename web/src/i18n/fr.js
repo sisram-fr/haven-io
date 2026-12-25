@@ -185,8 +185,13 @@ export default {
   "security.on": "Protégée : le navigateur demande l'utilisateur « {user} » et ce mot de passe.",
   "security.off": "Pas de mot de passe : toute personne sur votre réseau peut piloter la carte.",
   "security.password": "Nouveau mot de passe",
-  "security.hint": "64 caractères au plus. Oublié ? Tapez webPass sur la console USB pour le retirer.",
+  "security.hint": "8 à 64 caractères. Oublié ? Tapez webPass sur la console USB pour le retirer.",
   "security.remove": "Retirer le mot de passe",
+  "security.confirm": "Confirmer le mot de passe",
+  "security.tooShort": "Le mot de passe doit avoir au moins 8 caractères.",
+  "security.mismatch": "Les deux mots de passe sont différents.",
+  "security.reminder": "Aucun mot de passe ne protège cette interface : tout appareil de votre réseau peut piloter vos volets.",
+  "security.reminderLink": "Régler un mot de passe",
 
   "footer.by": "Une solution développée par",
 
@@ -195,4 +200,8 @@ export default {
   "setup.current": "Réseau enregistré : {ssid}",
   "setup.done": "C'est enregistré. La carte redémarre et rejoint « {ssid} ». Reconnectez ce téléphone à votre Wi-Fi habituel, puis ouvrez http://{host}.local.",
   "setup.doneHint": "Si rien ne marche après une minute, le réseau de configuration revient : le mot de passe était peut-être faux.",
+  "setup.webIntro": "Choisissez un mot de passe pour l'interface web (8 caractères ou plus). Le navigateur le demandera avec l'utilisateur admin.",
+  "setup.webKeep": "Un mot de passe protège déjà l'interface. Pour le changer : Réglages → Système, une fois connecté.",
+  "setup.webNeeded": "Choisissez un mot de passe pour l'interface web.",
+  "setup.webDone": "L'interface demandera l'utilisateur admin et le mot de passe choisi.",
 };

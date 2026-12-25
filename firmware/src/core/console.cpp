@@ -430,7 +430,7 @@ void createCommands() {
     Cmd::addHandler((char *) "webPass", (char *) "Web password, empty = none: webPass [password]", [](Tokens *cmd)-> void {
         const std::string password = cmd->size() > 1 ? cmd->at(1) : "";
         if (!setWebPassword(password)) {
-            Serial.printf("Password too long (%u characters at most)\n", static_cast<unsigned>(WEB_PASSWORD_MAX_LEN));
+            Serial.printf("Web password: %u to %u characters\n", static_cast<unsigned>(WEB_PASSWORD_MIN_LEN), static_cast<unsigned>(WEB_PASSWORD_MAX_LEN));
         }
     });
 #endif

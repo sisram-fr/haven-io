@@ -16,7 +16,8 @@ WARNING: The API has no HTTPS. Never expose it to the Internet.
 * *Local names only*: `/api/…` and `/ws` answer only when the address used is an IP address, a name without a dot (`haven-io`) or a local-network name (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`).
   Otherwise the board answers `403`.
 * *`/ws` from the same page only*: a browser may open the WebSocket only from the board's own interface.
-* *Optional password*: set in *Settings → System → Interface password* (or `webPass` on the USB console).
+* *Web password*: chosen on the setup page at the first installation, changed in *Settings → System → Interface password* (or `webPass` on the USB console).
+A board installed before this version has none until you set one: the interface then shows a reminder.
   The browser then asks for the user `admin` and this password (Digest authentication: the password never travels in clear).
   Scripts give it with `--digest -u admin:<password>`.
   Forgotten: type `webPass` alone on the USB console to remove it.
@@ -83,6 +84,9 @@ For safety, devices connected to *this network* can only reach:
 
 Other API endpoints answer `403`, and other pages redirect to `/setup.html`.
 From your usual network, the whole API stays available.
+
+`POST /api/wifi` takes `ssid`, `password` and `webPassword` (web interface password, 8 to 64 characters).
+In setup mode, `webPassword` is *required* while the board has none, and *refused* once one is set: this open network can never replace it (change it in *Settings → System* or with `webPass` on the USB console).
 
 After `POST /api/wifi` in setup mode, the board saves the network, replies, then restarts after 3 seconds.
 

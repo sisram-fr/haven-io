@@ -185,8 +185,13 @@ export default {
   "security.on": "Protected: the browser asks for the user \"{user}\" and this password.",
   "security.off": "No password: anyone on your network can control the board.",
   "security.password": "New password",
-  "security.hint": "64 characters at most. Forgotten? Type webPass on the USB console to remove it.",
+  "security.hint": "8 to 64 characters. Forgotten? Type webPass on the USB console to remove it.",
   "security.remove": "Remove the password",
+  "security.confirm": "Confirm the password",
+  "security.tooShort": "The password must have at least 8 characters.",
+  "security.mismatch": "The two passwords are different.",
+  "security.reminder": "No password protects this interface: any device on your network can control your blinds.",
+  "security.reminderLink": "Set a password",
 
   "footer.by": "A solution developed by",
 
@@ -195,4 +200,8 @@ export default {
   "setup.current": "Saved network: {ssid}",
   "setup.done": "Saved. The board restarts and joins \"{ssid}\". Reconnect this phone to your usual Wi-Fi, then open http://{host}.local.",
   "setup.doneHint": "If nothing works after a minute, the setup network comes back: the password may have been wrong.",
+  "setup.webIntro": "Choose a password for the web interface (8 characters or more). The browser will ask for it with the user admin.",
+  "setup.webKeep": "A password already protects the interface. To change it: Settings → System, once connected.",
+  "setup.webNeeded": "Choose a password for the web interface.",
+  "setup.webDone": "The interface will ask for the user admin and the password you chose.",
 };

@@ -102,7 +102,7 @@ Il faudra alors attendre le réseau de secours `{setup-ap}`, ou réinstaller la 
 ** *Vider le cache de l'interface* : à utiliser si la page affiche encore l'ancienne interface après une mise à jour.
 * *Mise à jour* : envoyer un nouveau firmware ou un nouveau système de fichiers.
 Sur les cartes LilyGo, un message rappelle que le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : passez par l'USB ou le flasheur web.
-* *Mot de passe de l'interface* : facultatif. Une fois réglé, le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire.
+* *Mot de passe de l'interface* : choisi à la première installation ; à changer ou retirer ici. Le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire. Tant qu'il n'y en a pas, un rappel s'affiche en haut de chaque page.
 * *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`).
 
 Tout est expliqué dans xref:mises-a-jour.adoc[].
@@ -112,6 +112,6 @@ Un redémarrage inattendu se voit donc tout de suite ; sa raison est notée au d
 
 == Limites à connaître
 
-* *Pas de HTTPS*, et *pas de mot de passe par défaut* : sans lui, tout appareil de votre réseau peut piloter vos volets. Réglez-en un dans l'onglet Système.
+* *Pas de HTTPS* : le mot de passe circule protégé (Digest), mais pas les pages elles-mêmes. Sans mot de passe (carte installée avant cette version, ou mot de passe retiré), tout appareil de votre réseau peut piloter vos volets.
 C'est un choix volontaire, l'ESP32 étant trop limité pour du HTTPS.
 * Conseil : placez la carte dans un *réseau séparé pour les objets connectés* (VLAN IoT), et ne l'exposez *jamais* sur Internet.
