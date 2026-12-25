@@ -16,7 +16,7 @@ void tearDown() {}
 
 static std::vector<uint8_t> hex(const std::string &s) {
     std::vector<uint8_t> out(s.size() / 2);
-    hexStringToBytes(s, out.data());
+    hexStringToBytes(s, out.data(), out.size());
     return out;
 }
 
@@ -43,6 +43,20 @@ void test_hex_round_trip() {
 void test_hex_odd_length_rejected() {
     uint8_t bytes[4] = {};
     TEST_ASSERT_EQUAL_UINT8(0, hexStringToBytes("abc", bytes));
+}
+
+// Audit C2: a text longer than the destination is refused and nothing is written past it.
+void test_hex_too_long_rejected() {
+    uint8_t bytes[4] = {0xAA, 0xAA, 0xAA, 0xAA};
+    TEST_ASSERT_EQUAL_UINT(0, hexStringToBytes("0102030405", bytes, 2));
+    TEST_ASSERT_EQUAL_HEX8(0xAA, bytes[2]);
+    TEST_ASSERT_EQUAL_UINT(0, hexStringToBytes("", bytes));
+}
+
+void test_hex_non_hex_rejected() {
+    uint8_t bytes[3] = {};
+    TEST_ASSERT_EQUAL_UINT(0, hexStringToBytes("b60dzz", bytes));
+    TEST_ASSERT_EQUAL_UINT(0, hexStringToBytes("0x0d1a", bytes));
 }
 
 // --- Initial value (IV) used for the 1W signature ---
@@ -147,6 +161,8 @@ int main(int, char **) {
     RUN_TEST(test_aes_fips197);
     RUN_TEST(test_hex_round_trip);
     RUN_TEST(test_hex_odd_length_rejected);
+    RUN_TEST(test_hex_too_long_rejected);
+    RUN_TEST(test_hex_non_hex_rejected);
     RUN_TEST(test_1w_initial_value_layout);
     RUN_TEST(test_initial_value_needs_a_mode);
     RUN_TEST(test_1w_hmac_is_aes_of_initial_value);

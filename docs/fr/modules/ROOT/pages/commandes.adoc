@@ -74,6 +74,7 @@ NOTE: `pair` et `remove` mettent à jour le champ `paired` du volet dans `1W.jso
 | `mqttId <id>` | Client ID MQTT
 | `mqttDiscovery <topic>` | Préfixe de découverte Home Assistant
 | `wifiClear` | Oublier le Wi-Fi et redémarrer (la carte rouvre `{setup-ap}`)
+| `webPass [mot de passe]` | Régler le mot de passe de l'interface web ; sans valeur, le retirer (utile en cas d'oubli)
 |===
 
 == Fichiers et diagnostic

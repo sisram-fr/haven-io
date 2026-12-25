@@ -29,9 +29,16 @@ function MqttCard() {
   const { act } = useApp();
   const [busy, setBusy] = useState(false);
   const [c, set] = useConfig("/api/mqtt", (d) => ({
-    server: d.server || "", port: d.port || "", user: d.user || "", password: d.password || "", discovery: d.discovery || "",
+    // The board never sends the saved password back (audit C3): empty = keep it.
+    server: d.server || "", port: d.port || "", user: d.user || "", password: "", passwordSet: !!d.passwordSet, discovery: d.discovery || "",
   }));
-  const save = async () => { setBusy(true); await act(() => api.post("/api/mqtt", c), t("common.saved")); setBusy(false); };
+  const save = async () => {
+    setBusy(true);
+    const body = { server: c.server, port: c.port, user: c.user, password: c.password, discovery: c.discovery };
+    const r = await act(() => api.post("/api/mqtt", body), t("common.saved"));
+    if (r && body.password) set({ password: "", passwordSet: true });
+    setBusy(false);
+  };
   return (
     <Card title={t("mqtt.title")} icon={Server}>
       {!c ? <Loading /> : (
@@ -40,7 +47,7 @@ function MqttCard() {
             <Field label={t("mqtt.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder="192.168.1.10" /></Field>
             <Field label={t("mqtt.port")}><TextInput type="number" value={c.port} onValue={(v) => set({ port: v })} placeholder="1883" /></Field>
             <Field label={t("mqtt.user")}><TextInput value={c.user} onValue={(v) => set({ user: v })} autoComplete="off" /></Field>
-            <Field label={t("mqtt.password")}><PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" /></Field>
+            <Field label={t("mqtt.password")} hint={c.passwordSet ? t("wifi.passwordKeep") : undefined}><PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" /></Field>
           </Row>
           <Field label={t("mqtt.discovery")}><TextInput value={c.discovery} onValue={(v) => set({ discovery: v })} placeholder="homeassistant" /></Field>
           <Button class="mt-5" busy={busy} onClick={save}>{t("common.save")}</Button>
@@ -320,6 +327,36 @@ function UploadRow({ label, url, accept, disabled, after }) {
   );
 }
 
+// Optional password of the web interface (audit C1). The browser asks for it.
+function SecurityCard() {
+  const { t } = useI18n();
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/security", (d) => ({ user: d.user || "admin", passwordSet: !!d.passwordSet, password: "" }));
+  const save = async (password) => {
+    setBusy(true);
+    const r = await act(() => api.post("/api/security", { password }));
+    if (r) set({ password: "", passwordSet: !!r.passwordSet });
+    setBusy(false);
+  };
+  return (
+    <Card title={t("security.title")} icon={Lock}>
+      {!c ? <Loading /> : (
+        <>
+          <Notice tone={c.passwordSet ? undefined : "warn"}>{c.passwordSet ? t("security.on", { user: c.user }) : t("security.off")}</Notice>
+          <Field label={t("security.password")} hint={t("security.hint")}>
+            <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
+          </Field>
+          <div class="mt-5 flex flex-wrap gap-2">
+            <Button busy={busy} disabled={!c.password} onClick={() => save(c.password)}>{t("common.save")}</Button>
+            {c.passwordSet && <Button variant="ghost" busy={busy} onClick={() => save("")}>{t("security.remove")}</Button>}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
 function SystemTab() {
   const { t } = useI18n();
   const { info, act, openModal, refreshDevices, refreshRemotes, toast } = useApp();
@@ -360,6 +397,8 @@ function SystemTab() {
         <UploadRow label={t("update.firmware")} url="/api/firmware" accept=".bin" disabled={noOta} />
         <UploadRow label={t("update.filesystem")} url="/api/filesystem" accept=".bin" />
       </Card>
+
+      <SecurityCard />
 
       <Card title={t("backup.title")} icon={ShieldCheck} class="lg:col-span-2">
         <Notice tone="warn">{t("backup.hint")}</Notice>

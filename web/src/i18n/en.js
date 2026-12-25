@@ -181,6 +181,12 @@ export default {
   "system.rebooting": "Restarting… the page reloads in 15 seconds.",
   "system.credits": "Based on the work of cridp, Velocet, rspaargaren and djbenbe (Apache 2.0 licence).",
   "system.clearCache": "Clear the interface cache",
+  "security.title": "Interface password",
+  "security.on": "Protected: the browser asks for the user \"{user}\" and this password.",
+  "security.off": "No password: anyone on your network can control the board.",
+  "security.password": "New password",
+  "security.hint": "64 characters at most. Forgotten? Type webPass on the USB console to remove it.",
+  "security.remove": "Remove the password",
 
   "footer.by": "A solution developed by",
 

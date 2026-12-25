@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): a single restart function (scheduleRestart), fork names taken from user_config.h; setup portal filter (setupPortalGuard); compressed Preact interface (.gz, /a/ folder).
 // Modified by sqidram (2026) for Haven-io: renaming, removal of the original project's services and stability fixes.
+// Modified by sqidram (2026) for Haven-io (audit): CSRF header, local host names only, same-origin /ws, optional web password (Digest); MQTT password no longer sent back.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -40,7 +41,7 @@
 
 // Assume ESPAsyncWebServer for now.
 // If you use WebServer.h, the setup and request handling will be different.
-AsyncWebServer server(80); // Create AsyncWebServer object on port 80
+AsyncWebServer server(HTTP_LISTEN_PORT);
 AsyncWebSocket ws("/ws");
 
 static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
@@ -827,7 +828,8 @@ void handleApiSyslogTest(AsyncWebServerRequest *request, JsonObject &doc, JsonOb
 void handleApiMqttGet(AsyncWebServerRequest *request, JsonObject &root) {
   root["server"] = mqtt_server.c_str();
   root["user"] = mqtt_user.c_str();
-  root["password"] = mqtt_password.c_str();
+  // haven-io (audit C3): the password is never sent back, only whether one is saved.
+  root["passwordSet"] = !mqtt_password.empty();
   root["discovery"] = mqtt_discovery_topic.c_str();
   root["clientId"] = mqtt_client_id.c_str();
   root["port"] = mqtt_port;
@@ -1023,9 +1025,14 @@ static bool isSetupPortalPathAllowed(const String &url) {
          url == "/api/network" || url == "/api/info";
 }
 
+// True when the request arrives through the setup network (SETUP_AP_SSID).
+static bool isSetupPortalRequest(AsyncWebServerRequest *request) {
+  return isSetupPortalActive() && request->client() != nullptr &&
+         request->client()->localIP() == setupPortalIP();
+}
+
 static void setupPortalGuard(AsyncWebServerRequest *request, ArMiddlewareNext next) {
-  if (!isSetupPortalActive() || request->client() == nullptr ||
-      request->client()->localIP() != setupPortalIP()) {
+  if (!isSetupPortalRequest(request)) {
     next();  // normal operation (home network)
     return;
   }
@@ -1047,9 +1054,112 @@ static void setupPortalGuard(AsyncWebServerRequest *request, ArMiddlewareNext ne
   request->redirect(setupUrl);
 }
 
+// ---- haven-io (audit C1): protection of the web interface and API ----
+// 1. CSRF: every request that changes something (/api/*, not GET) must carry the
+//    WEB_REQUEST_HEADER header. A page from another site cannot add it without a
+//    CORS check that the board never accepts, so it cannot drive the board.
+// 2. DNS rebinding: the API and /ws answer only to a local name or an IP address.
+// 3. /ws: a page from another site cannot open the live stream (Origin checked).
+// 4. Optional password (Settings > System, or webPass on the USB console):
+//    asked by the browser (Digest, the password never travels in clear).
+static constexpr char WEB_REQUEST_HEADER[] = "X-Haven-Request";
+static std::string s_webPassword;
+
+static void loadWebPassword() {
+  std::string saved;
+  s_webPassword = nvs_read_string(NVS_KEY_WEB_PASSWORD, saved) ? saved : "";
+}
+
+bool setWebPassword(const std::string &password) {
+  if (password.size() > WEB_PASSWORD_MAX_LEN) return false;
+  nvs_write_string(NVS_KEY_WEB_PASSWORD, password);
+  s_webPassword = password;
+  addLogMessage(password.empty() ? "Web password removed" : "Web password changed");
+  return true;
+}
+
+// Name without the port ("haven-io.local:80" -> "haven-io.local"), in lower case.
+static String hostWithoutPort(String host) {
+  const int colon = host.indexOf(':');
+  if (colon >= 0) host = host.substring(0, colon);
+  host.toLowerCase();
+  return host;
+}
+
+// A rebinding attack needs a public domain name: an IP address, a name without a
+// dot or a name of the local network is safe.
+static bool isLocalHost(const String &hostHeader) {
+  const String host = hostWithoutPort(hostHeader);
+  if (host.isEmpty()) return false;
+  IPAddress ip;
+  if (ip.fromString(host) || host.indexOf('.') < 0) return true;
+  static const char *const localSuffixes[] = {".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain"};
+  for (const char *suffix : localSuffixes) {
+    if (host.endsWith(suffix)) return true;
+  }
+  return false;
+}
+
+// Browsers always send Origin on a WebSocket: it must be this board's own address.
+static bool isSameOriginWebSocket(AsyncWebServerRequest *request) {
+  const AsyncWebHeader *origin = request->getHeader("Origin");
+  if (origin == nullptr) return true;  // not a browser (script, Home Assistant...)
+  String value = origin->value();
+  const int scheme = value.indexOf("://");
+  if (scheme >= 0) value = value.substring(scheme + 3);
+  return hostWithoutPort(value) == hostWithoutPort(request->host());
+}
+
+static void securityGuard(AsyncWebServerRequest *request, ArMiddlewareNext next) {
+  if (isSetupPortalRequest(request)) {
+    next();  // setup network: already limited to the Wi-Fi pages (setupPortalGuard)
+    return;
+  }
+  const String &url = request->url();
+  const bool isApi = url.startsWith("/api/");
+  const bool isWs = url == "/ws";
+  if ((isApi || isWs) && !isLocalHost(request->host())) {
+    request->send(403, "application/json", "{\"success\":false,\"message\":\"Unknown host name\"}");
+    return;
+  }
+  if (!s_webPassword.empty() &&
+      !request->authenticate(WEB_USERNAME, s_webPassword.c_str(), DEVICE_HOSTNAME)) {
+    request->requestAuthentication(DEVICE_HOSTNAME);
+    return;
+  }
+  if (isApi && request->method() != HTTP_GET && request->method() != HTTP_HEAD &&
+      !request->hasHeader(WEB_REQUEST_HEADER)) {
+    request->send(403, "application/json", "{\"success\":false,\"message\":\"Missing X-Haven-Request header\"}");
+    return;
+  }
+  if (isWs && !isSameOriginWebSocket(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
+  next();
+}
+
+void handleApiSecurityGet(AsyncWebServerRequest *request, JsonObject &root) {
+  root["user"] = WEB_USERNAME;
+  root["passwordSet"] = !s_webPassword.empty();
+}
+
+void handleApiSecuritySet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  const std::string password = doc["password"] | "";
+  if (!setWebPassword(password)) {
+    request->send(400, "application/json", "{\"success\":false,\"message\":\"Password is too long\"}");
+    return;
+  }
+  root["success"] = true;
+  root["message"] = password.empty() ? "Web password removed" : "Web password saved";
+  root["passwordSet"] = !password.empty();
+}
+
 void setupWebServer() {
   Serial.println("Initializing HTTP server ...");
+  loadWebPassword();
   server.addMiddleware(setupPortalGuard);
+  server.addMiddleware(securityGuard);
 
   // Serve static files from /web_interface_data
   // Ensure this path matches where your platformio.ini places data files
@@ -1095,6 +1205,8 @@ void setupWebServer() {
   server.on("/api/syslog/test", HTTP_POST, jsonPost(handleApiSyslogTest));
   server.on("/api/syslog", HTTP_POST, jsonPost(handleApiSyslogSet));
 #endif
+  server.on("/api/security", HTTP_GET, jsonGet(handleApiSecurityGet));
+  server.on("/api/security", HTTP_POST, jsonPost(handleApiSecuritySet));
   server.on("/api/reboot", HTTP_POST, handleApiReboot);
   server.on("/api/firmware", HTTP_POST, handleFirmwareUpdate,
             handleFirmwareUpload);

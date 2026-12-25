@@ -181,6 +181,12 @@ export default {
   "system.rebooting": "Riavvio in corso… la pagina si ricarica tra 15 secondi.",
   "system.credits": "Basato sul lavoro di cridp, Velocet, rspaargaren e djbenbe (licenza Apache 2.0).",
   "system.clearCache": "Svuota la cache dell'interfaccia",
+  "security.title": "Password dell'interfaccia",
+  "security.on": "Protetta: il browser chiede l'utente «{user}» e questa password.",
+  "security.off": "Nessuna password: chiunque sulla tua rete può controllare la scheda.",
+  "security.password": "Nuova password",
+  "security.hint": "Al massimo 64 caratteri. Dimenticata? Digita webPass sulla console USB per rimuoverla.",
+  "security.remove": "Rimuovi la password",
 
   "footer.by": "Una soluzione sviluppata da",
 

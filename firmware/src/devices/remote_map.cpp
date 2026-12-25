@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit): invalid RemoteMap.json addresses skipped at load.
 #include "devices/remote_map.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
@@ -48,7 +49,10 @@ namespace IOHC {
         }
         for (JsonPair kv : doc.as<JsonObject>()) {
             entry e{};
-            hexStringToBytes(kv.key().c_str(), e.node);
+            if (hexStringToBytes(kv.key().c_str(), e.node) != sizeof(e.node)) {
+                Serial.printf("RemoteMap.json: invalid address skipped: %s\n", kv.key().c_str());
+                continue;
+            }
             JsonObject obj = kv.value().as<JsonObject>();
             e.name = obj["name"].as<std::string>();
             JsonArray jarr = obj["devices"].as<JsonArray>();

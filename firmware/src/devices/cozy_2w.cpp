@@ -76,7 +76,7 @@ namespace IOHC {
         std::vector<Address> out;
         if (data && data->size() > argIndex) {
             Address a{};
-            if (hexStringToBytes(data->at(argIndex), a.data()) != a.size()) {
+            if (hexStringToBytes(data->at(argIndex), a.data(), a.size()) != a.size()) {
                 addLogMessage(String("Invalid 2W address: ") + data->at(argIndex).c_str());
                 return out;
             }

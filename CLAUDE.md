@@ -53,6 +53,7 @@ docs/              documentation Antora FR + EN
 - Tout doit marcher **hors ligne** (portail sans Internet) : pas de CDN.
 - Tailwind ne voit que les classes écrites en entier : pas de `btn-${x}`.
 - Le portail (`setupPortalGuard`) n'autorise que `/setup.html` et `/a/*` : garder les fichiers construits sous `/a/`.
+- Sécurité de l'API (`securityGuard` dans `web_server.cpp`) : toute requête non GET vers `/api/` doit porter l'en-tête `X-Haven-Request` (ajouté par `web/src/api.js` : passer toujours par `api`) ; `/api/` et `/ws` ne répondent qu'à une IP ou un nom local ; mot de passe web facultatif (Digest, NVS `web_password`, commande `webPass`). Ne jamais renvoyer un mot de passe ou une clé dans une réponse ou sur MQTT.
 
 ## Compiler le firmware
 - Cartes : `HeltecLoraV2ESP32`, `LilyGoLoraESP32`, `LilyGoT3S3`. Toutes les commandes `pio` se lancent **depuis la racine** (là où est `platformio.ini`). Le certificat intégré s'appelle `_binary_firmware_certs_github_ca_pem_*` (le nom suit son chemin).

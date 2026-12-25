@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit): NVS key of the optional web password.
 #ifndef NVS_HELPERS_H
 #define NVS_HELPERS_H
 
@@ -29,6 +30,7 @@ static constexpr char NVS_KEY_FB_ENABLED[] = "fb_enabled";
 static constexpr char NVS_KEY_FB_BOOT[] = "fb_boot";
 static constexpr char NVS_KEY_FB_RUN[] = "fb_run";
 static constexpr char NVS_KEY_FB_TIMEOUT[] = "fb_timeout";
+static constexpr char NVS_KEY_WEB_PASSWORD[] = "web_password";  // haven-io (audit C1): optional web password
 
 
 bool nvs_init();

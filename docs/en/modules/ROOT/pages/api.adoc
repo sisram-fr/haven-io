@@ -5,8 +5,21 @@ The web interface talks to the board through a small *HTTP API* (JSON responses)
 You can use it in your own scripts.
 The examples assume the board answers at `http://{mdns-host}`.
 
-WARNING: This API has *no protection* (no password, no HTTPS).
-Never expose it to the Internet.
+WARNING: The API has no HTTPS. Never expose it to the Internet.
+
+[#protection]
+== Protection
+
+* *`X-Haven-Request` header*: every request that changes something (all methods except `GET`) must carry it, with any value.
+  Without it, the board answers `403`.
+  A web page from another site cannot add this header, so it cannot drive the board through your browser (CSRF attack).
+* *Local names only*: `/api/…` and `/ws` answer only when the address used is an IP address, a name without a dot (`haven-io`) or a local-network name (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`).
+  Otherwise the board answers `403`.
+* *`/ws` from the same page only*: a browser may open the WebSocket only from the board's own interface.
+* *Optional password*: set in *Settings → System → Interface password* (or `webPass` on the USB console).
+  The browser then asks for the user `admin` and this password (Digest authentication: the password never travels in clear).
+  Scripts give it with `--digest -u admin:<password>`.
+  Forgotten: type `webPass` alone on the USB console to remove it.
 
 == Controlling a blind
 
@@ -14,11 +27,13 @@ Never expose it to the Internet.
 ----
 # Open the blind with ID b60d1a (actions: open, close, stop)
 curl -X POST http://{mdns-host}/api/action \
+     -H "X-Haven-Request: 1" \
      -H "Content-Type: application/json" \
      -d '{"deviceId":"b60d1a","action":"open"}'
 
-# Run a console command, here go to 40%
-curl -X POST http://{mdns-host}/api/command \
+# Run a console command, here go to 40% (with a web password)
+curl --digest -u admin:mypassword -X POST http://{mdns-host}/api/command \
+     -H "X-Haven-Request: 1" \
      -H "Content-Type: application/json" \
      -d '{"deviceId":"b60d1a","command":"position 40"}'
 ----
@@ -43,7 +58,8 @@ See xref:commandes.adoc[].
 | GET | `/api/wifi-scan` | Scan Wi-Fi networks
 | GET / POST | `/api/network` | Read / change network settings
 | GET / POST | `/api/fallback` | Read / change fallback mode
-| GET / POST | `/api/mqtt` | Read / change MQTT
+| GET / POST | `/api/mqtt` | Read / change MQTT (the password is never sent back: `passwordSet` says whether one is saved; an empty password keeps it)
+| GET / POST | `/api/security` | Read whether a web password is set / set it (`{"password":"…"}`, empty = remove)
 | GET / POST | `/api/display` | Read / change the display
 | GET / POST | `/api/syslog` | Read / change syslog
 | POST | `/api/syslog/test` | Send a test syslog message

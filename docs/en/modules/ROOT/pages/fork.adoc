@@ -29,6 +29,7 @@ Both files are also attached to every published release.
 | Area | Difference
 
 | Documentation | Full documentation in English (default) and French (this site).
+| Security | Web API protected against CSRF and DNS rebinding (`X-Haven-Request` header, local names only), optional web password (Digest), blind keys and MQTT password no longer published, bounded parsing of addresses, radio frames and MQTT messages (xref:api.adoc#protection[details]).
 | Quality | SonarQube analysis in the CI, with the cppcheck and clang-tidy reports (xref:publier-fork.adoc#sonarqube[details]). Code comments, file headers and commit messages in English.
 | Name | *{project-name}*: address `{mdns-host}`, setup network `{setup-ap}`, "{gateway-name}" gateway in Home Assistant.
 | Logo | sqidram logo (web interface, documentation and the board's OLED screen, with the text "Haven-io").

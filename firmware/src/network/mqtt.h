@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit): discovery functions no longer take the blind key.
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
@@ -21,9 +22,9 @@ extern AsyncMqttClient mqttClient;
 
 void initMqtt();
 void connectToMqtt();
-void publishDiscovery(const std::string &id, const std::string &name, const std::string &key);
+void publishDiscovery(const std::string &id, const std::string &name);
 void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
-                                const std::string &key, uint32_t travelTime);
+                                uint32_t travelTime);
 void handleMqttConnect();
 void publishCoverState(const std::string &id, const char *state);
 void publishCoverPosition(const std::string &id, float position);

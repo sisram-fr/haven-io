@@ -181,6 +181,12 @@ export default {
   "system.rebooting": "Herstarten… de pagina herlaadt over 15 seconden.",
   "system.credits": "Gebaseerd op het werk van cridp, Velocet, rspaargaren en djbenbe (Apache 2.0-licentie).",
   "system.clearCache": "Cache van de interface wissen",
+  "security.title": "Wachtwoord van de interface",
+  "security.on": "Beveiligd: de browser vraagt om de gebruiker \"{user}\" en dit wachtwoord.",
+  "security.off": "Geen wachtwoord: iedereen op uw netwerk kan de module bedienen.",
+  "security.password": "Nieuw wachtwoord",
+  "security.hint": "Maximaal 64 tekens. Vergeten? Typ webPass in de USB-console om het te verwijderen.",
+  "security.remove": "Wachtwoord verwijderen",
 
   "footer.by": "Een oplossing ontwikkeld door",
 

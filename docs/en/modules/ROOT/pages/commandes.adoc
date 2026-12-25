@@ -74,6 +74,7 @@ NOTE: `pair` and `remove` update the blind's `paired` field in `1W.json`.
 | `mqttId <id>` | MQTT client ID
 | `mqttDiscovery <topic>` | Home Assistant discovery prefix
 | `wifiClear` | Forget the Wi-Fi and restart (the board reopens `{setup-ap}`)
+| `webPass [password]` | Set the web interface password; without a value, remove it (useful when forgotten)
 |===
 
 == Files and diagnostics

@@ -73,7 +73,7 @@ namespace IOHC {
 
     // Reads the address (6 hex digits) given as argument number index; message in the Log otherwise.
     static bool readAddress(Tokens *data, size_t index, address out, const char *usage) {
-        if (!data || data->size() <= index || hexStringToBytes(data->at(index), out) != sizeof(address)) {
+        if (!data || data->size() <= index || hexStringToBytes(data->at(index), out, sizeof(address)) != sizeof(address)) {
             addLogMessage(String("Usage: ") + usage);
             return false;
         }

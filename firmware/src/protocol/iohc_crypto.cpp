@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: transfer key taken from crypto_2w_utils.h (it was written twice); CRC computation removed (done by the radio chip); ESP8266 and commented-out code removed.
+// Modified by sqidram (2026) for Haven-io (audit): hexStringToBytes bounded by the destination size; no variable-length array.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -19,32 +20,38 @@
 
 #include "protocol/iohc_crypto.h"
 #include "protocol/crypto_2w_utils.h"
+#include <cctype>
+#include <cstdlib>
 #include <cstring>
-/*
-    Helper function to convert a string containing hex numbers to a bytes sequence; one byte every two characters
-*/
-uint8_t hexStringToBytes(const std::string hexString, uint8_t *byteString) {
-size_t i;
 
-    if (hexString.length() % 2 != 0)
+// haven-io (audit C2): the destination size is given, so a text that is too long,
+// of odd length or with a non-hex character is refused (returns 0) instead of
+// writing past the end of the buffer.
+size_t hexStringToBytes(const std::string &hexString, uint8_t *byteString, size_t maxBytes) {
+    const size_t length = hexString.length();
+    if (length == 0 || length % 2 != 0 || length / 2 > maxBytes)
         return 0;
-
-    for (i = 0; i < hexString.length(); i += 2)
-        byteString[i/2] = (char) strtol(hexString.substr(i, 2).c_str(), nullptr, 16);
-
-    return i/2;
+    for (char c : hexString) {
+        if (!isxdigit(static_cast<unsigned char>(c)))
+            return 0;
+    }
+    for (size_t i = 0; i < length; i += 2)
+        byteString[i / 2] = static_cast<uint8_t>(strtoul(hexString.substr(i, 2).c_str(), nullptr, 16));
+    return length / 2;
 }
 
 /**
     Helper function to convert a byte sequence to an hex string
 */
 std::string bytesToHexString(const uint8_t *byteString, uint8_t len) {
-    char rec[len*2+1];
-
-    for (uint8_t i=0; i<len; i++)
-        sprintf((rec+(i*2)), "%2.2x", byteString[i]);
-
-    return std::string(rec);
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(len * 2);
+    for (uint8_t i = 0; i < len; i++) {
+        out.push_back(digits[byteString[i] >> 4]);
+        out.push_back(digits[byteString[i] & 0x0f]);
+    }
+    return out;
 }
 
 namespace iohcCrypto {

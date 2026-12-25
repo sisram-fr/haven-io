@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: CRC computation removed (never called: the SX1276 radio chip checks the CRC itself).
+// Modified by sqidram (2026) for Haven-io (audit): hexStringToBytes takes the destination size.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -29,7 +30,13 @@
 #endif
 
 
-uint8_t hexStringToBytes(std::string hexString, uint8_t *byteString);
+// Converts "a1b2c3" into bytes. Writes at most maxBytes; returns the number of bytes
+// written, or 0 if the text is empty, too long, of odd length or not hexadecimal.
+size_t hexStringToBytes(const std::string &hexString, uint8_t *byteString, size_t maxBytes);
+template <size_t N>
+size_t hexStringToBytes(const std::string &hexString, uint8_t (&bytes)[N]) {
+    return hexStringToBytes(hexString, bytes, N);
+}
 std::string bytesToHexString(const uint8_t *byteString, uint8_t len);
 
 namespace iohcCrypto {

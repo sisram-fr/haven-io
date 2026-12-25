@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: "repeat if no response" option applied when sending.
 // Modified by sqidram (2026) for Haven-io (audit): unknown blind reported in the Log.
 // Modified by sqidram (2026) for Haven-io: lock field (never read) and unused variable removed.
+// Modified by sqidram (2026) for Haven-io (audit): invalid 1W.json entries skipped at load (bounded hex parsing); blind key no longer sent to MQTT.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -490,13 +491,19 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
         std::vector<remote> loadedRemotes;
         for (JsonPair kv: doc.as<JsonObject>()) {
             remote r;
-            hexStringToBytes(kv.key().c_str(), r.node);
-
             auto jobj = kv.value().as<JsonObject>();
-            hexStringToBytes(jobj["key"].as<const char *>(), r.key);
-
             uint8_t btmp[2];
-            hexStringToBytes(jobj["sequence"].as<const char *>(), btmp);
+            // haven-io (audit): an entry with a wrong address, key, sequence or type
+            // is skipped instead of crashing the board or reading past a buffer.
+            const char *keyText = jobj["key"] | "";
+            const char *sequenceText = jobj["sequence"] | "";
+            if (hexStringToBytes(kv.key().c_str(), r.node) != sizeof(r.node) ||
+                hexStringToBytes(keyText, r.key) != sizeof(r.key) ||
+                hexStringToBytes(sequenceText, btmp) != sizeof(btmp) ||
+                jobj["type"].as<JsonArray>().size() == 0) {
+                addLogMessage(String("1W.json: invalid entry skipped: ") + kv.key().c_str());
+                continue;
+            }
             uint16_t file_seq = (btmp[0] << 8) + btmp[1];
             r.sequence = file_seq;
 
@@ -688,9 +695,8 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
 #if defined(MQTT)
         if (mqttClient.connected()) {
             std::string id = bytesToHexString(r.node, sizeof(r.node));
-            std::string key = bytesToHexString(r.key, sizeof(r.key));
-            publishDiscovery(id, r.name, key);
-            publishTravelTimeDiscovery(id, r.name, key, r.travelTime);
+            publishDiscovery(id, r.name);
+            publishTravelTimeDiscovery(id, r.name, r.travelTime);
             mqttClient.subscribe((MQTT_PREFIX + id + "/set").c_str(), 0);
             mqttClient.subscribe((MQTT_PREFIX + id + "/position/set").c_str(), 0);
             mqttClient.subscribe((MQTT_PREFIX + id + "/pair").c_str(), 0);
@@ -745,9 +751,8 @@ const std::vector<iohcRemote1W::remote>& iohcRemote1W::getRemotes() const {
 #if defined(MQTT)
         if (mqttClient.connected()) {
             std::string id = bytesToHexString(it->node, sizeof(it->node));
-            std::string key = bytesToHexString(it->key, sizeof(it->key));
-            publishDiscovery(id, it->name, key);
-            publishTravelTimeDiscovery(id, it->name, key, it->travelTime);
+            publishDiscovery(id, it->name);
+            publishTravelTimeDiscovery(id, it->name, it->travelTime);
         }
 #endif
         return true;

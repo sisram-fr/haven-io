@@ -5,8 +5,21 @@ L'interface web dialogue avec la carte par une petite *API HTTP* (réponses en J
 Vous pouvez l'utiliser dans vos propres scripts.
 Les exemples supposent que la carte répond à `http://{mdns-host}`.
 
-WARNING: Cette API n'a *aucune protection* (ni mot de passe, ni HTTPS).
-Ne l'exposez jamais sur Internet.
+WARNING: L'API n'a pas de HTTPS. Ne l'exposez jamais sur Internet.
+
+[#protection]
+== Protection
+
+* *En-tête `X-Haven-Request`* : toute requête qui change quelque chose (toutes les méthodes sauf `GET`) doit le porter, avec n'importe quelle valeur.
+  Sans lui, la carte répond `403`.
+  Une page web d'un autre site ne peut pas ajouter cet en-tête : elle ne peut donc pas piloter la carte à travers votre navigateur (attaque CSRF).
+* *Noms locaux seulement* : `/api/…` et `/ws` ne répondent que si l'adresse utilisée est une adresse IP, un nom sans point (`haven-io`) ou un nom du réseau local (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`).
+  Sinon la carte répond `403`.
+* *`/ws` depuis la même page seulement* : un navigateur ne peut ouvrir le WebSocket que depuis l'interface de la carte.
+* *Mot de passe facultatif* : à régler dans *Réglages → Système → Mot de passe de l'interface* (ou `webPass` sur la console USB).
+  Le navigateur demande alors l'utilisateur `admin` et ce mot de passe (authentification Digest : le mot de passe ne circule jamais en clair).
+  Les scripts le donnent avec `--digest -u admin:<mot de passe>`.
+  Oublié : tapez `webPass` seul sur la console USB pour le retirer.
 
 == Piloter un volet
 
@@ -14,11 +27,13 @@ Ne l'exposez jamais sur Internet.
 ----
 # Ouvrir le volet d'identifiant b60d1a (actions : open, close, stop)
 curl -X POST http://{mdns-host}/api/action \
+     -H "X-Haven-Request: 1" \
      -H "Content-Type: application/json" \
      -d '{"deviceId":"b60d1a","action":"open"}'
 
-# Envoyer une commande de la console, ici aller à 40 %
-curl -X POST http://{mdns-host}/api/command \
+# Envoyer une commande de la console, ici aller à 40 % (avec un mot de passe web)
+curl --digest -u admin:monmotdepasse -X POST http://{mdns-host}/api/command \
+     -H "X-Haven-Request: 1" \
      -H "Content-Type: application/json" \
      -d '{"deviceId":"b60d1a","command":"position 40"}'
 ----
@@ -43,7 +58,8 @@ Voir xref:commandes.adoc[].
 | GET | `/api/wifi-scan` | Rechercher les réseaux Wi-Fi
 | GET / POST | `/api/network` | Lire / changer les réglages réseau
 | GET / POST | `/api/fallback` | Lire / changer le mode secours
-| GET / POST | `/api/mqtt` | Lire / changer MQTT
+| GET / POST | `/api/mqtt` | Lire / changer MQTT (le mot de passe n'est jamais renvoyé : `passwordSet` dit s'il est enregistré ; un mot de passe vide le garde)
+| GET / POST | `/api/security` | Savoir si un mot de passe web est réglé / le régler (`{"password":"…"}`, vide = le retirer)
 | GET / POST | `/api/display` | Lire / changer l'écran
 | GET / POST | `/api/syslog` | Lire / changer syslog
 | POST | `/api/syslog/test` | Envoyer un message syslog d'essai

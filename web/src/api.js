@@ -1,4 +1,6 @@
 // haven-io: access to the board API (/api/*). Same format as the old interface.
+// Audit C1: every request carries X-Haven-Request; the board refuses changes without it
+// (a page from another site cannot add this header, so it cannot drive the board).
 
 async function readJson(response) {
   try {
@@ -8,8 +10,11 @@ async function readJson(response) {
   }
 }
 
+const HAVEN_HEADER = { "X-Haven-Request": "1" };
+
 async function request(url, options = {}) {
   const method = (options.method || "GET").toUpperCase();
+  options = { ...options, headers: { ...HAVEN_HEADER, ...(options.headers || {}) } };
   const finalUrl = method === "GET" ? url + (url.includes("?") ? "&" : "?") + "_=" + Date.now() : url;
   let response;
   try {
@@ -32,7 +37,7 @@ export const api = {
     return request(url, { method: "POST", body: form });
   },
   async download(url, filename) {
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: HAVEN_HEADER });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await response.blob());

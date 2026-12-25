@@ -181,6 +181,12 @@ export default {
   "system.rebooting": "Redémarrage… la page se recharge dans 15 secondes.",
   "system.credits": "Basé sur le travail de cridp, Velocet, rspaargaren et djbenbe (licence Apache 2.0).",
   "system.clearCache": "Vider le cache de l'interface",
+  "security.title": "Mot de passe de l'interface",
+  "security.on": "Protégée : le navigateur demande l'utilisateur « {user} » et ce mot de passe.",
+  "security.off": "Pas de mot de passe : toute personne sur votre réseau peut piloter la carte.",
+  "security.password": "Nouveau mot de passe",
+  "security.hint": "64 caractères au plus. Oublié ? Tapez webPass sur la console USB pour le retirer.",
+  "security.remove": "Retirer le mot de passe",
 
   "footer.by": "Une solution développée par",
 

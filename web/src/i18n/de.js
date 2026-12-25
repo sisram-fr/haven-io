@@ -181,6 +181,12 @@ export default {
   "system.rebooting": "Neustart… die Seite lädt in 15 Sekunden neu.",
   "system.credits": "Basiert auf der Arbeit von cridp, Velocet, rspaargaren und djbenbe (Apache-2.0-Lizenz).",
   "system.clearCache": "Cache der Oberfläche leeren",
+  "security.title": "Passwort der Oberfläche",
+  "security.on": "Geschützt: Der Browser fragt nach dem Benutzer „{user}“ und diesem Passwort.",
+  "security.off": "Kein Passwort: Jeder in Ihrem Netzwerk kann die Platine steuern.",
+  "security.password": "Neues Passwort",
+  "security.hint": "Höchstens 64 Zeichen. Vergessen? Geben Sie webPass in der USB-Konsole ein, um es zu entfernen.",
+  "security.remove": "Passwort entfernen",
 
   "footer.by": "Eine Lösung entwickelt von",
 

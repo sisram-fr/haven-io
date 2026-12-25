@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names gathered here (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
+// Modified by sqidram (2026) for Haven-io (audit): unused admin/admin credentials replaced by WEB_USERNAME (optional web password).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -71,8 +72,7 @@ inline std::string syslog_tag = "";    // Optional tag prepended to hostname for
 #define WEBSERVER
 
 #define HTTP_LISTEN_PORT    80
-#define HTTP_USERNAME       "admin"
-#define HTTP_PASSWORD       "admin"
+#define WEB_USERNAME        "admin"   // user name asked by the browser when a web password is set
 #if defined(ESP8266)
         #define SERIALSPEED         460800
 #elif defined(ESP32)

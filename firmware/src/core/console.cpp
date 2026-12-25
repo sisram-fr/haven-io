@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: atomic shared flags and serial buffer protected against overflow; scanMode takes the address to test.
 // Modified by sqidram (2026) for Haven-io: 2W heaters managed by new2W/del2W/list2W, discovered devices (discovered);
 //   target address as an argument of 2W commands; discover2A, init() and commented-out blocks removed.
+// Modified by sqidram (2026) for Haven-io (audit): webPass command (optional web password).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -36,6 +37,9 @@
 #endif
 #include "core/nvs.h"
 #include "core/log_buffer.h"
+#if defined(WEBSERVER)
+#include "network/web_server.h"
+#endif
 
 ConnState mqttStatus = ConnState::Disconnected;
 
@@ -421,6 +425,15 @@ void createCommands() {
     Cmd::addHandler((char *) "wifiClear", (char *) "Clear configured WiFi settings and restart device", [](Tokens *cmd)-> void {
         clearWifi();
     });
+#if defined(WEBSERVER)
+    // haven-io (audit C1): set or remove the web password, e.g. when it is forgotten (USB).
+    Cmd::addHandler((char *) "webPass", (char *) "Web password, empty = none: webPass [password]", [](Tokens *cmd)-> void {
+        const std::string password = cmd->size() > 1 ? cmd->at(1) : "";
+        if (!setWebPassword(password)) {
+            Serial.printf("Password too long (%u characters at most)\n", static_cast<unsigned>(WEB_PASSWORD_MAX_LEN));
+        }
+    });
+#endif
     Cmd::addHandler((char *) "discover28", (char *) "Send a 0x28 discovery to all 2W devices", [](Tokens *cmd)-> void {
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::discover28, nullptr);
     });

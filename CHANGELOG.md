@@ -8,6 +8,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/iohomecontrol](https://github.com/rspaargaren/iohomecontrol)
 (MiOpen.IO), itself based on the work of cridp and Velocet.
 
+### Security
+- Web API protected against CSRF: every change must carry the `X-Haven-Request` header (sent by the interface).
+- Web API and `/ws` answer only to an IP address or a local name (DNS rebinding); `/ws` only from the board's own page.
+- Optional web interface password (Settings → System, or `webPass` on the USB console), checked with Digest authentication.
+- Blind keys are no longer published in the Home Assistant discovery (`serial_number`); `GET /api/mqtt` no longer sends the MQTT password back.
+- Hex parsing bounded by the destination size: a too long address or key can no longer overwrite memory; invalid `1W.json` and `RemoteMap.json` entries are skipped.
+- Received radio frames bounded by the 32-byte buffer; MQTT commands longer than 64 bytes or split into parts are ignored (no more stack array sized by the network).
+
 ### Added
 - Rewritten web interface (Preact + Tailwind) in the sqidram style: dark theme, 5 complete languages (English, French, German, Dutch, Italian), phone-friendly menu, works without Internet.
 - Home-made Wi-Fi setup portal (`haven-io-setup` network), instead of WiFiManager.

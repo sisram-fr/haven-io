@@ -5,6 +5,7 @@
 // transmit safety timeout, callback task stack size.
 // Modified by sqidram (2026) for Haven-io: never-compiled or never-called code removed (CC1101 radio, ESP8266, i_preamble, i_payload,
 //   never-read RSSI/SNR/AFC measurements, old commented-out send function, send_lock).
+// Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -31,6 +32,7 @@
 #include "core/log_buffer.h"
 #define LONG_PREAMBLE_MS 1920
 #define SHORT_PREAMBLE_MS 40
+static constexpr uint8_t RADIO_FIFO_SIZE = 64;  // SX1276 FIFO size in FSK mode (bytes)
 
 namespace IOHC {
     iohcRadio *iohcRadio::_iohcRadio = nullptr;
@@ -453,8 +455,22 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         packetStamp = _g_payload_millis;
 #if defined(RADIO_SX127X)
 
-        while (Radio::dataAvail()) {
-            iohc->payload.buffer[iohc->buffer_length++] = Radio::readByte(REG_FIFO);
+        // haven-io (audit C4): never write past the 32-byte frame buffer. A longer
+        // frame is not io-homecontrol: the rest of the FIFO (64 bytes at most) is
+        // emptied and the frame dropped.
+        bool tooLong = false;
+        for (uint8_t read = 0; read < RADIO_FIFO_SIZE && Radio::dataAvail(); ++read) {
+            const uint8_t byte = Radio::readByte(REG_FIFO);
+            if (iohc->buffer_length < sizeof(iohc->payload.buffer)) {
+                iohc->payload.buffer[iohc->buffer_length++] = byte;
+            } else {
+                tooLong = true;
+            }
+        }
+        if (tooLong) {
+            delete iohc;
+            digitalWrite(RX_LED, false);
+            return true;
         }
 
 #endif

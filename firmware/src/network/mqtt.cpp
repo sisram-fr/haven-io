@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: configurable "havenio/..." topics and "havenio_..." IDs (user_config.h), renaming, removal of the original project's services and stability fixes.
+// Modified by sqidram (2026) for Haven-io (audit): bounded command payload on the heap; unreachable JSON console fallback removed; blind key no longer in the discovery.
 #include "network/mqtt.h"
 
 #if defined(MQTT)
@@ -46,6 +47,7 @@ static std::atomic<bool> s_heartbeatEnabled{false};
 static std::atomic<uint32_t> s_nextHeartbeatAtMs{0};
 static uint32_t s_lastMqttConnectAttemptMs = 0;
 static constexpr uint32_t MQTT_RECONNECT_INTERVAL_MS = 5000;
+static constexpr size_t MQTT_MAX_COMMAND_PAYLOAD = 64;  // longest accepted command payload (bytes)
 static TaskHandle_t s_mqttPostConnectTask = nullptr;
 // haven-io: protects the "task already started?" test (from djbenbe, commit 1e7d70c)
 static portMUX_TYPE s_connectMux = portMUX_INITIALIZER_UNLOCKED;
@@ -63,7 +65,6 @@ static void onMqttMessage(char *topic, char *payload,
                    AsyncMqttClientMessageProperties properties,
                    size_t len, size_t index, size_t total);
 static void publishHeartbeat();
-static void mqttFuncHandler(const char *cmd);
 static void mqttPostConnectTask(void*);
 static void handleMqttConnectImpl();
 
@@ -120,7 +121,7 @@ void initMqtt() {
 // A blind's ID is its radio address (6 characters): it is prefixed for Home Assistant.
 static std::string haId(const std::string &id) { return MQTT_ID_PREFIX + id; }
 
-static JsonDocument createDeviceObject(const std::string &id, const std::string &name, const std::string &key = "") {
+static JsonDocument createDeviceObject(const std::string &id, const std::string &name) {
     JsonDocument device;
     const bool isGateway = (id == GATEWAY_ID);
     device["identifiers"] = isGateway ? id : haId(id);
@@ -128,9 +129,6 @@ static JsonDocument createDeviceObject(const std::string &id, const std::string 
     device["manufacturer"] = isGateway ? "sqidram" : "io-homecontrol";
     device["model"] = isGateway ? "Haven-io (ESP32 + SX1276)" : "1W blind";
     device["sw_version"] = firmwareVersion();
-    if (!key.empty()) {
-        device["serial_number"] = key;
-    }
     if (!isGateway) {
         device["via_device"] = GATEWAY_ID;  // blinds go through the gateway
     }
@@ -185,12 +183,12 @@ static void publishVersionDiscovery() {
 }
 
 static void publishButtonDiscovery(const std::string &id, const std::string &name,
-                                   const std::string &action, const std::string &key) {
+                                   const std::string &action) {
     JsonDocument doc;
     doc["name"] = name + " " + action;
     doc["unique_id"] = haId(id) + "_" + action;
     doc["command_topic"] = MQTT_PREFIX + id + "/" + action;
-    doc["device"] = createDeviceObject(id, name, key);
+    doc["device"] = createDeviceObject(id, name);
 
     std::string payload;
     size_t len = serializeJson(doc, payload);
@@ -200,7 +198,7 @@ static void publishButtonDiscovery(const std::string &id, const std::string &nam
 }
 
 void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
-                                const std::string &key, uint32_t travelTime) {
+                                uint32_t travelTime) {
     JsonDocument doc;
     doc["name"] = name + " travel time";
     doc["unique_id"] = haId(id) + "_travel_time";
@@ -210,7 +208,7 @@ void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
     doc["min"] = 0;
     doc["max"] = 60;
     doc["step"] = 1;
-    doc["device"] = createDeviceObject(id, name, key);
+    doc["device"] = createDeviceObject(id, name);
 
     std::string payload;
     size_t len = serializeJson(doc, payload);
@@ -224,7 +222,7 @@ void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
     mqttClient.publish(stateTopic.c_str(), 0, true, value.c_str());
 }
 
-void publishDiscovery(const std::string &id, const std::string &name, const std::string &key) {
+void publishDiscovery(const std::string &id, const std::string &name) {
     JsonDocument doc;
     doc["name"] = name;
     doc["unique_id"] = haId(id);
@@ -247,7 +245,7 @@ void publishDiscovery(const std::string &id, const std::string &name, const std:
     doc["optimistic"] = false;
     doc["retain"] = true;
     doc["qos"] = 0;
-    doc["device"] = createDeviceObject(id, name, key);
+    doc["device"] = createDeviceObject(id, name);
 
     std::string payload;
     size_t len = serializeJson(doc, payload);
@@ -255,9 +253,9 @@ void publishDiscovery(const std::string &id, const std::string &name, const std:
     std::string topic = mqtt_discovery_topic + "/cover/" + haId(id) + "/config";
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 
-    publishButtonDiscovery(id, name, "pair", key);
-    publishButtonDiscovery(id, name, "add", key);
-    publishButtonDiscovery(id, name, "remove", key);
+    publishButtonDiscovery(id, name, "pair");
+    publishButtonDiscovery(id, name, "add");
+    publishButtonDiscovery(id, name, "remove");
 }
 
 void removeDiscovery(const std::string &id) {
@@ -383,10 +381,9 @@ static void handleMqttConnectImpl() {
     const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
     for (const auto &r : remotes) {
         std::string id = bytesToHexString(r.node, sizeof(r.node));
-        std::string key = bytesToHexString(r.key, sizeof(r.key));
         std::string name = r.name.empty() ? r.description : r.name;
-        publishDiscovery(id, name, key);
-        publishTravelTimeDiscovery(id, name, key, r.travelTime);
+        publishDiscovery(id, name);
+        publishTravelTimeDiscovery(id, name, r.travelTime);
         const float position = r.positionTracker.getPosition();
         publishCoverPosition(id, position);
         publishCoverState(id, position >= 99.5f ? "OPEN" :
@@ -587,37 +584,21 @@ static void publishWifiStrengthDiscovery() {
                        0, true, cfg.c_str(), cfgLen);
 }
 
-void mqttFuncHandler(const char *cmd) {
-    constexpr char delim = ' ';
-    Tokens segments;
-    tokenize(cmd + 5, delim, segments);
-    Serial.printf("Search for %s\t", segments[0].c_str());
-    for (uint8_t idx = 0; idx <= lastEntry; ++idx) {
-        if (_cmdHandler[idx] == nullptr) continue;
-        if (segments[0].find(_cmdHandler[idx]->cmd) != std::string::npos) {
-            Serial.printf(" %s %s (%s)\n", _cmdHandler[idx]->cmd,
-                          segments.size() > 1 ? segments[1].c_str() : "No param",
-                          _cmdHandler[idx]->description);
-            _cmdHandler[idx]->handler(&segments);
-            return;
-        }
-    }
-    Serial.printf("*> MQTT Unknown %s <*\n", segments[0].c_str());
-}
-
 void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties properties,
                    size_t len, size_t index, size_t total) {
     if (!topic || !payload || len == 0) return;
 
-    // Safe copy of payload
-    char buf[len + 1];
-    memcpy(buf, payload, len);
-    buf[len] = '\0';
-
-    Serial.printf("Received MQTT %s %s %d\n", topic, buf, len);
+    // haven-io (audit C5): every command payload is a short text ("open", "42"...).
+    // A message cut into several parts or longer than that is refused, and the
+    // payload is copied on the heap (before: array on the stack sized by the network).
+    if (index != 0 || len != total || total > MQTT_MAX_COMMAND_PAYLOAD) {
+        Serial.printf("MQTT: message on %s ignored (%u bytes)\n", topic, static_cast<unsigned>(total));
+        return;
+    }
 
     std::string topicStr(topic);
-    std::string payloadStr(buf);
+    std::string payloadStr(payload, len);
+    Serial.printf("Received MQTT %s %s\n", topic, payloadStr.c_str());
 
     if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/travel_time/set", MQTT_PREFIX_LEN) != std::string::npos) {
         std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/travel_time/set", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
@@ -760,20 +741,8 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
         }
         return;
     }
-
-    JsonDocument doc;
-    if (deserializeJson(doc, buf) != DeserializationError::Ok) {
-        Serial.println(F("Failed to parse JSON"));
-        return;
-    }
-
-    const char *data = doc["_data"];
-    size_t bufferSize = strlen(topic) + (data ? strlen(data) : 0) + 7;
-    char message[bufferSize];
-    if (!data)
-        snprintf(message, sizeof(message), "MQTT %s", topic);
-    else
-        snprintf(message, sizeof(message), "MQTT %s %s", topic, data);
-    mqttFuncHandler(message);
+    // haven-io (audit C5): the old fallback that ran a console command from a JSON
+    // payload was never reached (every subscribed topic is handled above) and is removed.
+    Serial.printf("*> MQTT topic not handled: %s <*\n", topic);
 }
 #endif // MQTT
