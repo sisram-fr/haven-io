@@ -1,8 +1,10 @@
 // haven-io: unit tests, run without an ESP32 board (locally and in the CI).
 // Run:  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
-// hex conversions, 1W initial value and signature, blind position estimate.
+// hex conversions, 1W initial value and signature, blind position estimate,
+// MQTT topic parsing.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
+// Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -11,6 +13,7 @@
 // The tested files are compiled directly here (they do not need the board).
 #include "../../src/protocol/iohc_crypto.cpp"
 #include "../../src/devices/blind_position.cpp"
+#include "../../src/network/mqtt_topic.cpp"
 
 void setUp() { g_fakeTimeUs = 0; }
 void tearDown() {}
@@ -157,6 +160,25 @@ void test_blind_position_is_clamped() {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, p.getPosition());
 }
 
+
+void test_topic_blind_command() {
+    std::string id, action;
+    TEST_ASSERT_TRUE(parseBlindTopic("havenio/a1b2c3/position/set", "havenio/", id, action));
+    TEST_ASSERT_EQUAL_STRING("a1b2c3", id.c_str());
+    TEST_ASSERT_EQUAL_STRING("position/set", action.c_str());
+    TEST_ASSERT_TRUE(parseBlindTopic("havenio/A1B2C3/set", "havenio/", id, action));
+    TEST_ASSERT_EQUAL_STRING("A1B2C3", id.c_str());
+    TEST_ASSERT_EQUAL_STRING("set", action.c_str());
+}
+
+void test_topic_other_shapes_rejected() {
+    std::string id, action;
+    TEST_ASSERT_FALSE(parseBlindTopic("other/a1b2c3/set", "havenio/", id, action));   // other prefix
+    TEST_ASSERT_FALSE(parseBlindTopic("havenio/status", "havenio/", id, action));     // no action
+    TEST_ASSERT_FALSE(parseBlindTopic("havenio//set", "havenio/", id, action));       // no address
+    TEST_ASSERT_FALSE(parseBlindTopic("havenio/a1b2c3/", "havenio/", id, action));    // empty action
+    TEST_ASSERT_FALSE(parseBlindTopic("havenio/", "havenio/", id, action));
+}
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_aes_fips197);
@@ -173,5 +195,7 @@ int main(int, char **) {
     RUN_TEST(test_blind_closes_and_stops);
     RUN_TEST(test_blind_without_travel_time_does_not_move);
     RUN_TEST(test_blind_position_is_clamped);
+    RUN_TEST(test_topic_blind_command);
+    RUN_TEST(test_topic_other_shapes_rejected);
     return UNITY_END();
 }

@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit): discovery functions no longer take the blind key.
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings shared between tasks (getMqttSettings/setMqttSettings).
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused MQTT_PREFIX_LEN removed.
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
@@ -9,7 +10,6 @@
 
 // haven-io: start of all topics ("havenio/") and its length, to split received topics.
 #define MQTT_PREFIX MQTT_BASE_TOPIC "/"
-constexpr size_t MQTT_PREFIX_LEN = sizeof(MQTT_PREFIX) - 1;
 
 /* MQTT support can be enabled or disabled via the `MQTT` define in
  * `user_config.h`.  When disabled, this header becomes effectively empty so

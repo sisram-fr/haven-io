@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: version check removed on boards without OTA (NO_UPDATE_CHECK). GitHub certificate moved to certs/. Note for cppcheck. Embedded certificate name follows its path from the root.
+// Modified by sqidram (2026) for Haven-io (audit, quality): helpers only built with the update check, user agent from DEVICE_HOSTNAME.
 #include "network/version_info.h"
 
 #include "core/firmware_version.h"
@@ -111,7 +112,6 @@ std::string buildReleaseApiUrl() {
          github_release_repo + "/releases/latest";
 }
 
-#endif // !NO_UPDATE_CHECK
 
 void updateState(const std::function<void(VersionInfoState &)> &updater) {
   if (!s_versionInfoMutex) {
@@ -142,7 +142,6 @@ void publishVersionInfoUpdate() {
     );
 }
 
-#if !defined(NO_UPDATE_CHECK)
 const char *githubCaPem() {
   const auto *bundleStart = _binary_firmware_certs_github_ca_pem_start;
   const auto *bundleEnd = _binary_firmware_certs_github_ca_pem_end;
@@ -206,7 +205,7 @@ void checkLatestRelease() {
   HTTPClient http;
   http.useHTTP10(true);
   http.setTimeout(15000);
-  http.setUserAgent("iohomecontrol");
+  http.setUserAgent(DEVICE_HOSTNAME);  // haven-io: the project name (before: "iohomecontrol")
   if (!http.begin(client, url.c_str())) {
     updateState([&](VersionInfoState &state) {
       state.checkCompleted = true;

@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-read fields removed (lock, delayed, afc, snr, rssi, lna, source_originator).
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused macros removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -30,10 +31,7 @@
 #include "radio/sx1276.h"
 #endif
 
-#define RESET_AFTER_LAST_MSG_US         15000
 #define MAX_FRAME_LEN                   32
-#define IOHC_INBOUND_MAX_PACKETS        255     // Maximum Inbound packets buffer
-#define IOHC_OUTBOUND_MAX_PACKETS       20      // Maximum Outbound packets
 
 namespace IOHC {
     typedef uint8_t address[3];

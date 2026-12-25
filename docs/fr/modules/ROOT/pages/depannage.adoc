@@ -13,7 +13,7 @@ L'ordinateur ne voit pas la carte::
 La carte redémarre en boucle après l'installation::
 Réinstallez-la avec le fichier *complet* (xref:installation.adoc#methode-a[méthode A]), puis reconfigurez le Wi-Fi.
 
-L'interface web affiche une page vide ou une erreur 404::
+L'écran affiche « No file system », ou l'interface web affiche une page vide ou une erreur 404::
 Le *système de fichiers* n'a pas été envoyé.
 Refaites l'étape « Upload Filesystem Image » (xref:installation.adoc#methode-b[méthode B]), ou installez le fichier complet.
 

@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address: target heater given in the command or read from Cozy2W.json;
 //   add/remove/list heaters; shared sending (sendTo); argument checks.
 // Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2); setTemp sends tenths of a degree on 2 bytes and checks 7-28 (B1).
+// Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed(), size printed with %u.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -49,7 +50,7 @@ namespace IOHC {
     * @param toSend
     */
     void iohcCozyDevice2W::forgePacket(iohcPacket *packet, const std::vector<unsigned char> &toSend) {
-        digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+        toggleRxLed();
         IOHC::relStamp = esp_timer_get_time();
 
         // Common Flags
@@ -113,7 +114,7 @@ namespace IOHC {
         memorizeSend.memorizedCmd = command;
         memorizeSend.memorizedData = toSend;
 
-        digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+        toggleRxLed();
         _radioInstance->send(packets2send);
     }
 
@@ -250,7 +251,7 @@ namespace IOHC {
             d._description = kv.value()["description"] | "";
             devices.push_back(d);
         }
-        Serial.printf("Loaded %d x 2W devices\n", devices.size());
+        Serial.printf("Loaded %u x 2W devices\n", static_cast<unsigned>(devices.size()));
 
         return true;
     }

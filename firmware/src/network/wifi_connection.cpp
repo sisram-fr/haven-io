@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (portal): home-made Wi-Fi portal instead of WiFiManager.
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit): minimum WPA2 as named (B3); mDNS uses the saved name, deviceHostname() (B5).
+// Modified by sqidram (2026) for Haven-io (audit, quality): fallback defaults from user_config.h, unused PORTAL_TIMEOUT removed, comments translated.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -38,7 +39,6 @@
 #include <tuple>
 #include <algorithm>
 
-const long PORTAL_TIMEOUT = 300000; // 5 minuten = 300.000 ms, used only as a fallback if NVS has no configured timeout
 const uint32_t WIFI_NOTIFY_GOT_IP = BIT0;
 const uint32_t WIFI_NOTIFY_DISCONNECTED = BIT1;
 const uint32_t WIFI_NOTIFY_RECONNECT = BIT2;
@@ -117,7 +117,7 @@ static void onMqttAfterWifi() {
 // Before, the SNTP server from the network settings was saved but never used:
 // the clock stayed in 1970 (wrongly dated logs and syslog).
 static void startTimeSync() {
-    static char sntpServer[128] = "pool.ntp.org";   // doit rester valide : SNTP garde ce pointeur
+    static char sntpServer[128] = "pool.ntp.org";   // must stay valid: SNTP keeps this pointer
     std::string saved;
     if (nvs_read_string(NVS_KEY_NET_SNTP, saved) && !saved.empty()) {
         strncpy(sntpServer, saved.c_str(), sizeof(sntpServer) - 1);
@@ -308,7 +308,7 @@ static uint16_t readFallbackU16(const char *key, uint16_t fallback) {
 }
 
 static uint32_t readFallbackTimeoutMs() {
-    const uint16_t timeoutSeconds = readFallbackU16(NVS_KEY_FB_TIMEOUT, 600);
+    const uint16_t timeoutSeconds = readFallbackU16(NVS_KEY_FB_TIMEOUT, FALLBACK_TIMEOUT_S);
     return static_cast<uint32_t>(timeoutSeconds) * 1000UL;
 }
 
@@ -340,7 +340,7 @@ static void triggerWiFiReconnect() {
 
         // After N failed reconnect attempts, open a fallback AP so the
         // device stays reachable for reconfiguration.
-        const uint16_t runtimeFallbackRetries = readFallbackU16(NVS_KEY_FB_RUN, 3);
+        const uint16_t runtimeFallbackRetries = readFallbackU16(NVS_KEY_FB_RUN, FALLBACK_RUN_RETRIES);
         if (readFallbackEnabled() && runtimeFallbackRetries > 0 &&
             s_wifiReconnectAttempts >= runtimeFallbackRetries) {
             Serial.println("WiFi: opening fallback AP after reconnect retries");
@@ -472,7 +472,7 @@ static void wifiWorker(void * pvParameters) {
     const std::string ssid = getConfiguredSSID();
     const bool hasWifiConfiguration = !ssid.empty();
     if (hasWifiConfiguration) {
-        const uint16_t bootRetries = readFallbackU16(NVS_KEY_FB_BOOT, 3);
+        const uint16_t bootRetries = readFallbackU16(NVS_KEY_FB_BOOT, FALLBACK_BOOT_RETRIES);
         for (uint16_t attempt = 0; attempt < bootRetries && status != WL_CONNECTED; ++attempt) {
             applyAdvancedWiFiSettings();
             WiFi.begin();

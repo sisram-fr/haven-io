@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: 1W packet length check.
 // Modified by sqidram (2026) for Haven-io: frame direction computed without source_originator (always empty); unused variable removed.
+// Modified by sqidram (2026) for Haven-io (audit, quality): IRAM_ATTR removed (task code).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -27,7 +28,7 @@
 #include <iomanip>
 
 namespace IOHC {
-    void IRAM_ATTR iohcPacket::decode(bool verbosity) {
+    void iohcPacket::decode(bool verbosity) {
 
         const auto currentPacketStamp = packetStamp.load();
         auto currentRelStamp = relStamp.load();

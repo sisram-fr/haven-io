@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): unused admin/admin credentials replaced by WEB_USERNAME (optional web password).
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings only accessed through network/mqtt.cpp.
 // Modified by sqidram (2026) for Haven-io (audit): MDNS_URL removed (the address follows the saved name).
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused Wi-Fi macros and ESP8266 branch removed, fallback network defaults.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -25,6 +26,7 @@
 #define IOHC_USER_H
 
 #include "board_config.h"
+#include <cstdint>
 #include <string>
 
 // ---- Fork identity (haven-io): change it here only ----
@@ -36,12 +38,13 @@
 #define OLED_TITLE        "Haven-io"            // text next to the logo on the OLED screen
 
 // WiFi credentials are set through the setup portal (network SETUP_AP_SSID, page /setup.html)
-#define WIFI_SSID ""
-#define WIFI_PASSWD ""
-inline const char *wifi_ssid = "";
-inline const char *wifi_passwd = "";
 
 #define REQUIRE_MINIMUM_WPA2_PSK        // Comment out to enable WEP/WPA1
+
+// Fallback setup network (Settings > Network > Fallback network): default values.
+constexpr uint16_t FALLBACK_BOOT_RETRIES = 3;     // failed connections at start-up before it opens
+constexpr uint16_t FALLBACK_RUN_RETRIES = 3;      // failed reconnections while running before it opens
+constexpr uint16_t FALLBACK_TIMEOUT_S = 600;      // how long it stays open (seconds)
 
 #define MQTT
 
@@ -74,10 +77,6 @@ inline std::string syslog_tag = "";    // Optional tag prepended to hostname for
 
 #define HTTP_LISTEN_PORT    80
 #define WEB_USERNAME        "admin"   // user name asked by the browser when a web password is set
-#if defined(ESP8266)
-        #define SERIALSPEED         460800
-#elif defined(ESP32)
-        #define SERIALSPEED         115200 //921600
-#endif
+#define SERIALSPEED         115200   // USB console speed (serial monitor)
 
 #endif

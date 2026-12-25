@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io: web password chosen on the setup page (required while none is set), 8 characters minimum.
 // Modified by sqidram (2026) for Haven-io (audit): commands through Cmd::execute; MQTT settings through getMqttSettings/setMqttSettings.
 // Modified by sqidram (2026) for Haven-io (audit): backup restore checked before replacing the file (B6); MQTT user and password can be removed (B7).
+// Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf(), fallback defaults from user_config.h, commented-out include removed.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -39,8 +40,6 @@
 #include "network/syslog_client.h"
 #endif
 #include "core/tokens.h"
-// #include "main.h" // Or other relevant headers to access device data and
-// command functions
 
 // Assume ESPAsyncWebServer for now.
 // If you use WebServer.h, the setup and request handling will be different.
@@ -425,17 +424,13 @@ void handleApiCommand(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
 
   deviceId.toLowerCase();
   if (!deviceId.isEmpty()) {
-    const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-    auto it = std::find_if(remotes.begin(), remotes.end(),
-                           [&](const IOHC::iohcRemote1W::remote &r) {
-      return bytesToHexString(r.node, sizeof(r.node)) == deviceId.c_str();
-    });
-    if (it == remotes.end()) {
+    const std::string description = IOHC::iohcRemote1W::getInstance()->descriptionOf(deviceId.c_str());
+    if (description.empty()) {
       request->send(400, "application/json",
                     "{\"success\":false, \"message\":\"Unknown device\"}");
       return;
     }
-    segments.insert(segments.begin() + 1, it->description);
+    segments.insert(segments.begin() + 1, description);
   }
 
   // haven-io (audit E3): same entry point as the USB console, one command at a time.
@@ -628,9 +623,9 @@ void handleApiNetworkSet(AsyncWebServerRequest *request, JsonObject &doc, JsonOb
 
 void handleApiFallbackGet(AsyncWebServerRequest *request, JsonObject &root) {
   bool enabled = true;
-  uint16_t bootRetries = 3;
-  uint16_t runRetries = 3;
-  uint16_t timeout = 600;
+  uint16_t bootRetries = FALLBACK_BOOT_RETRIES;
+  uint16_t runRetries = FALLBACK_RUN_RETRIES;
+  uint16_t timeout = FALLBACK_TIMEOUT_S;
   nvs_read_bool(NVS_KEY_FB_ENABLED, enabled);
   nvs_read_u16(NVS_KEY_FB_BOOT, bootRetries);
   nvs_read_u16(NVS_KEY_FB_RUN, runRetries);
@@ -643,9 +638,9 @@ void handleApiFallbackGet(AsyncWebServerRequest *request, JsonObject &root) {
 
 void handleApiFallbackSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
   nvs_write_bool(NVS_KEY_FB_ENABLED, doc["enabled"] | true);
-  nvs_write_u16(NVS_KEY_FB_BOOT, static_cast<uint16_t>(doc["retriesBoot"] | 3));
-  nvs_write_u16(NVS_KEY_FB_RUN, static_cast<uint16_t>(doc["retriesRunning"] | 3));
-  nvs_write_u16(NVS_KEY_FB_TIMEOUT, static_cast<uint16_t>(doc["timeout"] | 600));
+  nvs_write_u16(NVS_KEY_FB_BOOT, static_cast<uint16_t>(doc["retriesBoot"] | FALLBACK_BOOT_RETRIES));
+  nvs_write_u16(NVS_KEY_FB_RUN, static_cast<uint16_t>(doc["retriesRunning"] | FALLBACK_RUN_RETRIES));
+  nvs_write_u16(NVS_KEY_FB_TIMEOUT, static_cast<uint16_t>(doc["timeout"] | FALLBACK_TIMEOUT_S));
   root["success"] = true;
   root["message"] = "Fallback AP settings saved";
 }

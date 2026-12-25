@@ -6,6 +6,7 @@
 //   msgArchive, txUserBuffer and never-used declarations removed; never-read frame fields (delayed, lock) removed.
 // Modified by sqidram (2026) for Haven-io (audit): console task (Cmd::startConsole); discovery topic read through mqttDiscoveryTopic().
 // Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
+// Modified by sqidram (2026) for Haven-io (audit, quality): addressReply() for 2W replies, toggleRxLed(), message on the screen when LittleFS is missing, comments translated, IRAM_ATTR removed from task code.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -92,9 +93,9 @@ using namespace IOHC;
 // Custom log vprintf that also stores to buffer
 int log_to_buffer_and_serial(const char *format, va_list args) {
     char buf[256];
-    vsnprintf(buf, sizeof(buf), format, args); // Format naar buffer
-    addLogMessage(String(buf));                // In je logbuffer
-    return Serial.printf("%s", buf);           // Ook naar Serial
+    vsnprintf(buf, sizeof(buf), format, args); // format into the buffer
+    addLogMessage(String(buf));                // into the log buffer
+    return Serial.printf("%s", buf);           // and to the serial port
 }
 
 // haven-io: reason for the last boot, written to the log (from djbenbe, commit 705b405)
@@ -116,7 +117,7 @@ static const char *resetReasonName(esp_reset_reason_t reason) {
 
 void setup() {
 
-    Serial.begin(115200);       //Start serial connection for debug and manual input
+    Serial.begin(SERIALSPEED);  // serial connection for debug and manual input
     setenv("TZ", TIME_ZONE, 1);  // haven-io: time zone before any synchronisation
     tzset();
     esp_log_set_vprintf(log_to_buffer_and_serial);
@@ -135,15 +136,15 @@ void setup() {
     pinMode(RX_LED, OUTPUT); // Blink this LED
     digitalWrite(RX_LED, 1);
 
-    // Mount LittleFS filesystem
-#if defined(ESP32)
-    if(!LittleFS.begin()){
-        Serial.println("An Error has occurred while mounting LittleFS");
-        // Handle error appropriately, maybe by halting or indicating failure
+    // Mount LittleFS filesystem.
+    // haven-io (audit, quality): before, a failure stopped setup() without a word on the
+    // screen. The usual cause is a board flashed without its file system (web pages).
+    if (!LittleFS.begin()) {
+        Serial.println("LittleFS: mount failed. Flash the file system too (pio run -t uploadfs), then restart.");
+        displayCustomMessage("No file system", "Flash it, then restart");
         return;
     }
     Serial.println("LittleFS mounted successfully");
-#endif
     nvs_init();
 
     // Load 1W device definitions before starting network services so
@@ -171,7 +172,15 @@ void setup() {
 
 
     printf("Startup completed. type help to see what you can do!\n");
-    digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+    toggleRxLed();
+}
+
+// haven-io (audit, quality): addresses of a reply (before: two memcpy written out 6 times).
+// The reply goes back to the sender of the received frame, from "from".
+static void addressReply(iohcPacket *reply, const iohcPacket *received, const uint8_t *from) {
+    memcpy(reply->payload.packet.header.source, from, sizeof(reply->payload.packet.header.source));
+    memcpy(reply->payload.packet.header.target, received->payload.packet.header.source,
+           sizeof(reply->payload.packet.header.target));
 }
 
 /**
@@ -179,8 +188,8 @@ void setup() {
 * @param packet * The packet you want to forge
 * @param toSend The data that will be added to the packet
 */
-void IRAM_ATTR forgePacket(iohcPacket* packet, const std::vector<uint8_t> &toSend) {
-    digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+void forgePacket(iohcPacket* packet, const std::vector<uint8_t> &toSend) {
+    toggleRxLed();
     IOHC::packetStamp = esp_timer_get_time();
 
     // Common Flags
@@ -250,13 +259,11 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
 
             packet->payload.packet.header.cmd = IOHC::iohcDevice::SEND_DISCOVER_ANSWER_0x29;
 
-            /* Swap */
-            memcpy(packet->payload.packet.header.source, cozyDevice2W->gateway, 3);
-            memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
+            addressReply(packet, iohc, cozyDevice2W->gateway);
 
             packet->repeat = 0;
 
-            digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+            toggleRxLed();
             radioInstance->send(packet);
             break;
         }
@@ -280,14 +287,12 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
 
             packet->payload.packet.header.cmd = iohcDevice::SEND_DISCOVER_ACTUATOR_0x2C;
 
-            /* Swap */
-            memcpy(packet->payload.packet.header.source, iohc->payload.packet.header.target, 3);
-            memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
+            addressReply(packet, iohc, iohc->payload.packet.header.target);
 
             packet->repeat = 1;
 
             radioInstance->send(packet);
-            digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+            toggleRxLed();
             break;
         }
         case iohcDevice::RECEIVED_DISCOVER_REMOTE_ANSWER_0x2B: {
@@ -307,14 +312,12 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
 
             packet->payload.packet.header.cmd = IOHC::iohcDevice::SEND_DISCOVER_ACTUATOR_ACK_0x2D;
 
-            /* Swap */
-            memcpy(packet->payload.packet.header.source, iohc->payload.packet.header.target, 3);
-            memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
+            addressReply(packet, iohc, iohc->payload.packet.header.target);
 
             packet->repeat = 0;
 
             radioInstance->send(packet);
-            digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+            toggleRxLed();
             break;
         }
         case iohcDevice::RECEIVED_LAUNCH_KEY_TRANSFERT_0x38: {
@@ -358,14 +361,12 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             packet->payload.packet.header.cmd = IOHC::iohcDevice::SEND_KEY_TRANSFERT_0x32;
             cozyDevice2W->memorizeSend.memorizedCmd = IOHC::iohcDevice::SEND_KEY_TRANSFERT_0x32;
 
-            /* Swap */
-            memcpy(packet->payload.packet.header.source, iohc->payload.packet.header.target, 3);
-            memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
+            addressReply(packet, iohc, iohc->payload.packet.header.target);
 
             packet->repeat = 0;
 
             radioInstance->send(packet);
-            digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+            toggleRxLed();
             break;
         }
         default:
@@ -430,9 +431,7 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
                 toSend.assign(initial_value, initial_value + dataLen);
                 forgePacket(packet, toSend);
 
-                /* Swap */
-                memcpy(packet->payload.packet.header.source, iohc->payload.packet.header.target, 3);
-                memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
+                addressReply(packet, iohc, iohc->payload.packet.header.target);
 
                 packet->repeatTime = 6;
                 packet->repeat = 1;
@@ -444,7 +443,7 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
                     printf("%02X ", initial_value[i]);
                 printf("\n");
 
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
             }
             break;
         }
@@ -515,14 +514,12 @@ static void handleNameExchange(IOHC::iohcPacket *iohc) {
 
             packet->payload.packet.header.cmd = 0x51;
 
-            /* Swap */
-            memcpy(packet->payload.packet.header.source, cozyDevice2W->gateway, 3);
-            memcpy(packet->payload.packet.header.target, iohc->payload.packet.header.source, 3);
+            addressReply(packet, iohc, cozyDevice2W->gateway);
 
             packet->repeat = 0;
 
             radioInstance->send(packet);
-            digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+            toggleRxLed();
             }
             break;
         }
@@ -661,16 +658,7 @@ bool msgRcvd(IOHC::iohcPacket *iohc) {
     return true;
 }
 
-/**
- * The function creates a JSON message from an `iohcPacket` object and publishes it using
- * MQTT if enabled.
- *
- * @param iohc The `iohc` parameter is a pointer to an object of type `IOHC::iohcPacket`. The function
- * `publishMsg` takes this pointer as input and processes the data within the `iohc` object to create a
- * JSON message and publish it using MQTT if the conditions are met.
- *
- * @return The function `publishMsg` is returning `false`.
- */
+// Publishes a received or sent frame as JSON on MQTT (when connected). Always returns false.
 bool publishMsg(IOHC::iohcPacket *iohc) {
     JsonDocument doc;
 

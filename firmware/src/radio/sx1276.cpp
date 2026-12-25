@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-called or commented-out code removed (empty calibrate, readBurst, preambleDetected, syncedAddress).
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused define and include removed, IRAM_ATTR removed (task code).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -26,11 +27,9 @@
 #include <map>
 
 #if defined(ESP32)
-#define CONFIG_DISABLE_HAL_LOCKS true
 #include "radio/ticker_us.h"
 #include <esp_task_wdt.h>
 #include <SPI.h>
-// #include <SPIeX.h>
 #endif
 
 namespace Radio {
@@ -50,7 +49,7 @@ namespace Radio {
 /**
  * The function `SPI_beginTransaction` begins a SPI transaction and sets the RADIO_NSS pin to LOW.
  */
-    void IRAM_ATTR SPI_beginTransaction() {
+    void SPI_beginTransaction() {
         SPI.beginTransaction(Radio::SpiSettings);
         digitalWrite(RADIO_NSS, LOW);
     }
@@ -58,7 +57,7 @@ namespace Radio {
 /**
  * The function `SPI_endTransaction` ends the SPI transaction and sets the RADIO_NSS pin to HIGH.
  */
-    void IRAM_ATTR SPI_endTransaction() {
+    void SPI_endTransaction() {
         digitalWrite(RADIO_NSS, HIGH);
         SPI.endTransaction();
     }
@@ -114,15 +113,8 @@ void setPreambleLength(uint16_t preambleLen) {
     ets_printf("Radio: Preamble length set to %u symbols\n", preambleLen);
 }
 
-/**
- * The `initRegisters` function initializes various registers of a radio module for both transmission
- * and reception in a C++ program.
- *
- * @param maxPayloadLength The `maxPayloadLength` parameter in the `initRegisters` function is used to
- * set the maximum payload length for the radio communication. In this function, it is set to a default
- * value of `0xff` (255 in decimal). This parameter is used to configure the radio module to handle
- * packets
- */
+// Writes the radio registers for io-homecontrol (FSK, sync word, preamble...), for
+// frames up to maxPayloadLength bytes.
     void initRegisters(uint8_t maxPayloadLength = 0xff) {
         // Firstly put radio in StandBy mode as some parameters cannot be changed differently
         writeByte(REG_OPMODE, (readByte(REG_OPMODE) & RF_OPMODE_MASK) | RF_OPMODE_STANDBY);
@@ -204,11 +196,11 @@ void setPreambleLength(uint16_t preambleLen) {
         writeByte(REG_PADAC, 0x87); //  RF_PADAC_20DBM_MASK | RF_PADAC_20DBM_ON); // turn 20dBm mode on
     }
 
-    void IRAM_ATTR setStandby() {
+    void setStandby() {
         writeByte(REG_OPMODE, (readByte(REG_OPMODE) & RF_OPMODE_MASK) | RF_OPMODE_STANDBY);
     }
 
-    void IRAM_ATTR setTx() {
+    void setTx() {
         // Uncommon and incompatible settings
         // Enabling Sync word - Size must be set to SYNCSIZE_2 (0x01 in header file)
         writeByte(REG_SYNCCONFIG, (readByte(REG_SYNCCONFIG) & RF_SYNCCONFIG_SYNCSIZE_MASK) | RF_SYNCCONFIG_SYNCSIZE_2);
@@ -217,7 +209,7 @@ void setPreambleLength(uint16_t preambleLen) {
         TxReady;
     }
 
-    void IRAM_ATTR setRx() {
+    void setRx() {
         // Uncommon and incompatible settings
         writeByte(REG_SYNCCONFIG, (readByte(REG_SYNCCONFIG) & RF_SYNCCONFIG_SYNCSIZE_MASK) | RF_SYNCCONFIG_SYNCSIZE_3);
         writeByte(REG_OPMODE, (readByte(REG_OPMODE) & RF_OPMODE_MASK) | RF_OPMODE_RECEIVER);
@@ -237,24 +229,24 @@ void setPreambleLength(uint16_t preambleLen) {
         }
     }
 
-    void IRAM_ATTR clearFlags() {
+    void clearFlags() {
         uint16_t flags = readWord(REG_IRQFLAGS1);
         flags &= ~0xFFFF; // Clears all flags
         writeWord(REG_IRQFLAGS1, flags);
     }
 
-    bool IRAM_ATTR dataAvail() {
+    bool dataAvail() {
         return (readByte(REG_IRQFLAGS2) & RF_IRQFLAGS2_FIFOEMPTY) == 0; //?false:true;
     }
 
-    uint8_t IRAM_ATTR readByte(uint8_t regAddr) {
+    uint8_t readByte(uint8_t regAddr) {
         uint8_t getByte;
         readBytes(regAddr, &getByte, 1);
 
         return (getByte);
     }
 
-    void IRAM_ATTR readBytes(uint8_t regAddr, uint8_t *out, uint8_t len) {
+    void readBytes(uint8_t regAddr, uint8_t *out, uint8_t len) {
         SPI_beginTransaction();
         SPI.transfer(regAddr); // Send Address
         for (uint8_t idx = 0; idx < len; ++idx) {
@@ -263,11 +255,11 @@ void setPreambleLength(uint16_t preambleLen) {
         SPI_endTransaction();
     }
 
-    bool IRAM_ATTR writeByte(uint8_t regAddr, uint8_t data, bool check) {
+    bool writeByte(uint8_t regAddr, uint8_t data, bool check) {
         return writeBytes(regAddr, &data, 1, check);
     }
 
-    auto IRAM_ATTR writeBytes(uint8_t regAddr, uint8_t *in, uint8_t len, bool check) -> bool {
+    auto writeBytes(uint8_t regAddr, uint8_t *in, uint8_t len, bool check) -> bool {
         SPI_beginTransaction();
         SPI.write(regAddr | SPI_Write); // Send Address with Write flag
         for (uint8_t idx = 0; idx < len; ++idx) {
@@ -291,18 +283,18 @@ void setPreambleLength(uint16_t preambleLen) {
         return true;
     }
 
-    uint16_t IRAM_ATTR readWord(uint8_t regAddr) {
+    uint16_t readWord(uint8_t regAddr) {
         uint8_t lowByte = readByte(regAddr);
         uint8_t highByte = readByte(regAddr + 1);
         return (highByte << 8) | lowByte;
     }
 
-    void IRAM_ATTR writeWord(uint8_t regAddr, uint16_t value) {
+    void writeWord(uint8_t regAddr, uint16_t value) {
         writeByte(regAddr, value >> 8);
         writeByte(regAddr + 1, value & 0xFF);
     }
 
-    bool IRAM_ATTR inStdbyOrSleep() {
+    bool inStdbyOrSleep() {
         uint8_t data = readByte(REG_OPMODE);
         data &= ~RF_OPMODE_MASK;
         if ((data == RF_OPMODE_SLEEP) || (data == RF_OPMODE_STANDBY))
@@ -311,7 +303,7 @@ void setPreambleLength(uint16_t preambleLen) {
         return false;
     }
 
-    bool IRAM_ATTR setCarrier(Carrier param, uint32_t value) {
+    bool setCarrier(Carrier param, uint32_t value) {
         uint32_t tmpVal;
         uint8_t out[4];
         regBandWidth bw{};

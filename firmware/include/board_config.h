@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused macros and commented-out pins removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -20,9 +21,6 @@
 #define IOHC_BOARD_H
 
 #define RADIO_SX127X
-#define Regulatory_Domain_EU_868
-//#define RADIO_SX126X
-#define BOARD_MODEL BOARD_HELTEC32_V3
 /*
  * Board pins definitions
  */
@@ -57,7 +55,6 @@
 #define BOARD_LED_PIN       25
 #define RADIO_DIO1_PIN      35 //HELTEC
 #define RADIO_DIO2_PIN      34 //HELTEC
-#define RADIO_BUSY_PIN      32
 #else
 #define RADIO_SCLK_PIN       5
 #define RADIO_MISO_PIN      19
@@ -100,29 +97,14 @@
 #define RADIO_NSS          RADIO_CS_PIN   //                 25
 #endif
 #if defined(RADIO_SX127X)
-//#define RADIO_DIO_0                             5   // NodeMCU D1
-//#define RADIO_DIO_1                             2   // NodeMCU D4 // Not used - No wire
-//#define RADIO_DIO_2                             2   // NodeMCU D4 // Not used - No wire
-//#define RADIO_DIO_4                             2   // NodeMCU D4
 #define RADIO_DIO_0                             RADIO_DIO0_PIN //                 35
-//#define RADIO_DIO_1                             34      // Not used - No wire
-//#define RADIO_DIO_2                             34      // Not used - No wire
 #define RADIO_DIO_4                             RADIO_DIO2_PIN //                 34
 #endif
 #if defined(RADIO_SX127X)
 #define RADIO_PACKET_AVAIL                      RADIO_DIO_0     // Packet Received / CRC ok from Radio
-#define RADIO_DATA_AVAIL                        RADIO_DIO_1     // FIFO empty from Radio
-#define RADIO_RXTIMEOUT                         RADIO_DIO_2     // Radio Rx Sequencer timeout (used to switch the receiver frequency)
 #define RADIO_PREAMBLE_DETECTED                 RADIO_DIO_4     // Preamble detected from Radio (used instead of FIFO empty)
 #endif
 
-#define SPI_CLK_FRQ                                 10000000
-
-/*
- * Defines the time required for the TCXO to wakeup [ms].
- */
-
-#define BOARD_TCXO_WAKEUP_TIME                      0
 #define BOARD_READY_AFTER_POR						10000
 
 #define PREAMBLE_MSB                                0x00
@@ -131,7 +113,6 @@
 #define SYNC_BYTE_1                                 0xff
 #define SYNC_BYTE_2                                 0x33    // Sync word - Size must be set to 2; first byte 0xff then 0x33 size-1 times
 
-//#define SYNC_BYTE_2_ENC                             0xB3    // Sync word Inverted + Encoded with start & stop bits
 
 #define CHANNEL1  868250000 //2W
 #define CHANNEL2  868950000 //1W 2W

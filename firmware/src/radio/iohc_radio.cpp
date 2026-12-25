@@ -5,6 +5,7 @@
 // transmit safety timeout, callback task stack size.
 // Modified by sqidram (2026) for Haven-io: never-compiled or never-called code removed (CC1101 radio, ESP8266, i_preamble, i_payload,
 //   never-read RSSI/SNR/AFC measurements, old commented-out send function, send_lock).
+// Modified by sqidram (2026) for Haven-io (audit, quality): accurate comments, IRAM_ATTR only on the interrupt path, size printed with %u.
 // Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
 // Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
@@ -64,15 +65,9 @@ namespace IOHC {
     };
 
 
-    /**
-     * The function `handle_interrupt_task` waits for a notification and then calls the `tickerCounter`
-     * function if certain conditions are met.
-     *
-     * @param pvParameters The `pvParameters` parameter in the `handle_interrupt_task` function is a void
-     * pointer that can be used to pass any data or object to the task when it is created. In this specific
-     * function, it is being cast to a pointer of type `iohcRadio` and then passed to the
-     */
-    void IRAM_ATTR handle_interrupt_task(void *pvParameters) {
+    // Radio task: waits for a notification from the radio interrupt (or a timeout),
+    // then runs tickerCounter.
+    void handle_interrupt_task(void *pvParameters) {
         static uint32_t thread_notification;
         const TickType_t xMaxBlockTime = pdMS_TO_TICKS(655 * 4); // 218.4 );
         while (true) {
@@ -169,26 +164,8 @@ namespace IOHC {
         return _iohcRadio;
     }
 
-/**
- * The `start` function initializes the radio with specified parameters and sets it to receive mode.
- *
- * @param num_freqs The `num_freqs` parameter in the `start` function represents the number of
- * frequencies to scan. It is of type `uint8_t`, which means it is an unsigned 8-bit integer. This
- * parameter specifies how many frequencies the radio will scan during operation.
- * @param scan_freqs The `scan_freqs` parameter is an array of `uint32_t` values that represent the
- * frequencies to be scanned during the radio operation. The `start` function initializes the radio
- * with the provided frequencies for scanning.
- * @param scanTimeUs The `scanTimeUs` parameter in the `start` function of the `iohcRadio` class
- * represents the time interval in microseconds for scanning frequencies. If a specific value is
- * provided for `scanTimeUs`, it will be used as the scan interval. Otherwise, the default scan
- * interval defined as
- * @param rxCallback The `rxCallback` parameter is of type `IohcPacketDelegate`, which is a delegate or
- * function pointer that will be called when a packet is received by the radio. It is set to `nullptr`
- * by default if not provided during the function call.
- * @param txCallback The `txCallback` parameter in the `start` function of the `iohcRadio` class is of
- * type `IohcPacketDelegate`. It is a callback function that will be called when a packet is
- * transmitted by the radio. This callback function can be provided by the user of the `
- */
+// Starts the radio in receive mode on scan_freqs[0]. scanTimeUs = 0 uses the default
+// scan interval. rxCallback gets every frame received, txCallback every frame sent.
     void iohcRadio::start(uint8_t num_freqs, uint32_t *scan_freqs, uint32_t scanTimeUs,
                           IohcPacketDelegate rxCallback = nullptr, IohcPacketDelegate txCallback = nullptr) {
         this->num_freqs = num_freqs;
@@ -204,19 +181,8 @@ namespace IOHC {
         Radio::setRx();
     }
 
-/**
- * The `tickerCounter` function in C++ handles various radio operations based on different conditions
- * and configurations for the SX127X radio.
- *
- * @param radio The `radio` parameter in the `iohcRadio::tickerCounter` function is a pointer to an
- * instance of the `iohcRadio` class. This pointer is used to access and modify the properties and
- * methods of the `iohcRadio` object within the function. The function uses this pointer
- *
- * @return In the provided code snippet, the function `tickerCounter` is returning different values
- * based on the conditions met within the function. Here is a breakdown of the possible return
- * scenarios:
- */
-    void IRAM_ATTR iohcRadio::tickerCounter(iohcRadio *radio) {
+// Reads the radio interrupt flags and runs the receive or send state machine.
+    void iohcRadio::tickerCounter(iohcRadio *radio) {
         // Not need to put in IRAM as we reuse task for µs instead ISR
 #if defined(RADIO_SX127X)
         Radio::readBytes(REG_IRQFLAGS1, _flags, sizeof(_flags));
@@ -299,7 +265,7 @@ void iohcRadio::startQueuedSend() {
     txCounter = 0;
     txComplete = false;
     setRadioState(RadioState::TX);
-    ets_printf("TX: Preparing %d packet(s)\n", packets2send.size());
+    ets_printf("TX: Preparing %u packet(s)\n", static_cast<unsigned>(packets2send.size()));
 
     auto packet = packets2send[txCounter];
 
@@ -429,17 +395,9 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
     return true;
 }
 
-/**
- * The `sent` function in the `iohcRadio` class checks if a callback function `txCB` is set and calls
- * it with a packet as a parameter, returning the result.
- *
- * @param packet The `packet` parameter is a pointer to an object of type `iohcPacket`.
- *
- * @return The `sent` function is returning a boolean value, which is determined by the result of
- * calling the `txCB` function with the `packet` parameter. If `txCB` is not null, the return value
- * will be the result of calling `txCB(packet)`, otherwise it will be `false`.
- */
-    bool IRAM_ATTR iohcRadio::sent(iohcPacket *packet) {
+// A frame has been sent: logs it and hands it to txCallback, which frees it
+// (freed here when there is no callback). Always returns false.
+    bool iohcRadio::sent(iohcPacket *packet) {
         bool ret = false;
         if (packet) {
             packetStamp = esp_timer_get_time();
@@ -454,19 +412,9 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         return ret;
     }
 
-/**
- * The `iohcRadio::receive` function in C++ toggles an LED, reads radio data, processes it, and
- * triggers a callback function.
- *
- * @param stats The `stats` parameter in the `iohcRadio::receive` function is a boolean parameter that
- * is used to determine whether to gather additional statistics during the radio reception process. If
- * `stats` is set to `true`, the function will collect and process additional information such as RSSI
- * (Received Signal
- *
- * @return The function `iohcRadio::receive` is returning a boolean value `true`.
- */
-    bool IRAM_ATTR iohcRadio::receive() {
-        digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+// Reads a frame from the radio FIFO and hands it to rxCallback.
+    bool iohcRadio::receive() {
+        toggleRxLed();
         auto iohc = new iohcPacket;
         iohc->buffer_length = 0;
         iohc->frequency = scan_freqs[currentFreqIdx];

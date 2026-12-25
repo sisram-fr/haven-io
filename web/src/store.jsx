@@ -6,16 +6,23 @@ import { useI18n } from "./i18n/index.js";
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
+// The log list has its own context: a new line only re-renders the screens that show it
+// (before, every line from the board re-rendered the whole interface).
+const LogContext = createContext(null);
+export const useLogs = () => useContext(LogContext);
 
 let nextId = 1;
 
-function levelOf(text, isError) {
-  if (isError || /error|fail|échec|erreur|fehler|fout/i.test(text)) return "error";
-  if (/warn|avert/i.test(text)) return "warning";
+// Messages from the board are in English and carry no level: it is read from their words.
+// Messages of the interface give their level themselves (log(text, "error")).
+function boardLevel(text) {
+  if (/\berror\b|\bfail/i.test(text)) return "error";
+  if (/\bwarn/i.test(text)) return "warning";
   return "info";
 }
 
-export function formatUptime(seconds, day = "j") {
+// day: the translated unit, t("time.day").
+export function formatUptime(seconds, day) {
   const s = Math.max(0, Math.floor(seconds || 0));
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
@@ -38,12 +45,12 @@ export function AppProvider({ children }) {
   const errText = useCallback((e) => (e && e.message === "unreachable" ? t("err.unreachable") : (e && e.message) || "?"), [t]);
 
   // Some actions arrive twice (API answer + WebSocket): the repeat within 2 s is ignored.
-  const log = useCallback((text, isError = false) => {
+  const log = useCallback((text, level = "info") => {
     if (!text) return;
     const now = Date.now();
     if (text === lastLog.current.text && now - lastLog.current.at < 2000) return;
     lastLog.current = { text, at: now };
-    setLogs((list) => [...list.slice(-299), { id: nextId++, time: new Date(now), text, level: levelOf(text, isError) }]);
+    setLogs((list) => [...list.slice(-299), { id: nextId++, time: new Date(now), text, level }]);
   }, []);
 
   const toast = useCallback((text, isError = false, ms = 6000) => {
@@ -61,7 +68,7 @@ export function AppProvider({ children }) {
       return result || {};
     } catch (e) {
       const text = t("common.error", { message: errText(e) });
-      log(text, true);
+      log(text, "error");
       toast(text, true);
       return null;
     }
@@ -73,7 +80,7 @@ export function AppProvider({ children }) {
       setDevices(Array.isArray(list) ? list : []);
       return list;
     } catch (e) {
-      log(t("common.error", { message: errText(e) }), true);
+      log(t("common.error", { message: errText(e) }), "error");
       return null;
     }
   }, [log, t, errText]);
@@ -83,7 +90,7 @@ export function AppProvider({ children }) {
       const list = await api.get("/api/remotes");
       setRemotes(Array.isArray(list) ? list : []);
     } catch (e) {
-      log(t("common.error", { message: errText(e) }), true);
+      log(t("common.error", { message: errText(e) }), "error");
     }
   }, [log, t, errText]);
 
@@ -92,7 +99,7 @@ export function AppProvider({ children }) {
   // Live messages from the board (/ws): log, blind positions, last address.
   const onMessage = useRef();
   onMessage.current = (m) => {
-    if (m.type === "log") log(m.message);
+    if (m.type === "log") log(m.message, boardLevel(m.message));
     else if (m.type === "position") setDevices((ds) => ds.map((d) => (d.id === m.id ? { ...d, position: m.position } : d)));
     else if (m.type === "init") refreshDevices();
     else if (m.type === "lastaddr") setLastAddr(m.address || "");
@@ -140,19 +147,22 @@ export function AppProvider({ children }) {
     return () => clearInterval(timer);
   }, []);
 
+  const clearLogs = useCallback(() => setLogs([]), []);
+  const logValue = useMemo(() => ({ logs, clearLogs }), [logs, clearLogs]);
+
   const openModal = useCallback((node) => setModal(node), []);
   const closeModal = useCallback(() => setModal(null), []);
 
   const value = useMemo(() => ({
-    devices, remotes, logs, lastAddr, info, wsOk,
+    devices, remotes, lastAddr, info, wsOk,
     refreshDevices, refreshRemotes, refreshInfo,
-    log, clearLogs: () => setLogs([]), toast, act, errText,
+    log, toast, act, errText,
     openModal, closeModal,
-  }), [devices, remotes, logs, lastAddr, info, wsOk, refreshDevices, refreshRemotes, refreshInfo, log, toast, act, errText, openModal, closeModal]);
+  }), [devices, remotes, lastAddr, info, wsOk, refreshDevices, refreshRemotes, refreshInfo, log, toast, act, errText, openModal, closeModal]);
 
   return (
     <AppContext.Provider value={value}>
-      {children}
+      <LogContext.Provider value={logValue}>{children}</LogContext.Provider>
       {modal}
       <div class="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end">
         {toasts.map((x) => (

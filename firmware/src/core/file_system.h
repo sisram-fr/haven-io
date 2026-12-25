@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (audit, quality): commented-out include removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -19,7 +20,6 @@
 #ifndef FILESYSTEMHELPERS_H
 #define FILESYSTEMHELPERS_H
 
-//#include <Arduino.h>
 #include <string>
 #include <LittleFS.h>
 

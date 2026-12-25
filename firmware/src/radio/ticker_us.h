@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: never-called functions removed (delay_ms, attach_us, setMaxIterations, active).
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused declaration removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -25,8 +26,6 @@ extern "C" {
     #include "esp_timer.h"
 }
 
-void system_timer_reinit();
-#define INIT_US system_timer_reinit();
 
 namespace TimersUS {
     class TickerUsESP32 {

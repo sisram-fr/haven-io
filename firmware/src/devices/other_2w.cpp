@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address (board: gatewayAddress; target device: given in the command);
 //   discover2A (replay of a frame recorded at the original author's home), fake0, ack and Other2W.json (never used) removed.
 // Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2).
+// Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed().
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -47,7 +48,7 @@ namespace IOHC {
     static const address kBroadcast = {0x00, 0xFF, 0xFB};
 
     void iohcOtherDevice2W::forgePacket(iohcPacket *packet, const std::vector<uint8_t> &toSend, size_t typn) {
-        digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+        toggleRxLed();
         IOHC::relStamp = esp_timer_get_time();
 
         packet->payload.packet.header.CtrlByte1.asByte = 0;
@@ -93,7 +94,7 @@ namespace IOHC {
                     packet->repeatTime = 250; // Slow down discovery loop
                     packets2send.push_back(packet);
                 }
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
                 _radioInstance->send(packets2send);
                 break;
             }
@@ -107,7 +108,7 @@ namespace IOHC {
                 memcpy(packet->payload.packet.header.source, gateway, 3);
                 memcpy(packet->payload.packet.header.target, target, 3);
 
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
                 _radioInstance->send(packet);
                 break;
             }
@@ -136,7 +137,7 @@ namespace IOHC {
                 }
                 memorizeOther2W.memorizedData = toSend;
                 memorizeOther2W.memorizedCmd = 0x00;
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
                 _radioInstance->send(packets2send);
                 break;
             }
@@ -159,7 +160,7 @@ namespace IOHC {
                 memorizeOther2W.memorizedData = toSend;
                 memorizeOther2W.memorizedCmd = iohcDevice::SEND_WRITE_PRIVATE_0x20;
 
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
                 _radioInstance->send(packet);
                 break;
             }
@@ -178,7 +179,7 @@ namespace IOHC {
                 }
                 memorizeOther2W.memorizedData = {};
                 memorizeOther2W.memorizedCmd = iohcDevice::SEND_DISCOVER_0x28;
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
                 _radioInstance->send(packets2send);
                 break;
             }
@@ -248,7 +249,7 @@ namespace IOHC {
                     toSend.clear();
                 }
                 Serial.printf("valid %u\n", counter);
-                digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1);
+                toggleRxLed();
 
                 _radioInstance->send(packets2send);
 

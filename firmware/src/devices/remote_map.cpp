@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit): invalid RemoteMap.json addresses skipped at load.
+// Modified by sqidram (2026) for Haven-io (audit, quality): size printed with %u.
 #include "devices/remote_map.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
@@ -61,7 +62,7 @@ namespace IOHC {
             }
             _entries.push_back(e);
         }
-        Serial.printf("Loaded %d remotes map\n", _entries.size());
+        Serial.printf("Loaded %u remotes map\n", static_cast<unsigned>(_entries.size()));
         return true;
     }
 

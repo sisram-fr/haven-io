@@ -3,7 +3,9 @@
 // Modified by sqidram (2026) for Haven-io: configurable "havenio/..." topics and "havenio_..." IDs (user_config.h), renaming, removal of the original project's services and stability fixes.
 // Modified by sqidram (2026) for Haven-io (audit): bounded command payload on the heap; unreachable JSON console fallback removed; blind key no longer in the discovery.
 // Modified by sqidram (2026) for Haven-io (audit): settings under a lock; the client is reconfigured and connected only by the MQTT task.
+// Modified by sqidram (2026) for Haven-io (audit, quality): one parser for the blind topics (parseBlindTopic, descriptionOf), never-subscribed absolute/set topic removed.
 #include "network/mqtt.h"
+#include "network/mqtt_topic.h"
 
 #if defined(MQTT)
 
@@ -702,149 +704,58 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
     std::string payloadStr(payload, len);
     Serial.printf("Received MQTT %s %s\n", topic, payloadStr.c_str());
 
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/travel_time/set", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/travel_time/set", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            uint32_t tt = strtoul(payloadStr.c_str(), nullptr, 10);
-            if (tt > 0) {
-                IOHC::iohcRemote1W::getInstance()->setTravelTime(it->description, tt);
-                std::string stateTopic = MQTT_PREFIX + id + "/travel_time";
-                std::string val = std::to_string(tt);
-                mqttClient.publish(stateTopic.c_str(), 0, true, val.c_str());
-            }
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
-        }
+    // haven-io (audit, quality): one parser for every blind topic, havenio/<id>/<action>
+    // (before: 7 nearly identical blocks, each with its own search of the blind).
+    std::string id;
+    std::string action;
+    if (!parseBlindTopic(topicStr, MQTT_PREFIX, id, action)) {
+        Serial.printf("*> MQTT topic not handled: %s <*\n", topic);
+        return;
+    }
+    auto *blinds = IOHC::iohcRemote1W::getInstance();
+    const std::string description = blinds->descriptionOf(id);
+    if (description.empty()) {
+        Serial.printf("*> MQTT Unknown device %s <*\n", id.c_str());
         return;
     }
 
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/position/set", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/position/set", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            int openVal = atoi(payloadStr.c_str());
-            openVal = std::clamp(openVal, 0, 100);
-            int closeVal = 100 - openVal;
-            Tokens t;
-            t.push_back(std::to_string(closeVal));
-            t.push_back(it->description);
-            IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Absolute, &t);
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
+    // Same arguments as the console: <command> <blind> [value].
+    auto run = [&](IOHC::RemoteButton button, const char *name, const std::string &value = "") {
+        Tokens t{name, description};
+        if (!value.empty()) t.push_back(value);
+        blinds->cmd(button, &t);
+    };
+
+    if (action == "travel_time/set") {
+        const uint32_t tt = strtoul(payloadStr.c_str(), nullptr, 10);
+        if (tt > 0) {
+            blinds->setTravelTime(description, tt);
+            const std::string val = std::to_string(tt);
+            mqttClient.publish((MQTT_PREFIX + id + "/travel_time").c_str(), 0, true, val.c_str());
         }
+    } else if (action == "position/set") {
+        // Home Assistant: 100 = open; "absolute" counts the other way (0 = open).
+        const int openVal = std::clamp(atoi(payloadStr.c_str()), 0, 100);
+        run(IOHC::RemoteButton::Absolute, "absolute", std::to_string(100 - openVal));
+    } else if (action == "set") {
+        std::transform(payloadStr.begin(), payloadStr.end(), payloadStr.begin(), ::tolower);
+        if (payloadStr == "open") run(IOHC::RemoteButton::Open, "open");
+        else if (payloadStr == "close") run(IOHC::RemoteButton::Close, "close");
+        else if (payloadStr == "stop") run(IOHC::RemoteButton::Stop, "stop");
+        else if (payloadStr == "vent") run(IOHC::RemoteButton::Vent, "vent");
+        else if (payloadStr == "force") run(IOHC::RemoteButton::ForceOpen, "force");
+        else Serial.printf("*> MQTT Unknown %s <*\n", payloadStr.c_str());
+    } else if (action == "pair") {
+        run(IOHC::RemoteButton::Pair, "pair");
+    } else if (action == "add") {
+        run(IOHC::RemoteButton::Add, "add");
+    } else if (action == "remove") {
+        run(IOHC::RemoteButton::Remove, "remove");
+    } else {
+        Serial.printf("*> MQTT topic not handled: %s <*\n", topic);
         return;
     }
-
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/absolute/set", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/absolute/set", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            Tokens t;
-            t.push_back(payloadStr);
-            t.push_back(it->description);
-            IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Absolute, &t);
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
-        }
-        return;
-    }
-
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/set", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/set", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            Tokens t;
-            std::transform(payloadStr.begin(), payloadStr.end(), payloadStr.begin(), ::tolower);
-            t.push_back(payloadStr);
-            t.push_back(it->description);
-
-            if (payloadStr == "open") {
-                IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Open, &t);
-            } else if (payloadStr == "close") {
-                IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Close, &t);
-            } else if (payloadStr == "stop") {
-                IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Stop, &t);
-            } else if (payloadStr == "vent") {
-                IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Vent, &t);
-            } else if (payloadStr == "force") {
-                IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::ForceOpen, &t);
-            } else {
-                Serial.printf("*> MQTT Unknown %s <*\n", payloadStr.c_str());
-            }
-            // Clear retained set message
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
-        } else {
-            Serial.printf("*> MQTT Unknown device %s <*\n", id.c_str());
-        }
-        return;
-    }
-
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/pair", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/pair", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            Tokens t;
-            t.push_back("pair");
-            t.push_back(it->description);
-            IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Pair, &t);
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
-        }
-        return;
-    }
-
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/add", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/add", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            Tokens t;
-            t.push_back("add");
-            t.push_back(it->description);
-            IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Add, &t);
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
-        }
-        return;
-    }
-
-    if (topicStr.rfind(MQTT_PREFIX, 0) == 0 && topicStr.find("/remove", MQTT_PREFIX_LEN) != std::string::npos) {
-        std::string id = topicStr.substr(MQTT_PREFIX_LEN, topicStr.find("/remove", MQTT_PREFIX_LEN) - MQTT_PREFIX_LEN);
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
-        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const auto &r) {
-            return bytesToHexString(r.node, sizeof(r.node)) == id;
-        });
-        if (it != remotes.end()) {
-            Tokens t;
-            t.push_back("remove");
-            t.push_back(it->description);
-            IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Remove, &t);
-            mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
-        }
-        return;
-    }
-    // haven-io (audit C5): the old fallback that ran a console command from a JSON
-    // payload was never reached (every subscribed topic is handled above) and is removed.
-    Serial.printf("*> MQTT topic not handled: %s <*\n", topic);
+    // Clear the retained command, so that it is not run again at the next connection.
+    mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
 }
 #endif // MQTT

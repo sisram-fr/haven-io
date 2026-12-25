@@ -95,7 +95,6 @@ In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
 
 | `havenio/<id>/set` | to the board | `OPEN`, `CLOSE` or `STOP`
 | `havenio/<id>/position/set` | to the board | Position from `0` (closed) to `100` (open)
-| `havenio/<id>/absolute/set` | to the board | The blind's "raw" position: `0` = open, `100` = closed (reversed!)
 | `havenio/<id>/pair`, `/add`, `/remove` | to the board | `PRESS`: starts pairing, adding or removing
 | `havenio/<id>/travel_time/set` | to the board | The blind's travel time, in seconds
 | `havenio/<id>/state` | from the board | `OPEN`, `CLOSE`, `OPENING`, `CLOSING` or `STOP`

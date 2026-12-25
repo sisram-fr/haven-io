@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: never-used members removed (send_lock, i_preamble, i_payload, LOCKED/ERROR states).
 // Modified by sqidram (2026) for Haven-io (audit): recursive send lock (txMutex).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
+// Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed(), Arduino.h included, unused macro removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -22,10 +23,10 @@
 #ifndef IOHC_RADIO_H
 #define IOHC_RADIO_H
 
+#include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+#include <freertos/task.h>
 
 #include "core/delegate.h"
 #include <cstdint>
@@ -43,7 +44,6 @@
 #endif
 
 #define SM_GRANULARITY_US               130ULL  // Ticker function frequency in uS (100 minimum) 4 x 26µs = 104
-#define SM_GRANULARITY_MS               1       // Ticker function frequency in uS
 #define SM_PREAMBLE_RECOVERY_TIMEOUT_US 1378 // 12500   // SM_GRANULARITY_US * PREAMBLE_LSB //12500   // Maximum duration in uS of Preamble before reset of receiver
 #define DEFAULT_SCAN_INTERVAL_US        13520   // Default uS between frequency changes
 
@@ -52,6 +52,9 @@
     Implements all needed functionalities to receive and send packets from/to the air, masking complexities related to frequency hopping
     IOHC timings, async sending and receiving through callbacks, ...
 */
+// haven-io (audit, quality): blinks the activity LED on each frame (before: written out 20 times).
+inline void toggleRxLed() { digitalWrite(RX_LED, digitalRead(RX_LED) ^ 1); }
+
 namespace IOHC {
     using IohcPacketDelegate = Delegate<bool(iohcPacket *iohc)>;
 
@@ -89,7 +92,7 @@ namespace IOHC {
             volatile uint32_t tickCounter = 0;
             volatile uint32_t preCounter = 0;
             volatile uint8_t txCounter = 0;
-            static void IRAM_ATTR onTxTicker(void *arg);
+            static void onTxTicker(void *arg);
 
             uint8_t num_freqs = 0;
             uint32_t *scan_freqs{};

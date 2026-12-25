@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: function declarations removed (calibrate, preambleDetected, syncedAddress).
+// Modified by sqidram (2026) for Haven-io (audit, quality): unused macros removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -25,17 +26,10 @@
     #include "mbedtls/aes.h"        // AES functions
 #endif
 
-#define LSBFIRST 0
-#define MSBFIRST 1
 
-#define KHz     *1000
-#define MHz     (KHz *1000)
 #define FXOSC   32000000
-#define LOWER   525000000
-#define HIGHER  779000000
 
 #define SPI_Write   0x80
-#define SPI_Read    0x00
 
 #define TxReady  {uint32_t _t=100000; while (!(readByte(REG_IRQFLAGS1) & RF_IRQFLAGS1_TXREADY) && --_t) delayMicroseconds(1);}   // Check for TxReady flag
 #define RxReady  {uint32_t _t=100000; while (!(readByte(REG_IRQFLAGS1) & RF_IRQFLAGS1_PLLLOCK) && --_t) delayMicroseconds(1);}   // Check for PllLock flag; do not use with sequencer

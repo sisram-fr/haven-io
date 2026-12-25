@@ -37,11 +37,15 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - LilyGo T3 and T3S3: update check removed (no OTA), about 170 KB saved.
 - Code comments, file headers, commit messages and GitHub Actions in English.
 - Web interface: English is the reference and fallback language (before: French); the browser language is still used when it is one of the 5 languages.
+- Code quality (audit): duplicated code grouped (blind search by address, MQTT topic handling, 2W reply addresses, LED blink, fallback network defaults now in `user_config.h`), compiler warnings enabled (`-Wall -Wextra`) for the project code, `IRAM_ATTR` kept only on the radio interrupt, comments rewritten (no more pasted radio logs or descriptions of parameters that do not exist), 2 more unit tests (MQTT topics).
+- Web interface: a new log line only redraws the *Log* screen (before: the whole interface); the level of a message from the board is read from its English words only.
 
 ### Removed
 - Never-used code (about 22 KB less firmware): `discover2A` replay of a frame recorded at the original author's home, `fake0` and `ack` commands, `Other2W.json` file, code for the CC1101 radio and the ESP8266, CRC computation (done by the radio chip), test keys, never-read frame fields (`delayed`: the delay "to leave time to answer" never existed), never-called timer, radio and syslog functions, commented-out settings in `platformio.ini`.
+- Unused macros (`BOARD_MODEL`, `IOHC_*_MAX_PACKETS`, `wifi_ssid`, `PORTAL_TIMEOUT`…), the ESP8266 serial speed branch, commented-out code, and the `havenio/<id>/absolute/set` MQTT topic: it was documented but never subscribed, so it never worked (`position/set` does the same, with 100 = open).
 
 ### Fixed
+- When the file system is missing (board flashed without it), the screen now shows "No file system" and the serial console says how to fix it (before: the board stopped silently).
 - Bugs found by the code audit:
   - `setTemp`: from 25.6 °C the temperature wrapped (28.0 was sent as 2.4); it is now sent on 2 bytes, and only 0 or 7.0 to 28.0 is accepted;
   - 2W frames published on MQTT: `from` and `to` were swapped;

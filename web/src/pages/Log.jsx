@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, Copy, Eraser, ScrollText, Send, SquareTerminal } from "lucide-preact";
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
-import { useApp } from "../store.jsx";
+import { useApp, useLogs } from "../store.jsx";
 import { Button, Card, Field } from "../components/ui.jsx";
 
 const SUGGESTIONS = ["ls", "add", "remove", "open", "close", "cat"];
@@ -15,7 +15,8 @@ const LEVEL_STYLE = {
 
 export function LogPage() {
   const { t } = useI18n();
-  const { logs, clearLogs, lastAddr, devices, log, errText } = useApp();
+  const { lastAddr, devices, log, errText } = useApp();
+  const { logs, clearLogs } = useLogs();
   const [filter, setFilter] = useState("all");
   const [copied, setCopied] = useState(false);
   const [deviceId, setDeviceId] = useState("");
@@ -38,15 +39,15 @@ export function LogPage() {
   const send = async (e) => {
     e.preventDefault();
     const cmd = command.trim();
-    if (!cmd) return log(t("log.needCommand"), true);
+    if (!cmd) return log(t("log.needCommand"), "error");
     setBusy(true);
     log(t("log.sending", { command: cmd }));
     try {
       const r = await api.command(cmd, deviceId ? { deviceId } : {});
-      if (r.success === false) log(t("log.failed", { message: r.message || "?" }), true);
+      if (r.success === false) log(t("log.failed", { message: r.message || "?" }), "error");
       else log(t("log.ok", { message: r.message || cmd }));
     } catch (err) {
-      log(t("common.error", { message: errText(err) }), true);
+      log(t("common.error", { message: errText(err) }), "error");
     }
     setBusy(false);
   };

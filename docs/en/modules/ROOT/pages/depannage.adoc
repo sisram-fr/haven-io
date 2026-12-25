@@ -13,7 +13,7 @@ The computer does not see the board::
 The board keeps restarting after installation::
 Reinstall it with the *full* file (xref:installation.adoc#methode-a[method A]), then set up Wi-Fi again.
 
-The web interface shows a blank page or a 404 error::
+The screen shows "No file system", or the web interface shows a blank page or a 404 error::
 The *filesystem* was not uploaded.
 Redo the "Upload Filesystem Image" step (xref:installation.adoc#methode-b[method B]), or install the full file.
 

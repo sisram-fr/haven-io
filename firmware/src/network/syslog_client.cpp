@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: renaming and removal of the original project's services.
 // Modified by sqidram (2026) for Haven-io: never-called timestamp functions removed (the server dates messages on arrival).
+// Modified by sqidram (2026) for Haven-io (audit, quality): compiler warnings fixed.
 #include "network/syslog_client.h"
 #include "user_config.h"   // provides SYSLOG, syslog_server, syslog_port
 
@@ -29,7 +30,7 @@ namespace {
     IPAddress    syslogIP;
     bool         syslogReady  = false;
     bool         configLoaded = false;
-    static const char *TAG    = "SYSLOG";
+    [[maybe_unused]] static const char *TAG = "SYSLOG";  // unused when debug logs are compiled out
 
     inline int pri(int facility, int severity) {
         if (severity < 0) severity = 6;     // default info
@@ -97,7 +98,7 @@ void initSyslog() {
         return;
     }
 
-    if (syslog_port == 0 || syslog_port > 65535) {
+    if (syslog_port == 0) {  // uint16_t: never above 65535
         ESP_LOGD(TAG, "Invalid syslog port: %u", syslog_port);
         resetSyslog();
         return;
@@ -149,7 +150,7 @@ void sendSyslog(const String &msg, int severity) {
     ESP_LOGD(TAG, "Sending syslog (len=%u): %s", wire.length(), wire.c_str());
     syslogUdp.beginPacket(syslogIP, syslog_port);
     syslogUdp.write(reinterpret_cast<const uint8_t*>(wire.c_str()), wire.length());
-    int result = syslogUdp.endPacket();
+    [[maybe_unused]] const int result = syslogUdp.endPacket();  // only read by a debug log
     ESP_LOGD(TAG, "Message send result: %d", result);
 }
 
