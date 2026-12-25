@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: JSON read errors checked; extra printf arguments removed; scanMode targets the given address, scanDump result in the web Log.
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address (board: gatewayAddress; target device: given in the command);
 //   discover2A (replay of a frame recorded at the original author's home), fake0, ack and Other2W.json (never used) removed.
+// Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 

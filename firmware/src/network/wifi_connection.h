@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: access to the setup portal state.
+// Modified by sqidram (2026) for Haven-io (audit): deviceHostname() (B5).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -33,6 +34,9 @@ extern struct WiFiStatus {
 void initWifi();
 void clearWifi();
 String getConfiguredWiFiSSID();
+// haven-io (audit B5): network name of the board, read once at start-up (Settings > Network,
+// default DEVICE_HOSTNAME). Used for DHCP, mDNS (<name>.local) and the OLED screen.
+const String &deviceHostname();
 void saveWiFiCredentials(const String &ssid, const String &password);
 
 // haven-io: setup portal (open SETUP_AP_SSID network when Wi-Fi is missing)

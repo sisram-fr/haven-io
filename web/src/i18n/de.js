@@ -107,6 +107,7 @@ export default {
   "mqtt.user": "Benutzer",
   "mqtt.password": "Passwort",
   "mqtt.discovery": "Discovery-Präfix",
+  "mqtt.clearPassword": "Passwort entfernen",
 
   "display.title": "OLED-Display",
   "display.enable": "Display der Platine einschalten",

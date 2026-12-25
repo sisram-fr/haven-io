@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: Haven-io symbol on the screen; remote name returned by copy (invalid pointer); file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed, sqidram logo instead of the MiOpen.IO logo.
+// Modified by sqidram (2026) for Haven-io (audit): address shown with the saved name (B5).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -294,7 +295,7 @@ void drawFooter() {
         display.setCursor(1, 56);
         // every 10 seconds alternate between url and ip
         if (getSecondsSinceStart() / 10 % 2 == 0) {
-            display.println(MDNS_URL);
+            display.printf("%s.local\n", deviceHostname().c_str());  // haven-io (audit B5): saved name
         } else {
             display.printf("IP: %s\n", WiFi.localIP().toString().c_str());
         }

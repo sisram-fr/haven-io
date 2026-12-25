@@ -74,7 +74,7 @@ Les réglages sont rangés en trois onglets.
 |===
 | Bloc | Rôle
 
-| MQTT (Home Assistant) | Connexion à votre serveur MQTT. Voir xref:home-assistant.adoc[].
+| MQTT (Home Assistant) | Connexion à votre serveur MQTT. Voir xref:home-assistant.adoc[]. Le mot de passe enregistré n'est jamais affiché : laissez le champ vide pour le garder, ou utilisez *Retirer le mot de passe*. Un utilisateur vide le retire.
 | Écran OLED | Allume ou éteint l'écran de la carte. Le changement est enregistré tout de suite.
 | Journal à distance (syslog) | Envoie les événements de la carte vers un serveur syslog, pour le diagnostic. Voir xref:depannage.adoc#syslog[Syslog].
 |===
@@ -86,7 +86,7 @@ Les réglages sont rangés en trois onglets.
 | Bloc | Rôle
 
 | Wi-Fi | Changer de réseau Wi-Fi. La loupe liste les réseaux visibles. Mot de passe laissé vide = mot de passe actuel gardé (même réseau seulement).
-| Adresse sur le réseau | Nom de la carte sur le réseau, adresse IP automatique (DHCP) ou fixe, serveurs DNS, serveur d'heure (SNTP).
+| Adresse sur le réseau | Nom de la carte sur le réseau (c'est aussi son adresse `<nom>.local` et celle affichée sur l'écran), adresse IP automatique (DHCP) ou fixe, serveurs DNS, serveur d'heure (SNTP). La carte redémarre après l'enregistrement.
 | Réseau de secours | Le xref:premier-demarrage.adoc#mode-secours[mode secours] du Wi-Fi.
 |===
 
@@ -103,7 +103,7 @@ Il faudra alors attendre le réseau de secours `{setup-ap}`, ou réinstaller la 
 * *Mise à jour* : envoyer un nouveau firmware ou un nouveau système de fichiers.
 Sur les cartes LilyGo, un message rappelle que le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : passez par l'USB ou le flasheur web.
 * *Mot de passe de l'interface* : choisi à la première installation ; à changer ou retirer ici. Le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire. Tant qu'il n'y en a pas, un rappel s'affiche en haut de chaque page.
-* *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`).
+* *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`). Un fichier restauré est d'abord vérifié (JSON, 32 Ko au plus) : un mauvais fichier est refusé et la liste actuelle est gardée.
 
 Tout est expliqué dans xref:mises-a-jour.adoc[].
 

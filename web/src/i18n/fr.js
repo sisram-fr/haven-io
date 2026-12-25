@@ -107,6 +107,7 @@ export default {
   "mqtt.user": "Utilisateur",
   "mqtt.password": "Mot de passe",
   "mqtt.discovery": "Préfixe de découverte",
+  "mqtt.clearPassword": "Retirer le mot de passe",
 
   "display.title": "Écran OLED",
   "display.enable": "Allumer l'écran de la carte",

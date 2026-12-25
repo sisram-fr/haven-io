@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-used members removed (send_lock, i_preamble, i_payload, LOCKED/ERROR states).
 // Modified by sqidram (2026) for Haven-io (audit): recursive send lock (txMutex).
+// Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -83,7 +84,6 @@ namespace IOHC {
 
             static iohcRadio *_iohcRadio;
             static uint8_t _flags[2];
-            volatile static unsigned long _g_payload_millis;
 
 
             volatile uint32_t tickCounter = 0;

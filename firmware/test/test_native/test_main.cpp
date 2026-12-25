@@ -1,7 +1,8 @@
 // haven-io: unit tests, run without an ESP32 board (locally and in the CI).
-// Lancer :  pio test -e native
+// Run:  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate.
+// Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -20,7 +21,7 @@ static std::vector<uint8_t> hex(const std::string &s) {
     return out;
 }
 
-// --- AES : vecteur officiel FIPS-197 (annexe C.1) ---
+// --- AES: official FIPS-197 vector (appendix C.1) ---
 void test_aes_fips197() {
     auto key = hex("000102030405060708090a0b0c0d0e0f");
     auto block = hex("00112233445566778899aabbccddeeff");
@@ -67,7 +68,7 @@ void test_1w_initial_value_layout() {
     TEST_ASSERT_EQUAL_size_t(16, iv.size());
     TEST_ASSERT_EQUAL_HEX8(0x2e, iv[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, iv[1]);
-    for (int i = 2; i < 8; i++) TEST_ASSERT_EQUAL_HEX8(0x55, iv[i]);   // remplissage
+    for (int i = 2; i < 8; i++) TEST_ASSERT_EQUAL_HEX8(0x55, iv[i]);   // padding
     TEST_ASSERT_EQUAL_HEX8(0x12, iv[10]);                               // sequence
     TEST_ASSERT_EQUAL_HEX8(0x34, iv[11]);
     for (int i = 12; i < 16; i++) TEST_ASSERT_EQUAL_HEX8(0x55, iv[i]);

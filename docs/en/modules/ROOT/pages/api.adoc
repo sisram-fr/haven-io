@@ -59,7 +59,7 @@ See xref:commandes.adoc[].
 | GET | `/api/wifi-scan` | Scan Wi-Fi networks
 | GET / POST | `/api/network` | Read / change network settings
 | GET / POST | `/api/fallback` | Read / change fallback mode
-| GET / POST | `/api/mqtt` | Read / change MQTT (the password is never sent back: `passwordSet` says whether one is saved; an empty password keeps it)
+| GET / POST | `/api/mqtt` | Read / change MQTT (the password is never sent back: `passwordSet` says whether one is saved; an empty password keeps it, `"clearPassword": true` removes it; `"user": ""` removes the user)
 | GET / POST | `/api/security` | Read whether a web password is set / set it (`{"password":"…"}`, empty = remove)
 | GET / POST | `/api/display` | Read / change the display
 | GET / POST | `/api/syslog` | Read / change syslog
@@ -69,8 +69,8 @@ See xref:commandes.adoc[].
 | POST | `/api/reboot` | Restart the board
 | GET | `/api/download/devices` | Download `1W.json`
 | GET | `/api/download/remotes` | Download `RemoteMap.json`
-| POST | `/api/upload/devices` | Restore `1W.json`
-| POST | `/api/upload/remotes` | Restore `RemoteMap.json`
+| POST | `/api/upload/devices` | Restore `1W.json` (JSON object, 32 KB at most; otherwise `400` and nothing is changed)
+| POST | `/api/upload/remotes` | Restore `RemoteMap.json` (same checks)
 |===
 
 [#mode-configuration]

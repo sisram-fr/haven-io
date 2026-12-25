@@ -107,6 +107,7 @@ export default {
   "mqtt.user": "Gebruiker",
   "mqtt.password": "Wachtwoord",
   "mqtt.discovery": "Discovery-prefix",
+  "mqtt.clearPassword": "Wachtwoord verwijderen",
 
   "display.title": "OLED-scherm",
   "display.enable": "Scherm van het bord aanzetten",

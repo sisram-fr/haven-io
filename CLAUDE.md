@@ -39,7 +39,7 @@ docs/              documentation Antora FR + EN
 ```
 - Noms de fichiers en `snake_case`, rangés par thème ; les **classes gardent leur nom d'origine** (`iohcRadio`…).
 - `#include` du projet : chemin depuis `src/`, entre guillemets : `#include "radio/iohc_radio.h"`, `#include "user_config.h"` (`-I firmware/src` et `-I firmware/include` dans `platformio.ini`).
-- `firmware/include/user_config.h` : réglages par défaut et **noms du projet** (`DEVICE_HOSTNAME`, `SETUP_AP_SSID`, `GATEWAY_NAME`, `MDNS_URL`, `MQTT_BASE_TOPIC` = `havenio`, `MQTT_ID_PREFIX` = `havenio_`) : les utiliser au lieu d'écrire les noms en dur.
+- `firmware/include/user_config.h` : réglages par défaut et **noms du projet** (`DEVICE_HOSTNAME` (nom par défaut ; nom réel : `deviceHostname()`), `SETUP_AP_SSID`, `GATEWAY_NAME`, `MQTT_BASE_TOPIC` = `havenio`, `MQTT_ID_PREFIX` = `havenio_`) : les utiliser au lieu d'écrire les noms en dur.
 - MQTT : topics construits avec `MQTT_PREFIX` / `MQTT_PREFIX_LEN` (`network/mqtt.h`) ; identifiants HA avec `haId()` et `MQTT_ID_PREFIX` ; passerelle `havenio_gateway`.
 - Tâches simultanées (web, MQTT, console, radio, suivi des positions) : réglages MQTT seulement via `getMqttSettings()` / `setMqttSettings()` / `mqttDiscoveryTopic()` (jamais `mqtt_*` ni `mqttClient.set*`/`connect` hors de `mqtt.cpp`) ; liste des volets via `getRemotes()` (copie) et les méthodes de `iohcRemote1W` (verrou `ListGuard`) ; commandes via `Cmd::execute()` ; émission radio sous `txMutex`.
 - WiFiManager a été retiré (portail maison dans `network/wifi_connection`) : ne pas le remettre.

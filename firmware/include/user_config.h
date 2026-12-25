@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names gathered here (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
 // Modified by sqidram (2026) for Haven-io (audit): unused admin/admin credentials replaced by WEB_USERNAME (optional web password).
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings only accessed through network/mqtt.cpp.
+// Modified by sqidram (2026) for Haven-io (audit): MDNS_URL removed (the address follows the saved name).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -27,11 +28,10 @@
 #include <string>
 
 // ---- Fork identity (haven-io): change it here only ----
-#define DEVICE_HOSTNAME   "haven-io"            // network name and mDNS address (<name>.local)
+#define DEVICE_HOSTNAME   "haven-io"            // default network name and mDNS address (<name>.local), changeable in Settings > Network
 #define SETUP_AP_SSID     "haven-io-setup"      // setup Wi-Fi network
 #define GATEWAY_NAME      "Haven-io Gateway"    // gateway name in Home Assistant
-#define MDNS_URL          "http://" DEVICE_HOSTNAME ".local"
-#define MQTT_BASE_TOPIC   "havenio"               // topics MQTT : havenio/<id>/set, havenio/status…
+#define MQTT_BASE_TOPIC   "havenio"               // MQTT topics: havenio/<id>/set, havenio/status...
 #define MQTT_ID_PREFIX    "havenio_"              // start of the unique IDs in Home Assistant
 #define OLED_TITLE        "Haven-io"            // text next to the logo on the OLED screen
 

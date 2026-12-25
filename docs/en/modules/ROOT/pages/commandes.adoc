@@ -25,7 +25,7 @@ In the tables, `<blind>` is the blind's *description name* as found in `1W.json`
 | `absolute <blind> <0-100>` | The blind's "raw" position (0 = open, 100 = closed)
 | `vent <blind>` | Ventilation position
 | `force <blind>` | Force opening
-| `mode1` … `mode4 <blind>` | Special modes of the blind
+| `mode1` … `mode4 <blind>` | Special modes of the blind. `mode4 <blind> 2` sends the second variant of mode 4.
 |===
 
 == Managing blinds (1W)
@@ -69,8 +69,8 @@ NOTE: `pair` and `remove` update the blind's `paired` field in `1W.json`.
 
 | `mqttIp <ip>` | MQTT server address
 | `mqttPort <port>` | MQTT server port
-| `mqttUser <user>` | MQTT user
-| `mqttPass <password>` | MQTT password
+| `mqttUser [user]` | MQTT user; without a value, remove it
+| `mqttPass [password]` | MQTT password; without a value, remove it
 | `mqttId <id>` | MQTT client ID
 | `mqttDiscovery <topic>` | Home Assistant discovery prefix
 | `wifiClear` | Forget the Wi-Fi and restart (the board reopens `{setup-ap}`)

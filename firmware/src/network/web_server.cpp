@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): CSRF header, local host names only, same-origin /ws, optional web password (Digest); MQTT password no longer sent back.
 // Modified by sqidram (2026) for Haven-io: web password chosen on the setup page (required while none is set), 8 characters minimum.
 // Modified by sqidram (2026) for Haven-io (audit): commands through Cmd::execute; MQTT settings through getMqttSettings/setMqttSettings.
+// Modified by sqidram (2026) for Haven-io (audit): backup restore checked before replacing the file (B6); MQTT user and password can be removed (B7).
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -319,45 +320,89 @@ void handleDownloadRemotes(AsyncWebServerRequest *request) {
   }
 }
 
+// haven-io (audit B6): restore of a backup (1W.json, RemoteMap.json). The file is
+// received into a temporary file and checked (size, JSON object) before it replaces
+// the real one. Before, it was written straight over the real file: a wrong or cut
+// file lost the list of blinds.
+static constexpr char UPLOAD_TEMP_FILE[] = "/upload.json.tmp";
+static constexpr size_t MAX_BACKUP_FILE_SIZE = 32 * 1024;
+static bool s_backupUploadValid = false;
+
+static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint8_t *data,
+                              size_t len, bool final) {
+  if (!index) {
+    s_backupUploadValid = false;
+    LittleFS.remove(UPLOAD_TEMP_FILE);
+    request->_tempFile = LittleFS.open(UPLOAD_TEMP_FILE, "w");
+  }
+  if (!request->_tempFile) {
+    return;  // not opened, or already dropped as too big
+  }
+  if (index + len > MAX_BACKUP_FILE_SIZE) {
+    request->_tempFile.close();
+    LittleFS.remove(UPLOAD_TEMP_FILE);
+    return;
+  }
+  if (len) {
+    request->_tempFile.write(data, len);
+  }
+  if (final) {
+    request->_tempFile.close();
+    File f = LittleFS.open(UPLOAD_TEMP_FILE, "r");
+    JsonDocument doc;
+    s_backupUploadValid = f && !deserializeJson(doc, f) && doc.is<JsonObject>();
+    f.close();
+    if (!s_backupUploadValid) {
+      LittleFS.remove(UPLOAD_TEMP_FILE);
+    }
+  }
+}
+
+static void sendBackupRefused(AsyncWebServerRequest *request) {
+  request->send(400, "application/json",
+                "{\"success\":false,\"message\":\"Invalid file: a JSON backup of 32 KB at most is expected\"}");
+}
+
 void handleUploadDevicesDone(AsyncWebServerRequest *request) {
-  request->send(200, "application/json",
-                "{\"message\":\"Devices file uploaded\"}");
-  IOHC::iohcRemote1W::getInstance()->load();
+  if (!s_backupUploadValid) {
+    sendBackupRefused(request);
+    return;
+  }
+  s_backupUploadValid = false;
+  if (!IOHC::iohcRemote1W::getInstance()->restoreFrom(UPLOAD_TEMP_FILE)) {
+    request->send(500, "application/json", "{\"success\":false,\"message\":\"Devices file not restored\"}");
+    return;
+  }
   IOHC::iohcRemoteMap::getInstance()->load();
+  request->send(200, "application/json", "{\"message\":\"Devices file uploaded\"}");
 }
 
 void handleUploadDevicesFile(AsyncWebServerRequest *request, String filename,
                              size_t index, uint8_t *data, size_t len,
                              bool final) {
-  if (!index) {
-    request->_tempFile = LittleFS.open(IOHC_1W_REMOTE, "w");
-  }
-  if (len) {
-    request->_tempFile.write(data, len);
-  }
-  if (final) {
-    request->_tempFile.close();
-  }
+  receiveBackupFile(request, index, data, len, final);
 }
 
 void handleUploadRemotesDone(AsyncWebServerRequest *request) {
-  request->send(200, "application/json",
-                "{\"message\":\"Remotes file uploaded\"}");
+  if (!s_backupUploadValid) {
+    sendBackupRefused(request);
+    return;
+  }
+  s_backupUploadValid = false;
+  LittleFS.remove(REMOTE_MAP_FILE);
+  if (!LittleFS.rename(UPLOAD_TEMP_FILE, REMOTE_MAP_FILE)) {
+    LittleFS.remove(UPLOAD_TEMP_FILE);
+    request->send(500, "application/json", "{\"success\":false,\"message\":\"Remotes file not restored\"}");
+    return;
+  }
   IOHC::iohcRemoteMap::getInstance()->load();
+  request->send(200, "application/json", "{\"message\":\"Remotes file uploaded\"}");
 }
 
 void handleUploadRemotesFile(AsyncWebServerRequest *request, String filename,
                              size_t index, uint8_t *data, size_t len,
                              bool final) {
-  if (!index) {
-    request->_tempFile = LittleFS.open(REMOTE_MAP_FILE, "w");
-  }
-  if (len) {
-    request->_tempFile.write(data, len);
-  }
-  if (final) {
-    request->_tempFile.close();
-  }
+  receiveBackupFile(request, index, data, len, final);
 }
 
 void handleApiCommand(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
@@ -892,11 +937,14 @@ void handleApiMqttSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
     }
   }
 
-  // An empty field keeps the saved value.
+  // An empty field keeps the saved value, except the user: haven-io (audit B7): "user"
+  // sent empty removes it, and "clearPassword": true removes the password (before,
+  // neither could be removed). The password is never sent back, so empty keeps it.
   MqttSettings s = getMqttSettings();
   if (!server.isEmpty()) s.server = server.c_str();
-  if (!user.isEmpty()) s.user = user.c_str();
+  if (doc["user"].is<const char *>()) s.user = user.c_str();
   if (!password.isEmpty()) s.password = password.c_str();
+  if (doc["clearPassword"] | false) s.password.clear();
   if (!discovery.isEmpty()) s.discoveryTopic = discovery.c_str();
   if (!clientId.isEmpty()) s.clientId = clientId.c_str();
   if (portValue > 0 && portValue <= 65535) s.port = static_cast<uint16_t>(portValue);

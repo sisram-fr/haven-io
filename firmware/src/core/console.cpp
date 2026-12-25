@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): webPass command (optional web password).
 // Modified by sqidram (2026) for Haven-io (audit): console in its own task (no longer in the esp_timer task); one entry point
 //   for the console and the web (Cmd::execute), one command at a time; cat, rm and editRemote check their arguments.
+// Modified by sqidram (2026) for Haven-io (audit): mqttUser / mqttPass without a value remove it (B7); mode4 variant (B4).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -163,7 +164,7 @@ void createCommands() {
     Cmd::addHandler((char *) "mode3", (char *) "1W Mode3", [](Tokens *cmd)-> void {
         IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Mode3, cmd);
     });
-    Cmd::addHandler((char *) "mode4", (char *) "1W Mode4", [](Tokens *cmd)-> void {
+    Cmd::addHandler((char *) "mode4", (char *) "1W Mode4: mode4 <device> [2 = second variant]", [](Tokens *cmd)-> void {
         IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Mode4, cmd);
     });
     Cmd::addHandler((char *) "new1W", (char *) "Add new 1W device", [](Tokens *cmd)-> void {
@@ -356,13 +357,10 @@ void createCommands() {
         s.server = cmd->at(1);
         setMqttSettings(s);
     });
-    Cmd::addHandler((char *) "mqttUser", (char *) "Set MQTT username", [](Tokens *cmd)-> void {
-        if (cmd->size() < 2) {
-            Serial.println("Usage: mqttUser <username>");
-            return;
-        }
+    // haven-io (audit B7): without a value, mqttUser and mqttPass remove the user / password.
+    Cmd::addHandler((char *) "mqttUser", (char *) "MQTT username, empty = none: mqttUser [user]", [](Tokens *cmd)-> void {
         MqttSettings s = getMqttSettings();
-        s.user = cmd->at(1);
+        s.user = cmd->size() > 1 ? cmd->at(1) : "";
         setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttId", (char *) "Set MQTT client ID", [](Tokens *cmd)-> void {
@@ -374,13 +372,9 @@ void createCommands() {
         s.clientId = cmd->at(1);
         setMqttSettings(s);
     });
-    Cmd::addHandler((char *) "mqttPass", (char *) "Set MQTT password", [](Tokens *cmd)-> void {
-        if (cmd->size() < 2) {
-            Serial.println("Usage: mqttPass <password>");
-            return;
-        }
+    Cmd::addHandler((char *) "mqttPass", (char *) "MQTT password, empty = none: mqttPass [password]", [](Tokens *cmd)-> void {
         MqttSettings s = getMqttSettings();
-        s.password = cmd->at(1);
+        s.password = cmd->size() > 1 ? cmd->at(1) : "";
         setMqttSettings(s);
     });
     Cmd::addHandler((char *) "mqttPort", (char *) "Set MQTT port", [](Tokens *cmd)-> void {

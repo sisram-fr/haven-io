@@ -74,7 +74,7 @@ Settings are grouped in three tabs.
 |===
 | Block | Role
 
-| MQTT (Home Assistant) | Connection to your MQTT server. See xref:home-assistant.adoc[].
+| MQTT (Home Assistant) | Connection to your MQTT server. See xref:home-assistant.adoc[]. The saved password is never shown: leave the field empty to keep it, or use *Remove the password*. An empty user removes it.
 | OLED screen | Turns the board's screen on or off. The change is saved right away.
 | Remote log (syslog) | Sends the board's events to a syslog server, for troubleshooting. See xref:depannage.adoc#syslog[Syslog].
 |===
@@ -86,7 +86,7 @@ Settings are grouped in three tabs.
 | Block | Role
 
 | Wi-Fi | Change the Wi-Fi network. The magnifier lists the visible networks. Password left empty = current password kept (same network only).
-| Network address | Board name on the network, automatic (DHCP) or fixed IP address, DNS servers, time server (SNTP).
+| Network address | Board name on the network (also its address `<name>.local` and the one shown on the screen), automatic (DHCP) or fixed IP address, DNS servers, time server (SNTP). The board restarts after saving.
 | Fallback network | The Wi-Fi xref:premier-demarrage.adoc#mode-secours[fallback mode].
 |===
 
@@ -103,7 +103,7 @@ You will then have to wait for the `{setup-ap}` fallback network, or reinstall t
 * *Update*: send a new firmware or a new filesystem.
 On LilyGo boards, a message reminds you that the firmware cannot be updated over Wi-Fi (not enough space): use USB or the web flasher.
 * *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page.
-* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`).
+* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`). A restored file is checked first (JSON, 32 KB at most): a wrong file is refused and the current list is kept.
 
 Everything is explained in xref:mises-a-jour.adoc[].
 

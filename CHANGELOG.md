@@ -42,6 +42,15 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Never-used code (about 22 KB less firmware): `discover2A` replay of a frame recorded at the original author's home, `fake0` and `ack` commands, `Other2W.json` file, code for the CC1101 radio and the ESP8266, CRC computation (done by the radio chip), test keys, never-read frame fields (`delayed`: the delay "to leave time to answer" never existed), never-called timer, radio and syslog functions, commented-out settings in `platformio.ini`.
 
 ### Fixed
+- Bugs found by the code audit:
+  - `setTemp`: from 25.6 °C the temperature wrapped (28.0 was sent as 2.4); it is now sent on 2 bytes, and only 0 or 7.0 to 28.0 is accepted;
+  - 2W frames published on MQTT: `from` and `to` were swapped;
+  - `REQUIRE_MINIMUM_WPA2_PSK` accepted WPA1: it now requires WPA2 as its name says (a router still in WPA1 only is refused);
+  - `mode4` chose its variant from the last byte of the address (a remote of the original author): the second variant is now asked with `mode4 <blind> 2`;
+  - the `<name>.local` address and the screen ignored the name chosen in *Settings → Network*: they now use it;
+  - backup restore wrote straight over `1W.json` / `RemoteMap.json`: the file is now checked first (JSON, 32 KB at most), a wrong one is refused and the current list kept;
+  - MQTT user and password could not be removed: an empty user removes it, *Remove the password* (or `mqttPass` alone) removes the password;
+  - each blind was subscribed twice on MQTT (its own topics plus the `havenio/+/…` wildcards): depending on the broker, a command could be run twice.
 - Tasks running at the same time (code audit):
   - the list of blinds is protected by a lock: web, MQTT, console, radio and the position tracker no longer read it while another task changes it;
   - MQTT settings (server, user, password, client ID, discovery topic) are changed under a lock, and only the MQTT task reconfigures and reconnects the client (before: the console, the web interface and the Wi-Fi task did it themselves, while the client was using the old values);

@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io: lock field (never read) and unused variable removed.
 // Modified by sqidram (2026) for Haven-io (audit): invalid 1W.json entries skipped at load (bounded hex parsing); blind key no longer sent to MQTT.
 // Modified by sqidram (2026) for Haven-io (audit): list of blinds behind a recursive lock (ListGuard), getRemotes() returns a copy; position/absolute require the percentage.
+// Modified by sqidram (2026) for Haven-io (audit): mode4 variant as an argument, not the address (B4); restoreFrom (B6); no per-blind MQTT subscription (B8).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -423,7 +424,11 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
                         packet->payload.packet.msg.p0x00_16.fp2 = 0xCD;
                         packet->payload.packet.msg.p0x00_16.data[0] = 0x2E;
                         packet->payload.packet.msg.p0x00_16.data[1] = 0x00;
-                        if (packet->payload.packet.header.source[2] == 0x1B) {
+                        // haven-io (audit B4): the second variant (FP2 CC, data A200) is chosen with
+                        // "mode4 <device> 2". The captures above show the same remote sending both.
+                        // Before, it depended on the last byte of the address (0x1B, a remote of the
+                        // original author).
+                        if (data->size() > 2 && data->at(2) == "2") {
                             packet->payload.packet.msg.p0x00_16.fp2 = 0xCC;
                             packet->payload.packet.msg.p0x00_16.data[0] = 0xA2;
                         }
@@ -583,6 +588,20 @@ Every 9 -> 0x20 12:41:28.171 > (23) 1W S 1 E 1  FROM B60D1A TO 00003F CMD 20 <  
         }
         return true;
     }
+
+    // haven-io (audit B6): restore of a backup (web upload, already checked). Under the
+    // list lock, so that a position save cannot write the old list over the new file
+    // between the replacement and the reload.
+    bool iohcRemote1W::restoreFrom(const char *uploadedFile) {
+        ListGuard guard;
+        LittleFS.remove(IOHC_1W_REMOTE);
+        if (!LittleFS.rename(uploadedFile, IOHC_1W_REMOTE)) {
+            LittleFS.remove(uploadedFile);
+            return false;
+        }
+        return load();
+    }
+
    bool iohcRemote1W::save() {
         ListGuard guard;
         if (remotes.empty()) {
@@ -706,12 +725,8 @@ std::vector<iohcRemote1W::remote> iohcRemote1W::getRemotes() const {
             std::string id = bytesToHexString(r.node, sizeof(r.node));
             publishDiscovery(id, r.name);
             publishTravelTimeDiscovery(id, r.name, r.travelTime);
-            mqttClient.subscribe((MQTT_PREFIX + id + "/set").c_str(), 0);
-            mqttClient.subscribe((MQTT_PREFIX + id + "/position/set").c_str(), 0);
-            mqttClient.subscribe((MQTT_PREFIX + id + "/pair").c_str(), 0);
-            mqttClient.subscribe((MQTT_PREFIX + id + "/add").c_str(), 0);
-            mqttClient.subscribe((MQTT_PREFIX + id + "/remove").c_str(), 0);
-            mqttClient.subscribe((MQTT_PREFIX + id + "/travel_time/set").c_str(), 0);
+            // haven-io (audit B8): no per-blind subscription: the havenio/+/... wildcards
+            // (onMqttConnect) already cover it; both together could deliver a command twice.
         }
 #endif
         return true;
@@ -734,12 +749,6 @@ std::vector<iohcRemote1W::remote> iohcRemote1W::getRemotes() const {
 #if defined(MQTT)
         if (mqttClient.connected()) {
             removeDiscovery(id);
-            mqttClient.unsubscribe((MQTT_PREFIX + id + "/set").c_str());
-            mqttClient.unsubscribe((MQTT_PREFIX + id + "/position/set").c_str());
-            mqttClient.unsubscribe((MQTT_PREFIX + id + "/pair").c_str());
-            mqttClient.unsubscribe((MQTT_PREFIX + id + "/add").c_str());
-            mqttClient.unsubscribe((MQTT_PREFIX + id + "/remove").c_str());
-            mqttClient.unsubscribe((MQTT_PREFIX + id + "/travel_time/set").c_str());
             mqttClient.publish((MQTT_PREFIX + id + "/travel_time").c_str(), 0, true, "", 0);
         }
 #endif

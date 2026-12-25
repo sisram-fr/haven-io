@@ -32,11 +32,12 @@ function MqttCard() {
     // The board never sends the saved password back (audit C3): empty = keep it.
     server: d.server || "", port: d.port || "", user: d.user || "", password: "", passwordSet: !!d.passwordSet, discovery: d.discovery || "",
   }));
-  const save = async () => {
+  // An empty user removes it; clearPassword removes the saved password (audit B7).
+  const save = async (clearPassword = false) => {
     setBusy(true);
-    const body = { server: c.server, port: c.port, user: c.user, password: c.password, discovery: c.discovery };
+    const body = { server: c.server, port: c.port, user: c.user, password: clearPassword ? "" : c.password, discovery: c.discovery, clearPassword };
     const r = await act(() => api.post("/api/mqtt", body), t("common.saved"));
-    if (r && body.password) set({ password: "", passwordSet: true });
+    if (r) set({ password: "", passwordSet: clearPassword ? false : c.passwordSet || !!body.password });
     setBusy(false);
   };
   return (
@@ -50,7 +51,10 @@ function MqttCard() {
             <Field label={t("mqtt.password")} hint={c.passwordSet ? t("wifi.passwordKeep") : undefined}><PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" /></Field>
           </Row>
           <Field label={t("mqtt.discovery")}><TextInput value={c.discovery} onValue={(v) => set({ discovery: v })} placeholder="homeassistant" /></Field>
-          <Button class="mt-5" busy={busy} onClick={save}>{t("common.save")}</Button>
+          <div class="mt-5 flex flex-wrap gap-2">
+            <Button busy={busy} onClick={() => save()}>{t("common.save")}</Button>
+            {c.passwordSet && <Button variant="ghost" busy={busy} onClick={() => save(true)}>{t("mqtt.clearPassword")}</Button>}
+          </div>
         </>
       )}
     </Card>

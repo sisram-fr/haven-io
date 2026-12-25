@@ -107,6 +107,7 @@ export default {
   "mqtt.user": "User",
   "mqtt.password": "Password",
   "mqtt.discovery": "Discovery prefix",
+  "mqtt.clearPassword": "Remove the password",
 
   "display.title": "OLED screen",
   "display.enable": "Turn on the board's screen",

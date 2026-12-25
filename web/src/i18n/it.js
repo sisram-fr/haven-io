@@ -107,6 +107,7 @@ export default {
   "mqtt.user": "Utente",
   "mqtt.password": "Password",
   "mqtt.discovery": "Prefisso di rilevamento",
+  "mqtt.clearPassword": "Rimuovi la password",
 
   "display.title": "Schermo OLED",
   "display.enable": "Accendi lo schermo della scheda",

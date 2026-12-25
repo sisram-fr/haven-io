@@ -7,6 +7,7 @@
 //   never-read RSSI/SNR/AFC measurements, old commented-out send function, send_lock).
 // Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
 // Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
+// Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -37,7 +38,6 @@ static constexpr uint8_t RADIO_FIFO_SIZE = 64;  // SX1276 FIFO size in FSK mode 
 
 namespace IOHC {
     iohcRadio *iohcRadio::_iohcRadio = nullptr;
-    volatile unsigned long iohcRadio::_g_payload_millis = 0L;
     uint8_t iohcRadio::_flags[2] = {0, 0};
     volatile iohcRadio::RadioState iohcRadio::radioState = iohcRadio::RadioState::IDLE;
     volatile bool iohcRadio::txComplete = false;
@@ -471,8 +471,7 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         iohc->buffer_length = 0;
         iohc->frequency = scan_freqs[currentFreqIdx];
 
-        _g_payload_millis = esp_timer_get_time();
-        packetStamp = _g_payload_millis;
+        packetStamp = esp_timer_get_time();
 #if defined(RADIO_SX127X)
 
         // haven-io (audit C4): never write past the 32-byte frame buffer. A longer

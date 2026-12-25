@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit): getRemotes() returns a copy taken under the lock.
+// Modified by sqidram (2026) for Haven-io (audit): restoreFrom (B6).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -77,6 +78,7 @@ namespace IOHC {
         void handleRemoteAction(RemoteButton cmd, const std::string &description);
         bool load();
         bool save();
+        bool restoreFrom(const char *uploadedFile);  // haven-io (audit B6): replaces 1W.json, then reloads
 
         static void forgePacket(iohcPacket* packet, uint16_t typn);
 

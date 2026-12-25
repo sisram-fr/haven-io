@@ -25,7 +25,7 @@ Dans les tableaux, `<volet>` désigne le *nom de description* du volet tel qu'il
 | `absolute <volet> <0-100>` | Position « brute » du volet (0 = ouvert, 100 = fermé)
 | `vent <volet>` | Position d'aération
 | `force <volet>` | Forcer l'ouverture
-| `mode1` … `mode4 <volet>` | Modes spéciaux du volet
+| `mode1` … `mode4 <volet>` | Modes spéciaux du volet. `mode4 <volet> 2` envoie la deuxième variante du mode 4.
 |===
 
 == Gérer les volets (1W)
@@ -69,8 +69,8 @@ NOTE: `pair` et `remove` mettent à jour le champ `paired` du volet dans `1W.jso
 
 | `mqttIp <ip>` | Adresse du serveur MQTT
 | `mqttPort <port>` | Port du serveur MQTT
-| `mqttUser <utilisateur>` | Utilisateur MQTT
-| `mqttPass <mot de passe>` | Mot de passe MQTT
+| `mqttUser [utilisateur]` | Utilisateur MQTT ; sans valeur, le retirer
+| `mqttPass [mot de passe]` | Mot de passe MQTT ; sans valeur, le retirer
 | `mqttId <id>` | Client ID MQTT
 | `mqttDiscovery <topic>` | Préfixe de découverte Home Assistant
 | `wifiClear` | Oublier le Wi-Fi et redémarrer (la carte rouvre `{setup-ap}`)

@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (portal): home-made Wi-Fi portal instead of WiFiManager.
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io (audit): minimum WPA2 as named (B3); mDNS uses the saved name, deviceHostname() (B5).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -145,11 +146,12 @@ static void handleWifiConnected() {
         updateDisplayStatus();
 
         if (!mdnsStarted) {
-            if (!MDNS.begin(DEVICE_HOSTNAME)) {
+            // haven-io (audit B5): the saved name (before: always DEVICE_HOSTNAME).
+            if (!MDNS.begin(deviceHostname().c_str())) {
                 Serial.println("WiFi: mDNS start failed");
             } else {
                 mdnsStarted = true;
-                Serial.println("WiFi: mDNS started at " MDNS_URL);
+                Serial.printf("WiFi: mDNS started at http://%s.local\n", deviceHostname().c_str());
             }
         }
 
@@ -192,7 +194,8 @@ static void applyAdvancedWiFiSettings() {
         // SSID as the one selected. WPA2_PSK will detect that and even prevent sending the password. 
 
         // Enable minimal WPA2_PSK level (also allows WPA3 or other more secure modes)
-        config.sta.threshold.authmode = WIFI_AUTH_WPA_PSK; 
+        // haven-io (audit B3): WPA2 as the name says (before: WIFI_AUTH_WPA_PSK, i.e. WPA1 accepted).
+        config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
 #endif // REQUIRE_MINIMUM_WPA2_PSK
         esp_wifi_set_config(WIFI_IF_STA, &config);
     }
@@ -257,14 +260,17 @@ static bool parseIPAddressValue(const String &value, IPAddress &address) {
     return value.length() > 0 && address.fromString(value);
 }
 
-static String getSavedHostname() {
-    String hostname = readNetworkString(NVS_KEY_NET_HOST, DEVICE_HOSTNAME);
-    hostname.trim();
-    return hostname.length() > 0 ? hostname : String(DEVICE_HOSTNAME);
+const String &deviceHostname() {
+    static const String hostname = [] {
+        String saved = readNetworkString(NVS_KEY_NET_HOST, DEVICE_HOSTNAME);
+        saved.trim();
+        return saved.length() > 0 ? saved : String(DEVICE_HOSTNAME);
+    }();
+    return hostname;
 }
 
 static void applySavedNetworkSettings() {
-    const String hostname = getSavedHostname();
+    const String &hostname = deviceHostname();
     WiFi.setHostname(hostname.c_str());
 
     bool dhcp = true;

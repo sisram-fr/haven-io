@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: JSON read errors checked.
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address: target heater given in the command or read from Cozy2W.json;
 //   add/remove/list heaters; shared sending (sendTo); argument checks.
+// Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2); setTemp sends tenths of a degree on 2 bytes and checks 7-28 (B1).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -25,6 +26,7 @@
 #include "core/log_buffer.h"
 #include <ArduinoJson.h>
 #include <algorithm>
+#include <cmath>
 
 namespace IOHC {
     iohcCozyDevice2W *iohcCozyDevice2W::_iohcCozyDevice2W = nullptr;
@@ -141,12 +143,15 @@ namespace IOHC {
                 break;
             case DeviceButton::setTemp: {
                 const float temp = strtof(data->at(1).c_str(), nullptr);
-                if (temp < 0.0f || temp > 28.0f) {
+                if (temp != 0.0f && (temp < 7.0f || temp > 28.0f)) {
                     addLogMessage("Temperature: 7.0 to 28.0 (0 = read the current one)");
                     return;
                 }
-                const auto value = static_cast<uint8_t>(static_cast<int>(10 * temp));   // comme l'original : octet bas
-                sendTo(targets(data, addressArg), writePrivate, {0x0C, 0x61, 0x01, 0x03, value, 0x00});
+                // haven-io (audit B1): tenths of a degree on 2 bytes, low byte first. Before,
+                // only the low byte was sent: from 25.6 degrees it wrapped (28.0 -> 2.4).
+                const auto tenths = static_cast<uint16_t>(lroundf(10 * temp));
+                sendTo(targets(data, addressArg), writePrivate,
+                       {0x0C, 0x61, 0x01, 0x03, static_cast<uint8_t>(tenths & 0xFF), static_cast<uint8_t>(tenths >> 8)});
                 break;
             }
             case DeviceButton::setMode: {

@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address or name in 2W answers (board address, GATEWAY_NAME);
 //   msgArchive, txUserBuffer and never-used declarations removed; never-read frame fields (delayed, lock) removed.
 // Modified by sqidram (2026) for Haven-io (audit): console task (Cmd::startConsole); discovery topic read through mqttDiscoveryTopic().
+// Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -674,8 +675,9 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
     JsonDocument doc;
 
     doc["type"] = "Cozy";
-    doc["from"] = bytesToHexString(iohc->payload.packet.header.target, 3);
-    doc["to"] = bytesToHexString(iohc->payload.packet.header.source, 3);
+    // haven-io (audit B2): "from" is the sender (source), "to" the receiver (target); they were swapped.
+    doc["from"] = bytesToHexString(iohc->payload.packet.header.source, 3);
+    doc["to"] = bytesToHexString(iohc->payload.packet.header.target, 3);
     doc["cmd"] = to_hex_str(iohc->payload.packet.header.cmd).c_str();
     doc["_data"] = bytesToHexString(iohc->payload.buffer + 9, iohc->buffer_length - 9);
     if (remoteMap) {

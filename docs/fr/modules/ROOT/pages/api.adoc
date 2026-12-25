@@ -59,7 +59,7 @@ Voir xref:commandes.adoc[].
 | GET | `/api/wifi-scan` | Rechercher les réseaux Wi-Fi
 | GET / POST | `/api/network` | Lire / changer les réglages réseau
 | GET / POST | `/api/fallback` | Lire / changer le mode secours
-| GET / POST | `/api/mqtt` | Lire / changer MQTT (le mot de passe n'est jamais renvoyé : `passwordSet` dit s'il est enregistré ; un mot de passe vide le garde)
+| GET / POST | `/api/mqtt` | Lire / changer MQTT (le mot de passe n'est jamais renvoyé : `passwordSet` dit s'il est enregistré ; un mot de passe vide le garde, `"clearPassword": true` le retire ; `"user": ""` retire l'utilisateur)
 | GET / POST | `/api/security` | Savoir si un mot de passe web est réglé / le régler (`{"password":"…"}`, vide = le retirer)
 | GET / POST | `/api/display` | Lire / changer l'écran
 | GET / POST | `/api/syslog` | Lire / changer syslog
@@ -69,8 +69,8 @@ Voir xref:commandes.adoc[].
 | POST | `/api/reboot` | Redémarrer la carte
 | GET | `/api/download/devices` | Télécharger `1W.json`
 | GET | `/api/download/remotes` | Télécharger `RemoteMap.json`
-| POST | `/api/upload/devices` | Restaurer `1W.json`
-| POST | `/api/upload/remotes` | Restaurer `RemoteMap.json`
+| POST | `/api/upload/devices` | Restaurer `1W.json` (objet JSON, 32 Ko au plus ; sinon `400` et rien n'est changé)
+| POST | `/api/upload/remotes` | Restaurer `RemoteMap.json` (mêmes vérifications)
 |===
 
 [#mode-configuration]
