@@ -8,7 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): addressReply() for 2W replies, toggleRxLed(), message on the screen when LittleFS is missing, comments translated, IRAM_ATTR removed from task code.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (key material on the serial port only), ESP-IDF messages kept with their level.
-// Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen (its pages start once the devices are loaded), one Home Assistant event per remote press, radio signal level in the MQTT frame, 1W button decoded in one place.
+// Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen (its pages start once the devices are loaded), one Home Assistant event per remote press, radio signal level in the MQTT frame, 1W button decoded in one place; own frames heard back are ignored; unknown devices, discovered devices and remote signal sent to Home Assistant.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -301,6 +301,9 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             sysTable->addObject(iohc->payload.packet.header.source, iohc->payload.packet.msg.p0x2b.backbone,
                                 iohc->payload.packet.msg.p0x2b.actuator, iohc->payload.packet.msg.p0x2b.manufacturer,
                                 iohc->payload.packet.msg.p0x2b.info);
+#if defined(MQTT)
+            publishDiscoveredDevices();  // haven-io: "Discovered devices" sensor in Home Assistant
+#endif
             break;
         }
         case iohcDevice::RECEIVED_DISCOVER_ACTUATOR_0x2C: {
@@ -583,7 +586,22 @@ static void handle1WLearning(IOHC::iohcPacket *iohc) {
     }
 }
 
+// haven-io: a frame whose sender is this board (its 2W address, or the 1W address it
+// uses for one of its blinds) is its own send heard back (echo, repeater): not another
+// device. Before, such frames created fake devices.
+static bool isOwnFrame(const IOHC::iohcPacket *iohc) {
+    IOHC::address gateway{};
+    IOHC::iohcDevice::gatewayAddress(gateway);
+    const IOHC::address &source = iohc->payload.packet.header.source;
+    if (memcmp(source, gateway, sizeof(gateway)) == 0) return true;
+    return remote1W && !remote1W->descriptionOf(bytesToHexString(source, sizeof(source))).empty();
+}
+
 bool msgRcvd(IOHC::iohcPacket *iohc) {
+    if (isOwnFrame(iohc)) {
+        logDebug("RX: own frame ignored (%s)", bytesToHexString(iohc->payload.packet.header.source, 3).c_str());
+        return false;
+    }
 #if defined(MQTT)
     publishRadioLogEvent(iohc, "RX");  // haven-io: frame received -> "RX" event
 #endif
@@ -594,13 +612,19 @@ bool msgRcvd(IOHC::iohcPacket *iohc) {
         const char *button = oneWayButtonName(iohc);
         char command[8];
         snprintf(command, sizeof(command), "cmd %02X", iohc->payload.packet.header.cmd);
-        const bool newPress = IOHC::recordHeard(iohc->payload.packet.header.source, iohc->rssi,
-                                                button ? button : command);
+        const IOHC::address &source = iohc->payload.packet.header.source;
+        const bool linkedRemote = remoteMap && remoteMap->find(source);
+        const std::string sourceHex = bytesToHexString(source, sizeof(source));
+        const auto discoveredList = sysTable->entries();  // copy
+        const bool discovered = std::any_of(discoveredList.begin(), discoveredList.end(),
+                                            [&](const auto &e) { return e.first == sourceHex; });
+        const bool known = linkedRemote || (cozyDevice2W && cozyDevice2W->isKnown(source)) || discovered;
+        const bool newPress = IOHC::recordHeard(source, iohc->rssi, button ? button : command, known);
 #if defined(MQTT)
-        // A linked remote's button, once per press: its event entity in Home Assistant.
-        if (newPress && button && strcmp(button, "unknown") != 0 && remoteMap &&
-            remoteMap->find(iohc->payload.packet.header.source)) {
-            publishRemoteEvent(bytesToHexString(iohc->payload.packet.header.source, 3), button);
+        // A linked remote's button, once per press: its event entity and signal level in Home Assistant.
+        if (newPress && linkedRemote) {
+            if (button && strcmp(button, "unknown") != 0) publishRemoteEvent(sourceHex, button);
+            if (iohc->rssi != 0) publishRemoteSignal(sourceHex, iohc->rssi);
         }
 #else
         (void) newPress;

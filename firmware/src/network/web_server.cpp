@@ -8,7 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf(), fallback defaults from user_config.h, commented-out include removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: main page opened by its .gz name (no false file system error).
-// Modified by sqidram (2026) for Haven-io: blind type, room and closing time in /api/devices.
+// Modified by sqidram (2026) for Haven-io: blind type, room and closing time in /api/devices; real time of the log messages.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -81,6 +81,7 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       logDoc["type"] = "log";
       logDoc["message"] = m.text;
       logDoc["level"] = logLevelName(m.level);
+      if (m.time) logDoc["time"] = static_cast<long long>(m.time);
       String logPayload;
       serializeJson(logDoc, logPayload);
       client->text(logPayload);
@@ -130,11 +131,12 @@ static void queueWsText(const String &payload) {
   }
 }
 
-void broadcastLog(LogLevel level, const String &msg) {
+void broadcastLog(LogLevel level, const String &msg, time_t time) {
   JsonDocument doc;
   doc["type"] = "log";
   doc["message"] = msg;
   doc["level"] = logLevelName(level);  // haven-io (audit, architecture): the page no longer guesses it
+  if (time) doc["time"] = static_cast<long long>(time);  // haven-io: real time (Unix seconds)
   String payload;
   serializeJson(doc, payload);
   queueWsText(payload);

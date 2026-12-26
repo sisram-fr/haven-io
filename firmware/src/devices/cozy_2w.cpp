@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2); setTemp sends tenths of a degree on 2 bytes and checks 7-28 (B1).
 // Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed(), size printed with %u.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
+// Modified by sqidram (2026) for Haven-io: isKnown() (unknown devices heard on the radio).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -212,6 +213,11 @@ namespace IOHC {
         if (it == devices.end()) return false;
         devices.erase(it, devices.end());
         return save();
+    }
+
+    bool iohcCozyDevice2W::isKnown(const address node) const {
+        return std::any_of(devices.begin(), devices.end(),
+                           [&](const device &d) { return !memcmp(d._node, node, sizeof(address)); });
     }
 
     void iohcCozyDevice2W::listDevices() const {

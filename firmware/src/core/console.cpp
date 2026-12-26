@@ -8,7 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): console in its own task (no longer in the esp_timer task); one entry point
 //   for the console and the web (Cmd::execute), one command at a time; cat, rm and editRemote check their arguments.
 // Modified by sqidram (2026) for Haven-io (audit): mqttUser / mqttPass without a value remove it (B7); mode4 variant (B4).
-// Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind); time1W takes an optional closing time.
+// Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind); time1W takes an optional closing time; scans refused over the radio send time limit.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -24,6 +24,7 @@
    See the License for the specific language governing permissions and
    limitations under the License.
  */
+#include "radio/tx_airtime.h"
 #include "core/file_system.h"
 #include "devices/remote_1w.h"
 #include "devices/cozy_2w.h"
@@ -319,6 +320,7 @@ void createCommands() {
     });
     // Other 2W
     Cmd::addHandler("discovery", "Send discovery on air", [](Tokens *cmd)-> void {
+        if (!IOHC::txAirtimeAllowsScan()) return;
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::discovery, nullptr);
     });
     Cmd::addHandler("discovered", "Show devices that answered a discovery", [](Tokens *cmd)-> void {
@@ -334,6 +336,7 @@ void createCommands() {
             logWarning("Usage: scanMode <address> (6 hex digits, e.g. scanMode 1a2b3c)");
             return;
         }
+        if (!IOHC::txAirtimeAllowsScan()) return;
         auto *other = IOHC::iohcOtherDevice2W::getInstance();
         memcpy(other->scanTarget, target, sizeof(IOHC::address));
         other->initializeValid();   // start from an empty result on every scan
@@ -437,6 +440,7 @@ void createCommands() {
     });
 #endif
     Cmd::addHandler("discover28", "Send a 0x28 discovery to all 2W devices", [](Tokens *cmd)-> void {
+        if (!IOHC::txAirtimeAllowsScan()) return;
         IOHC::iohcOtherDevice2W::getInstance()->cmd(IOHC::Other2WButton::discover28, nullptr);
     });
 }

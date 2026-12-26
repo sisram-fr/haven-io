@@ -2,7 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): discovery functions no longer take the blind key.
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings shared between tasks (getMqttSettings/setMqttSettings).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused MQTT_PREFIX_LEN removed.
-// Modified by sqidram (2026) for Haven-io: blind discovery with its class and room; physical remotes as Home Assistant devices with an event entity; closing time.
+// Modified by sqidram (2026) for Haven-io: blind discovery with its class and room; physical remotes as Home Assistant devices with an event entity; closing time; radio diagnostics (scan, discovered and unknown devices, send time, remote signal).
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
@@ -55,6 +55,10 @@ void publishBlindDiscovery(const BlindDiscovery &blind);  // cover, its buttons 
 void publishRemoteDiscovery(const std::string &id, const std::string &name);
 void removeRemoteDiscovery(const std::string &id);
 void publishRemoteEvent(const std::string &id, const char *button);
+void publishRemoteSignal(const std::string &id, int16_t rssiDbm);  // signal of its last press
+// haven-io: radio diagnostics of the gateway: "Scan 2W" button, discovered devices,
+// unknown devices heard, radio send time over the last hour.
+void publishDiscoveredDevices();
 void handleMqttConnect();
 void publishCoverState(const std::string &id, const char *state);
 void publishCoverPosition(const std::string &id, float position);

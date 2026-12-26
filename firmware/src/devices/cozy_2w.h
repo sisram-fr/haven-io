@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: no more hard-coded address (board: gatewayAddress; heaters: Cozy2W.json, added with new2W).
 // Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
+// Modified by sqidram (2026) for Haven-io: isKnown() (unknown devices heard on the radio).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -60,6 +61,7 @@ namespace IOHC {
         bool addDevice(const address node, const std::string &name);
         bool removeDevice(const address node);
         void listDevices() const;
+        bool isKnown(const address node) const;  // haven-io: in Cozy2W.json
 
         static void forgePacket(iohcPacket *packet, const std::vector<uint8_t> &vector);
 

@@ -1,9 +1,11 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit, architecture): one log API with a level.
+// Modified by sqidram (2026) for Haven-io: real time (NTP) of each message.
 #ifndef LOG_BUFFER_H
 #define LOG_BUFFER_H
 #include <Arduino.h>
 #include <vector>
+#include <ctime>
 
 // haven-io (audit, architecture): every message of the firmware goes through these functions
 // (before: Serial.printf, printf, ESP_LOGx and addLogMessage mixed, without a level).
@@ -27,7 +29,11 @@ const char *logLevelName(LogLevel level);
 struct LogEntry {
     LogLevel level;
     String text;
+    time_t time;  // haven-io: when it was written (NTP clock), 0 = clock not set yet
 };
+
+// haven-io: the real time once the clock is set by NTP, else 0.
+time_t logClockNow();
 std::vector<LogEntry> getLogMessages();
 
 #endif // LOG_BUFFER_H

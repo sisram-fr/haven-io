@@ -10,6 +10,7 @@
 // Modified by sqidram (2026) for Haven-io: entities named without the device name (no doubled names), config/diagnostic categories, state_class on the measurements, short state for the frame sensor.
 // Modified by sqidram (2026) for Haven-io: firmware "update" entity (replaces the latest version sensor and the update binary sensor).
 // Modified by sqidram (2026) for Haven-io: availability on every entity, everything published again when Home Assistant restarts (homeassistant/status), opening and closing times.
+// Modified by sqidram (2026) for Haven-io: radio diagnostics (Scan 2W button, discovered and unknown devices, radio send time), signal of each remote.
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -18,6 +19,10 @@
 #include "core/firmware_version.h"
 #include "devices/remote_1w.h"
 #include "devices/remote_map.h"
+#include "devices/heard_devices.h"
+#include "devices/system_table.h"
+#include "radio/tx_airtime.h"
+#include <esp_timer.h>
 #include "board_config.h"
 #include "protocol/iohc_packet.h"
 #include "protocol/iohc_crypto.h"
@@ -40,6 +45,11 @@ AsyncMqttClient mqttClient;
 static const char AVAILABILITY_TOPIC[] = MQTT_PREFIX "status";
 static const char FREE_MEM_TOPIC[] = MQTT_PREFIX "info/free_mem";
 static const char WIFI_STRENGTH_TOPIC[] = MQTT_PREFIX "info/wifi_rssi";
+// haven-io: radio diagnostics of the gateway.
+static const char SCAN_2W_TOPIC[] = MQTT_PREFIX "gateway/scan_2w";
+static const char DISCOVERED_TOPIC[] = MQTT_PREFIX "info/discovered";
+static const char UNKNOWN_DEVICES_TOPIC[] = MQTT_PREFIX "info/unknown_devices";
+static const char TX_AIRTIME_TOPIC[] = MQTT_PREFIX "info/tx_airtime";
 static const char IP_ADDRESS_TOPIC[] = MQTT_PREFIX "info/ip";
 static const char RADIO_LOG_TOPIC[] = MQTT_PREFIX "log";  // haven-io
 static const char VERSION_TOPIC[] = MQTT_PREFIX "info/version";
@@ -373,6 +383,7 @@ void publishBlindDiscovery(const BlindDiscovery &blind) {
 
 static std::string remoteHaId(const std::string &id) { return MQTT_ID_PREFIX "remote_" + id; }
 static std::string remoteEventTopic(const std::string &id) { return MQTT_PREFIX "remote/" + id + "/event"; }
+static std::string remoteSignalTopic(const std::string &id) { return MQTT_PREFIX "remote/" + id + "/rssi"; }
 
 void publishRemoteDiscovery(const std::string &id, const std::string &name) {
     JsonDocument doc;
@@ -382,7 +393,7 @@ void publishRemoteDiscovery(const std::string &id, const std::string &name) {
     doc["device_class"] = "button";
     JsonArray eventTypes = doc["event_types"].to<JsonArray>();
     for (const char *button : {"open", "close", "stop", "vent", "force"}) eventTypes.add(button);
-    doc["availability_topic"] = AVAILABILITY_TOPIC;
+    setAvailability(doc);
     JsonObject device = doc["device"].to<JsonObject>();
     device["identifiers"] = remoteHaId(id);
     device["name"] = name;
@@ -394,10 +405,146 @@ void publishRemoteDiscovery(const std::string &id, const std::string &name) {
     const size_t length = serializeJson(doc, payload);
     mqttClient.publish((mqttDiscoveryTopic() + "/event/" + remoteHaId(id) + "/config").c_str(),
                        0, true, payload.c_str(), length);
+
+    // Signal level of its last press: to place the antenna, or see a remote at the edge of range.
+    JsonDocument signal;
+    signal["name"] = "Signal";
+    signal["unique_id"] = remoteHaId(id) + "_rssi";
+    signal["state_topic"] = remoteSignalTopic(id);
+    signal["unit_of_measurement"] = "dBm";
+    signal["device_class"] = "signal_strength";
+    signal["state_class"] = "measurement";
+    signal["entity_category"] = "diagnostic";
+    setAvailability(signal);
+    signal["device"] = device;
+    payload.clear();
+    const size_t signalLength = serializeJson(signal, payload);
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" + remoteHaId(id) + "_rssi/config").c_str(),
+                       0, true, payload.c_str(), signalLength);
 }
 
 void removeRemoteDiscovery(const std::string &id) {
     mqttClient.publish((mqttDiscoveryTopic() + "/event/" + remoteHaId(id) + "/config").c_str(), 0, true, "", 0);
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" + remoteHaId(id) + "_rssi/config").c_str(), 0, true, "", 0);
+    mqttClient.publish(remoteSignalTopic(id).c_str(), 0, true, "", 0);
+}
+
+void publishRemoteSignal(const std::string &id, int16_t rssiDbm) {
+    if (!mqttClient.connected()) return;
+    mqttClient.publish(remoteSignalTopic(id).c_str(), 0, true, std::to_string(rssiDbm).c_str());
+}
+
+// ---- Radio diagnostics of the gateway ----
+
+// A gateway sensor whose state is "count" in a JSON message, the rest in its attributes.
+static void publishListSensorDiscovery(const char *key, const char *name, const char *topic, const char *icon) {
+    JsonDocument doc;
+    doc["name"] = name;
+    doc["unique_id"] = std::string(MQTT_ID_PREFIX) + key;
+    doc["state_topic"] = topic;
+    doc["json_attributes_topic"] = topic;
+    doc["value_template"] = "{{ value_json.count }}";
+    doc["state_class"] = "measurement";
+    doc["entity_category"] = "diagnostic";
+    doc["icon"] = icon;
+    setAvailability(doc);
+    doc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
+    std::string payload;
+    const size_t length = serializeJson(doc, payload);
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX + key + "/config").c_str(),
+                       0, true, payload.c_str(), length);
+}
+
+static void publishRadioDiagnosticsDiscovery() {
+    JsonDocument button;
+    button["name"] = "Scan 2W";
+    button["unique_id"] = MQTT_ID_PREFIX "scan_2w";
+    button["command_topic"] = SCAN_2W_TOPIC;
+    button["entity_category"] = "config";
+    button["icon"] = "mdi:radar";
+    setAvailability(button);
+    button["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
+    std::string payload;
+    size_t length = serializeJson(button, payload);
+    mqttClient.publish((mqttDiscoveryTopic() + "/button/" MQTT_ID_PREFIX "scan_2w/config").c_str(),
+                       0, true, payload.c_str(), length);
+
+    publishListSensorDiscovery("discovered", "Discovered devices", DISCOVERED_TOPIC, "mdi:access-point-network");
+    publishListSensorDiscovery("unknown_devices", "Unknown devices", UNKNOWN_DEVICES_TOPIC, "mdi:help-network");
+
+    JsonDocument airtime;
+    airtime["name"] = "Radio send time";
+    airtime["unique_id"] = MQTT_ID_PREFIX "tx_airtime";
+    airtime["state_topic"] = TX_AIRTIME_TOPIC;
+    airtime["json_attributes_topic"] = TX_AIRTIME_TOPIC;
+    airtime["value_template"] = "{{ value_json.percent }}";
+    airtime["unit_of_measurement"] = "%";
+    airtime["state_class"] = "measurement";
+    airtime["entity_category"] = "diagnostic";
+    airtime["icon"] = "mdi:timer-sand";
+    setAvailability(airtime);
+    airtime["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
+    payload.clear();
+    length = serializeJson(airtime, payload);
+    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "tx_airtime/config").c_str(),
+                       0, true, payload.c_str(), length);
+}
+
+static void publishJson(const char *topic, const JsonDocument &doc) {
+    std::string payload;
+    const size_t length = serializeJson(doc, payload);
+    mqttClient.publish(topic, 0, true, payload.c_str(), length);
+}
+
+void publishDiscoveredDevices() {
+    if (!mqttClient.connected()) return;
+    const auto list = IOHC::iohcSystemTable::getInstance()->entries();
+    JsonDocument doc;
+    doc["count"] = list.size();
+    JsonArray devices = doc["devices"].to<JsonArray>();
+    for (const auto &[address, description] : list) {
+        JsonObject d = devices.add<JsonObject>();
+        d["address"] = address;
+        d["description"] = description;
+    }
+    publishJson(DISCOVERED_TOPIC, doc);
+}
+
+// Devices heard on the radio that are neither a linked remote, nor a known 2W device, nor a
+// discovered one: other io-homecontrol devices, at home or at the neighbours'.
+static void publishUnknownDevices() {
+    const int64_t nowUs = esp_timer_get_time();
+    const time_t now = logClockNow();
+    JsonDocument doc;
+    JsonArray devices = doc["devices"].to<JsonArray>();
+    for (const auto &h : IOHC::getHeardDevices()) {
+        if (h.known) continue;
+        JsonObject d = devices.add<JsonObject>();
+        d["address"] = bytesToHexString(h.node, sizeof(h.node));
+        if (h.rssi != 0) d["rssi"] = h.rssi;
+        d["last"] = h.action;
+        const auto secondsAgo = static_cast<long>((nowUs - h.lastHeardUs) / 1000000LL);
+        d["seconds_ago"] = secondsAgo;
+        if (now) {
+            const time_t seen = now - secondsAgo;
+            struct tm t{};
+            localtime_r(&seen, &t);
+            char text[24];
+            strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S", &t);
+            d["last_seen"] = text;
+        }
+    }
+    doc["count"] = devices.size();
+    publishJson(UNKNOWN_DEVICES_TOPIC, doc);
+}
+
+static void publishTxAirtime() {
+    const uint32_t usedMs = IOHC::txAirtimeLastHourMs();
+    JsonDocument doc;
+    doc["percent"] = static_cast<float>(usedMs) / 36000.0f;  // share of the last hour (3 600 000 ms)
+    doc["used_ms"] = usedMs;
+    doc["limit_percent"] = TX_AIRTIME_LIMIT_PERCENT;
+    publishJson(TX_AIRTIME_TOPIC, doc);
 }
 
 void publishRemoteEvent(const std::string &id, const char *button) {
@@ -536,6 +683,7 @@ static void handleMqttConnectImpl() {
     publishIohcFrameDiscovery();
     publishRadioLogDiscovery();
     publishVersionDiscovery();
+    publishRadioDiagnosticsDiscovery();
     const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
     for (const auto &r : remotes) {
         std::string id = bytesToHexString(r.node, sizeof(r.node));
@@ -558,6 +706,9 @@ static void handleMqttConnectImpl() {
     publishWifiStrength();
     publishIpAddress();
     publishVersionInfo();
+    publishDiscoveredDevices();
+    publishUnknownDevices();
+    publishTxAirtime();
 }
 
 // MQTT task only: starts a connection with the active settings.
@@ -601,6 +752,7 @@ void onMqttConnect(bool sessionPresent) {
     mqttClient.subscribe(MQTT_PREFIX "+/travel_time/set", 0);
     mqttClient.subscribe(MQTT_PREFIX "+/travel_time_down/set", 0);
     mqttClient.subscribe(homeAssistantStatusTopic().c_str(), 0);
+    mqttClient.subscribe(SCAN_2W_TOPIC, 0);
 
 
     // Important: discovery/subscribes/heartbeat now go through the worker task
@@ -653,6 +805,8 @@ static void mqttSchedulerTask(void*) {
                 publishHeartbeat();
                 publishFreeMem();
                 publishWifiStrength();
+                publishUnknownDevices();
+                publishTxAirtime();
             }
         }
     }
@@ -669,6 +823,9 @@ static void publishIohcFrameDiscovery() {
     configDoc["value_template"] = "{{ value_json.action | default(value_json.cmd) }}";
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:radio";
+    // haven-io: a state change on every frame fills the Home Assistant database, and the
+    // "IOHC Radio Log" event entity gives the same: enabled by hand when needed.
+    configDoc["enabled_by_default"] = false;
     setAvailability(configDoc);
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
@@ -804,6 +961,12 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
     // the entities and states again. Not a command: nothing to clear.
     if (topicStr == homeAssistantStatusTopic()) {
         if (payloadStr == "online") handleMqttConnect();
+        return;
+    }
+    // "Scan 2W" button: same command as the console (refused over the radio send time limit).
+    if (topicStr == SCAN_2W_TOPIC) {
+        Tokens command{"discovery"};
+        Cmd::execute(command);
         return;
     }
 

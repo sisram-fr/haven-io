@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io: JSON read errors checked.
 // Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
+// Modified by sqidram (2026) for Haven-io: table behind a lock, copy for Home Assistant (entries).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -37,6 +38,7 @@ namespace IOHC {
 
     bool iohcSystemTable::addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags) {
         const std::string key = bytesToHexString(node, 3);
+        std::lock_guard<std::recursive_mutex> lock(_mutex);
         auto *obj = new iohcObject(node, backbone, actuator, manufacturer, flags);
         auto it = _objects.find(key);
         const bool inserted = it == _objects.end();
@@ -96,7 +98,15 @@ namespace IOHC {
         return true;
     }
 
+    std::vector<std::pair<std::string, std::string>> iohcSystemTable::entries() const {
+        std::lock_guard<std::recursive_mutex> lock(_mutex);
+        std::vector<std::pair<std::string, std::string>> list;
+        for (const auto &[key, obj] : _objects) list.emplace_back(key, obj->describe());
+        return list;
+    }
+
     void iohcSystemTable::dump() const {
+        std::lock_guard<std::recursive_mutex> lock(_mutex);
         if (_objects.empty()) {
             logInfo("No device discovered yet (only 2W devices answer a discovery)");
             return;

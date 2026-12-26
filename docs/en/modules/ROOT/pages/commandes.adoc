@@ -117,7 +117,7 @@ Results are shown in the *Log*.
 | `setPresence <on\|off> [address]` | Presence
 | `setWindow <open\|close> [address]` | Window open / closed
 | `midnight [address]`, `associate [address]` | Synchronise paired devices
-| `discovery`, `discover28` | Send a radio discovery (only 2W devices answer)
+| `discovery`, `discover28` | Send a radio discovery (only 2W devices answer). Refused, like `scanMode`, when the radio already sent more than the limit in the last hour (see `TX_AIRTIME_LIMIT_PERCENT`)
 | `discovered` | Show the devices that answered a discovery
 | `getName <address>` | Read a device's name
 | `scanMode <address>`, `scanDump` | Test which commands a 2W device accepts, then show the result

@@ -18,6 +18,8 @@ To turn an option off, comment out its line by adding `//` in front.
 | `#define WEBSERVER` | Turns on the web interface.
 | `#define SYSLOG` | Turns on sending logs to a syslog server.
 | `#define REQUIRE_MINIMUM_WPA2_PSK` | Refuses Wi-Fi less secure than WPA2. Comment it out to allow WEP/WPA1 (not recommended).
+| `#define TX_AIRTIME_LIMIT_PERCENT 1` | Share of each hour the radio may send (868 MHz duty cycle). Above it, scans are refused; commands to the blinds always go.
+| `#define DEFAULT_COVER_CLASS "shutter"` | Home Assistant type of a blind until it is set in its settings.
 |===
 
 Default values, which can be changed later in the web interface:

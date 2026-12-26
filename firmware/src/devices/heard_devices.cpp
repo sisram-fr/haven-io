@@ -17,7 +17,7 @@ namespace IOHC {
         std::vector<HeardDevice> s_devices;
     }
 
-    bool recordHeard(const address node, int16_t rssi, const std::string &action) {
+    bool recordHeard(const address node, int16_t rssi, const std::string &action, bool known) {
         std::lock_guard<std::mutex> lock(s_mutex);
         const int64_t now = esp_timer_get_time();
         auto it = std::find_if(s_devices.begin(), s_devices.end(), [&](const HeardDevice &d) {
@@ -37,6 +37,7 @@ namespace IOHC {
         if (rssi != 0) it->rssi = rssi;  // keep the last measured level
         it->lastHeardUs = now;
         it->action = action;
+        it->known = known;
         return newPress;
     }
 

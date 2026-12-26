@@ -40,12 +40,14 @@ export function AppProvider({ children }) {
   const errText = useCallback((e) => (e && e.message === "unreachable" ? t("err.unreachable") : (e && e.message) || "?"), [t]);
 
   // Some actions arrive twice (API answer + WebSocket): the repeat within 2 s is ignored.
-  const log = useCallback((text, level = "info") => {
+  // boardTime: when the board wrote it (Unix seconds, NTP clock); without it, the time it arrives.
+  const log = useCallback((text, level = "info", boardTime) => {
     if (!text) return;
     const now = Date.now();
-    if (text === lastLog.current.text && now - lastLog.current.at < 2000) return;
-    lastLog.current = { text, at: now };
-    setLogs((list) => [...list.slice(-299), { id: nextId++, time: new Date(now), text, level }]);
+    const at = boardTime ? boardTime * 1000 : now;
+    if (text === lastLog.current.text && Math.abs(at - lastLog.current.at) < 2000) return;
+    lastLog.current = { text, at };
+    setLogs((list) => [...list.slice(-299), { id: nextId++, time: new Date(at), text, level }]);
   }, []);
 
   const toast = useCallback((text, isError = false, ms = 6000) => {
@@ -94,7 +96,7 @@ export function AppProvider({ children }) {
   // Live messages from the board (/ws): log, blind positions, last address.
   const onMessage = useRef();
   onMessage.current = (m) => {
-    if (m.type === "log") log(m.message, LEVELS.includes(m.level) ? m.level : "info");
+    if (m.type === "log") log(m.message, LEVELS.includes(m.level) ? m.level : "info", m.time);
     else if (m.type === "position") setDevices((ds) => ds.map((d) => (d.id === m.id ? { ...d, position: m.position } : d)));
     else if (m.type === "init") refreshDevices();
     else if (m.type === "lastaddr") setLastAddr(m.address || "");

@@ -35,6 +35,9 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home Assistant: the gateway card shows the board model, the MAC address and a link to the web interface.
 - Separate opening and closing times for each blind (web interface, `time1W <blind> <opening> [closing]`, *Opening time* / *Closing time* numbers in Home Assistant, `travel_time_down` in `1W.json`): a more accurate position for blinds that go down faster than up. Old files keep one time for both ways.
 - Home Assistant restart: the board listens to `homeassistant/status` and publishes all its entities and states again when Home Assistant comes back online.
+- Home Assistant radio diagnostics on the gateway: *Scan 2W* button (2W discovery) with a *Discovered devices* sensor, *Unknown devices* sensor (io-homecontrol devices heard that are not known: address, signal, last button, when), *Radio send time* sensor (share of the last hour), and a *Signal* sensor (dBm) on each linked remote.
+- Radio send time counted over the last hour: `discovery`, `discover28` and `scanMode` are refused above `TX_AIRTIME_LIMIT_PERCENT` (1 %, 868 MHz duty cycle); commands to the blinds always go.
+- Log: each line keeps the real time it was written (NTP clock), shown on the *Log* page (before: the time the page received it, wrong for the lines kept from before).
 
 ### Changed
 - Project reorganised: `firmware/` (code sorted by theme), `web/`, `docs/`; `platformio.ini` at the root, to open the project directly in VS Code or CLion.
@@ -60,6 +63,8 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home Assistant: no more doubled names ("Volet Salon Volet Salon"): the cover has no name of its own (`null`) and the other entities of a blind are named "Pair", "Add", "Remove", "Travel time"; the buttons and the travel time are in the *Configuration* section, the radio log and frame sensor in *Diagnostic*; the Wi-Fi signal and free memory keep long-term statistics (`state_class`); the frame sensor state is the button or command only (a state is limited to 255 characters). The entity IDs do not change.
 - Home Assistant no longer warns at every start about the Wi-Fi signal sensor: its discovery now declares the `dBm` unit.
 - Home Assistant: the *Remove* (unpair) button of a blind is disabled by default for new blinds, so it is not pressed by mistake.
+- Home Assistant: the *IOHC Frame* sensor is disabled by default for new installations (it changed on every frame and repeats the *IOHC Radio Log* event entity).
+- Frames sent by the board itself and heard back (its 2W address or the 1W address of one of its blinds) are ignored: they no longer show up as other devices.
 - Home Assistant kept the old travel time after a change from the web interface or the console: it is now published again.
 - Home Assistant: the buttons, travel times and gateway sensors (frame, IP, Wi-Fi, memory) now become unavailable when the board is gone, like the blinds (before: they kept their last value).
 - Backup restored on a new board: the command counter of each blind is moved 16 steps forward, in case the backup is older than the last command the blind received.

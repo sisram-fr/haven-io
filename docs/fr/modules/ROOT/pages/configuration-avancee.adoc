@@ -18,6 +18,8 @@ Pour désactiver une option, mettez sa ligne en commentaire en ajoutant `//` dev
 | `#define WEBSERVER` | Active l'interface web.
 | `#define SYSLOG` | Active l'envoi des journaux vers un serveur syslog.
 | `#define REQUIRE_MINIMUM_WPA2_PSK` | Refuse les Wi-Fi moins sûrs que WPA2. Mettez en commentaire pour autoriser WEP/WPA1 (déconseillé).
+| `#define TX_AIRTIME_LIMIT_PERCENT 1` | Part de chaque heure pendant laquelle la radio peut émettre (limite de la bande 868 MHz). Au-delà, les scans sont refusés ; les ordres aux volets passent toujours.
+| `#define DEFAULT_COVER_CLASS "shutter"` | Type Home Assistant d'un volet tant qu'il n'est pas choisi dans ses réglages.
 |===
 
 Valeurs par défaut, modifiables ensuite dans l'interface web :

@@ -48,6 +48,7 @@ The *Room* of the blind settings is suggested to Home Assistant when it creates 
 
 Each remote linked in the web interface (see xref:telecommandes.adoc[]) also becomes a *device*, with a *Button* event entity: `open`, `close`, `stop`, `vent` or `force`, once per press.
 Use it to trigger any automation from a physical remote, for example "when the living room remote closes, turn off the lights".
+Its *Signal* sensor (*Diagnostic* section) gives the signal level of the last press, in dBm: handy to place the board's antenna, or to spot a remote at the edge of range.
 
 The entities of a blind are named without the blind's name (Home Assistant adds it in front): "Volet Salon Pair", not "Volet Salon Volet Salon pair".
 
@@ -58,7 +59,14 @@ It also has an *event* entity "IOHC Radio Log": every radio frame received or se
 Handy to check that a remote press is heard, or to trigger an automation.
 The same information is published on the MQTT topic `havenio/log`.
 The *IOHC Frame* sensor shows the last button pressed (`close`…) or the command number; the whole frame is in its attributes, with `rssi`: the signal level of a received frame, in dBm (see xref:ecran.adoc#_reading_the_radio_signal[reading the radio signal]).
-These two entities, the IP address, the Wi-Fi signal, the free memory and the firmware version are in the *Diagnostic* section of the device. The Wi-Fi signal and the free memory keep long-term statistics (graphs).
+It changes on every frame and gives the same information as "IOHC Radio Log": it is *disabled by default*, to keep the Home Assistant database small. Enable it in the entity settings if you need it.
+
+Radio diagnostics of the gateway:
+
+* *Scan 2W* button: sends a radio discovery; the 2W devices that answer appear in the *Discovered devices* sensor (their number; the address and description of each are in its attributes).
+* *Unknown devices* sensor: the io-homecontrol devices heard that are neither a linked remote nor a known 2W device, at home or at the neighbours' (number; address, signal, last button and when, in its attributes). Frames sent by the board itself are ignored.
+* *Radio send time* sensor: the share of the last hour during which the board sent, in %. The 868 MHz band allows only a small share (1 %, `TX_AIRTIME_LIMIT_PERCENT` in `user_config.h`): above it, scans are refused. Commands to the blinds always go.
+These entities, the IP address, the Wi-Fi signal, the free memory and the firmware version are in the *Diagnostic* section of the device. The Wi-Fi signal and the free memory keep long-term statistics (graphs).
 
 If the board turns off, crashes or loses the network, all its entities (blinds, buttons, sensors) become *unavailable* in Home Assistant, instead of showing a wrong state: the MQTT server announces it for the board ("last will" message `offline` on `havenio/status`).
 
@@ -118,6 +126,11 @@ In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
 | `havenio/info/version` | from the board | Installed firmware version (for example `0.1.0`)
 | `havenio/info/version/update` | from the board | JSON of the *Firmware* update entity: `installed_version`, `latest_version`, `release_url`, and `release_summary` when the check failed
 | `havenio/remote/<id>/event` | from the board | A linked remote's button: `{"event_type":"close"}` (`open`, `close`, `stop`, `vent`, `force`)
+| `havenio/remote/<id>/rssi` | from the board | Signal level of the remote's last press, in dBm
+| `havenio/gateway/scan_2w` | to the board | Any message: starts a 2W discovery (*Scan 2W* button)
+| `havenio/info/discovered` | from the board | `{"count":1,"devices":[{"address":"…","description":"…"}]}`
+| `havenio/info/unknown_devices` | from the board | `{"count":1,"devices":[{"address":"…","rssi":-80,"last":"close","seconds_ago":12,"last_seen":"…"}]}`
+| `havenio/info/tx_airtime` | from the board | `{"percent":0.05,"used_ms":18000,"limit_percent":1}`
 |===
 
 NOTE: The start of the topics (`havenio`) and of the Home Assistant IDs (`havenio_`) is set in `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choose it *before* the first installation: changing it later creates new entities in Home Assistant.

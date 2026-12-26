@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
+// Modified by sqidram (2026) for Haven-io: table behind a lock, copy for Home Assistant (entries).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -21,7 +22,10 @@
 #define IOHC_SYSTEMTABLE_H
 
 #include <map>
+#include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 #include "devices/iohc_object.h"
 
 #define IOHC_SYS_TABLE  "/sysTable.json"
@@ -40,6 +44,8 @@ namespace IOHC {
 
             bool addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags);
             void dump() const;   // to the Log
+            // haven-io: copy of the table, (address, readable line) pairs, for Home Assistant.
+            std::vector<std::pair<std::string, std::string>> entries() const;
 
         private:
             iohcSystemTable();
@@ -48,6 +54,8 @@ namespace IOHC {
             void clear();
 
             Objects _objects;
+            // haven-io: the radio task adds, the MQTT task and the console read.
+            mutable std::recursive_mutex _mutex;
     };
 }
 #endif

@@ -61,6 +61,7 @@ This page (called *Help* in older versions) shows live what the board does: orde
 
 * The *All / Info / Warnings / Errors* buttons filter the messages, using the level given by the board.
 * The answers of the commands typed in the console appear here too (for example `Usage: cat <file>`). Long lists (`help`, `list1W`, `cat`, `dump`) are only shown in the serial monitor.
+* Each line shows the time the board wrote it (clock set from the Internet, see *Network*); right after a start, before the clock is set, the time the page received it.
 * The eraser clears the view (not the board's log).
 * *Last received address* shows the radio address of the last message received, with a button to copy it.
 Handy to find the ID of a remote.

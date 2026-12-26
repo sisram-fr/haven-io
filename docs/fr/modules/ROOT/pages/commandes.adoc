@@ -117,7 +117,7 @@ Les résultats s'affichent dans le *Journal*.
 | `setPresence <on\|off> [adresse]` | Présence
 | `setWindow <open\|close> [adresse]` | Fenêtre ouverte / fermée
 | `midnight [adresse]`, `associate [adresse]` | Synchroniser les appareils appairés
-| `discovery`, `discover28` | Envoyer une découverte radio (seuls les appareils 2W répondent)
+| `discovery`, `discover28` | Envoyer une découverte radio (seuls les appareils 2W répondent). Refusé, comme `scanMode`, si la carte a déjà émis plus que la limite dans la dernière heure (voir `TX_AIRTIME_LIMIT_PERCENT`)
 | `discovered` | Afficher les appareils qui ont répondu à une découverte
 | `getName <adresse>` | Lire le nom d'un appareil
 | `scanMode <adresse>`, `scanDump` | Tester quelles commandes un appareil 2W accepte, puis afficher le résultat

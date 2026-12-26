@@ -2,7 +2,7 @@
 // Run:  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate,
-// MQTT topic parsing, firmware version comparison, battery level.
+// MQTT topic parsing, firmware version comparison, battery level, radio send time.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
@@ -19,6 +19,7 @@
 #include "../../src/network/mqtt_topic.cpp"
 #include "../../src/core/firmware_version.h"
 #include "../../src/core/battery.h"
+#include "../../src/radio/tx_airtime.h"
 
 // The log functions of the firmware (core/log_buffer.cpp needs the board): messages ignored.
 void logDebug(const char *, ...) {}
@@ -169,6 +170,14 @@ void test_blind_closes_with_its_own_time() {
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 75.0f, p.getPosition());
 }
 
+// --- Radio send time (duty cycle) ---
+void test_frame_airtime() {
+    // 40 preamble bytes + 2 sync + 1 length + 16 frame + 2 CRC = 61 bytes = 488 bits at 38 400 bit/s.
+    TEST_ASSERT_EQUAL_UINT32(12708, IOHC::frameAirtimeUs(40, 16));
+    // Long preamble of the first frame: (1920 + 21) bytes, about 0.4 s.
+    TEST_ASSERT_EQUAL_UINT32(404375, IOHC::frameAirtimeUs(1920, 16));
+}
+
 void test_blind_without_travel_time_does_not_move() {
     IOHC::BlindPosition p(0);
     p.startOpening();
@@ -251,5 +260,6 @@ int main(int, char **) {
     RUN_TEST(test_battery_percent);
     RUN_TEST(test_dev_version_detected);
     RUN_TEST(test_newer_version);
+    RUN_TEST(test_frame_airtime);
     return UNITY_END();
 }

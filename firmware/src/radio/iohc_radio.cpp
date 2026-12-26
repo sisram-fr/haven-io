@@ -11,6 +11,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
 // Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at PayloadReady).
+// Modified by sqidram (2026) for Haven-io: time on air of each frame sent counted (duty cycle).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -35,6 +36,7 @@
 #include "radio/iohc_radio.h"
 #include <utility>
 #include "core/log_buffer.h"
+#include "radio/tx_airtime.h"
 #define LONG_PREAMBLE_MS 1920
 #define SHORT_PREAMBLE_MS 40
 static constexpr uint8_t RADIO_FIFO_SIZE = 64;  // SX1276 FIFO size in FSK mode (bytes)
@@ -281,6 +283,7 @@ void iohcRadio::startQueuedSend() {
     Radio::writeBytes(REG_FIFO, packet->payload.buffer, packet->buffer_length);
     Radio::setTx();
     txStartedAtUs = esp_timer_get_time();
+    recordTxAirtime(frameAirtimeUs(LONG_PREAMBLE_MS, packet->buffer_length));  // haven-io: duty cycle
 
     ets_printf("TX: Sent first packet (%d repeats) at %llu us\n", packet->repeat, esp_timer_get_time());
 
@@ -373,6 +376,7 @@ void iohcRadio::onTxTicker(void *arg) {
     Radio::writeBytes(REG_FIFO, packet->payload.buffer, packet->buffer_length);
     Radio::setTx();
     radio->txStartedAtUs = esp_timer_get_time();
+    recordTxAirtime(frameAirtimeUs(SHORT_PREAMBLE_MS, packet->buffer_length));  // haven-io: duty cycle
 
     ets_printf("TX: Sent packet %d/%d at %llu us\n",
                radio->txCounter + 1,
