@@ -44,7 +44,7 @@ Changes not yet committed are taken into account.
 | `en/`, `fr/` | One language per folder. The Antora "version" is used as a language switcher; English is the main version (`fr` is marked `prerelease`).
 | `fr/modules/ROOT/nav.adoc` | The left menu (same for `en/`).
 | `fr/modules/ROOT/pages/` | The pages (same for `en/`).
-| `supplemental-ui/` | The theme: colours (`css/sqidram.css`), header, footer, font, Mermaid.
+| `supplemental-ui/` | The theme: colours (`css/sqidram.css`, light and dark), header with the theme button, footer, font, Mermaid.
 |===
 
 == Writing a page

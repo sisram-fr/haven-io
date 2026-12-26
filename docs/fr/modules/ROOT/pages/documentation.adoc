@@ -44,7 +44,7 @@ Les modifications pas encore enregistrées dans un commit sont prises en compte.
 | `en/`, `fr/` | Une langue par dossier. La « version » Antora sert de sélecteur de langue ; l'anglais est la version principale (`fr` est marqué `prerelease`).
 | `fr/modules/ROOT/nav.adoc` | Le menu de gauche (idem pour `en/`).
 | `fr/modules/ROOT/pages/` | Les pages (idem pour `en/`).
-| `supplemental-ui/` | Le thème : couleurs (`css/sqidram.css`), bandeau, pied de page, police, Mermaid.
+| `supplemental-ui/` | Le thème : couleurs (`css/sqidram.css`, clair et sombre), bandeau avec le bouton de thème, pied de page, police, Mermaid.
 |===
 
 == Écrire une page

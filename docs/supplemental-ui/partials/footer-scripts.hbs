@@ -13,28 +13,52 @@
       block.querySelector('.content').replaceWith(div);
       block.classList.add('diagram');
     });
-    window.mermaid.initialize({
-      startOnLoad: false,
-      theme: 'base',
-      securityLevel: 'strict',
-      fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
-      themeVariables: {
+    var light = {
+      primaryColor: '#E0F2FE', primaryBorderColor: '#0084CB', primaryTextColor: '#0F172A',
+      secondaryColor: '#EEF2FF', secondaryBorderColor: '#818CF8',
+      tertiaryColor: '#F8FAFC', tertiaryBorderColor: '#CBD5E1',
+      lineColor: '#64748B', textColor: '#0F172A',
+      clusterBkg: '#F8FAFC', clusterBorder: '#CBD5E1', edgeLabelBackground: '#FFFFFF',
+      actorBkg: '#0F172A', actorTextColor: '#FFFFFF', actorBorder: '#0F172A', actorLineColor: '#94A3B8',
+      signalColor: '#334155', signalTextColor: '#0F172A',
+      noteBkgColor: '#E0F2FE', noteBorderColor: '#38BDF8',
+      activationBkgColor: '#BAE6FD', sequenceNumberColor: '#FFFFFF'
+    };
+    var dark = {
+      primaryColor: '#0C4A6E', primaryBorderColor: '#38BDF8', primaryTextColor: '#F1F5F9',
+      secondaryColor: '#312E81', secondaryBorderColor: '#818CF8',
+      tertiaryColor: '#1E293B', tertiaryBorderColor: '#475569',
+      lineColor: '#94A3B8', textColor: '#E2E8F0',
+      clusterBkg: '#1E293B', clusterBorder: '#475569', edgeLabelBackground: '#0F172A',
+      actorBkg: '#0284C7', actorTextColor: '#FFFFFF', actorBorder: '#38BDF8', actorLineColor: '#64748B',
+      signalColor: '#CBD5E1', signalTextColor: '#E2E8F0',
+      noteBkgColor: '#0C4A6E', noteBorderColor: '#38BDF8',
+      activationBkgColor: '#075985', sequenceNumberColor: '#0F172A'
+    };
+    var diagrams = document.querySelectorAll('.doc .listingblock.diagram .mermaid');
+    diagrams.forEach(function (d) { d.setAttribute('data-source', d.textContent); });
+    // Draws (again) the diagrams with the colours of the current theme.
+    window.havenDrawDiagrams = function () {
+      var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var vars = isDark ? dark : light;
+      vars.fontFamily = '"Plus Jakarta Sans", system-ui, sans-serif';
+      vars.fontSize = '14px';
+      diagrams.forEach(function (d) {
+        d.removeAttribute('data-processed');
+        d.textContent = d.getAttribute('data-source');
+      });
+      window.mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        securityLevel: 'strict',
         fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
-        fontSize: '14px',
-        primaryColor: '#E0F2FE', primaryBorderColor: '#0084CB', primaryTextColor: '#0F172A',
-        secondaryColor: '#EEF2FF', secondaryBorderColor: '#818CF8',
-        tertiaryColor: '#F8FAFC', tertiaryBorderColor: '#CBD5E1',
-        lineColor: '#64748B', textColor: '#0F172A',
-        clusterBkg: '#F8FAFC', clusterBorder: '#CBD5E1', edgeLabelBackground: '#FFFFFF',
-        actorBkg: '#0F172A', actorTextColor: '#FFFFFF', actorBorder: '#0F172A', actorLineColor: '#94A3B8',
-        signalColor: '#334155', signalTextColor: '#0F172A',
-        noteBkgColor: '#E0F2FE', noteBorderColor: '#38BDF8',
-        activationBkgColor: '#BAE6FD', sequenceNumberColor: '#FFFFFF'
-      },
-      flowchart: { curve: 'basis', padding: 12 },
-      sequence: { mirrorActors: false }
-    });
-    window.mermaid.run({ querySelector: '.doc .listingblock.diagram .mermaid' });
+        themeVariables: vars,
+        flowchart: { curve: 'basis', padding: 12 },
+        sequence: { mirrorActors: false }
+      });
+      window.mermaid.run({ querySelector: '.doc .listingblock.diagram .mermaid' });
+    };
+    window.havenDrawDiagrams();
 
     // Click on a diagram: full-screen copy; click or Esc to close
     document.addEventListener('click', function (e) {
@@ -50,6 +74,19 @@
     document.addEventListener('keydown', function (e) {
       var open = document.querySelector('.mermaid-zoom');
       if (open && e.key === 'Escape') open.remove();
+    });
+  })();
+</script>
+<script>
+  // Theme button (header): switches light / dark and remembers the choice.
+  (function () {
+    var button = document.getElementById('theme-toggle');
+    if (!button) return;
+    button.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      if (window.havenDrawDiagrams) window.havenDrawDiagrams();
     });
   })();
 </script>

@@ -21,6 +21,7 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home-made Wi-Fi setup portal (`haven-io-setup` network), instead of WiFiManager.
 - Unit tests, run without a board (encryption, 1W signature, blind position).
 - Full documentation in English and French (Antora); English is the default language.
+- Documentation site: light and dark themes, with a sun / moon button in the header; the system setting is used until the visitor chooses, and the choice is remembered. Diagrams are drawn again in the colours of the theme.
 - Short README in 5 languages (English, French, German, Dutch, Italian): description, requirements, how to contribute; it links to the documentation on GitHub Pages.
 - Fake board server to test the interface without hardware (`npm run mock` in `web/`).
 - Automatic checks (GitHub Actions) on every push: lint (ESLint for the web, cppcheck for the C++), unit tests, web interface, 3 boards and documentation.
