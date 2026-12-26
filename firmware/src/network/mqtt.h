@@ -2,7 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): discovery functions no longer take the blind key.
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings shared between tasks (getMqttSettings/setMqttSettings).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused MQTT_PREFIX_LEN removed.
-// Modified by sqidram (2026) for Haven-io: blind discovery with its class and room; physical remotes as Home Assistant devices with an event entity.
+// Modified by sqidram (2026) for Haven-io: blind discovery with its class and room; physical remotes as Home Assistant devices with an event entity; closing time.
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
@@ -46,7 +46,8 @@ struct BlindDiscovery {
     std::string name;
     std::string deviceClass;  // cover class: shutter, blind, window...
     std::string area;         // room, "" = none
-    uint32_t travelTime;
+    uint32_t travelTime;      // seconds to open
+    uint32_t travelTimeDown;  // seconds to close
 };
 void publishBlindDiscovery(const BlindDiscovery &blind);  // cover, its buttons and travel time
 // haven-io: a physical remote linked in RemoteMap.json is a device with an event entity

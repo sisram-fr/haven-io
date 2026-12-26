@@ -49,6 +49,8 @@ export default {
   "deviceEdit.name": "Name",
   "deviceEdit.travel": "Full opening time (seconds)",
   "deviceEdit.travelHint": "Used to estimate the position while moving.",
+  "deviceEdit.travelDown": "Full closing time (seconds)",
+  "deviceEdit.travelDownHint": "Often shorter than the opening: measure it with a stopwatch.",
   "deviceEdit.repeat": "Repeat the command if the blind does not react",
   "deviceEdit.type": "Type",
   "deviceEdit.typeHint": "How Home Assistant shows it (icon, voice commands).",

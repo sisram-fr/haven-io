@@ -8,7 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf(), fallback defaults from user_config.h, commented-out include removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: main page opened by its .gz name (no false file system error).
-// Modified by sqidram (2026) for Haven-io: blind type and room in /api/devices.
+// Modified by sqidram (2026) for Haven-io: blind type, room and closing time in /api/devices.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -280,6 +280,7 @@ void handleApiDevices(AsyncWebServerRequest *request, JsonArray &root) {
     deviceObj["description"] = r.description.c_str();
     deviceObj["position"] = r.positionTracker.getPosition();
     deviceObj["travel_time"] = r.travelTime;
+    deviceObj["travel_time_down"] = r.travelTimeDown;  // haven-io: closing time
     deviceObj["paired"] = r.paired;
     deviceObj["active"] = r.paired;  // haven-io: read by the interface ("Active" checkbox)
     deviceObj["repeatOnNoResponse"] = r.repeatOnNoResponse;

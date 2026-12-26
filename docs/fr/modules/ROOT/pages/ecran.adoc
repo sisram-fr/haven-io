@@ -32,7 +32,7 @@ Les pages changent toutes les *5 secondes*, dans cet ordre :
 | Chaque télécommande ou appareil entendu par radio, avec le niveau de sa dernière trame (en dBm) et depuis quand (`12s`, `5m`, `3h`, `2d`).
 
 | Une page par volet
-| Adresse, position, temps de course et télécommandes liées.
+| Adresse, position, temps d'ouverture et de fermeture (Up/down) et télécommandes liées.
 
 | Une page par télécommande
 | Adresse, signal radio, dernier bouton appuyé et quand, et volets liés.

@@ -80,7 +80,10 @@ One object per blind. The key is the board's radio address for this blind.
 | `sequence` | Counter that goes up with each command sent
 | `description` | Short identifier, used in xref:commandes.adoc[commands]
 | `name` | Displayed name (web interface, Home Assistant). Default: the description.
-| `travel_time` | Travel time in seconds. Default: `10`.
+| `travel_time` | Opening time in seconds. Default: `10`.
+| `travel_time_down` | Closing time in seconds. Default: same as `travel_time`.
+| `device_class` | Home Assistant type: `shutter` (default), `blind`, `shade`, `awning`, `curtain`, `window`, `garage`, `gate`, `door`, `damper`.
+| `area` | Room suggested to Home Assistant. Optional.
 | `paired` | `true` if the blind is paired. Default: `false`.
 | `repeatOnNoResponse` | `true` to repeat the command if the blind does not respond
 |===

@@ -36,7 +36,8 @@ Le bouton *crayon* ouvre les réglages du volet :
 | Élément | Rôle
 
 | Nom | Le nom affiché dans l'interface et dans Home Assistant.
-| Durée d'une ouverture complète | Le *temps de course* en secondes. Sert à estimer la position. Voir xref:appairage-volets.adoc#temps-de-course[Régler le temps de course].
+| Durée d'une ouverture complète | Le *temps de course* en secondes, de fermé à ouvert. Sert à estimer la position. Voir xref:appairage-volets.adoc#temps-de-course[Régler le temps de course].
+| Durée d'une fermeture complète | La même chose, d'ouvert à fermé (souvent plus courte).
 | Type | Ce qu'est le volet (volet roulant, store, fenêtre, store banne…), pour Home Assistant : icône et commandes vocales. Par défaut : volet roulant.
 | Pièce | Proposée à Home Assistant quand il crée le volet. Facultative.
 | Répéter la commande si le volet ne réagit pas | Renvoie l'ordre si le volet ne semble pas avoir réagi.
@@ -106,7 +107,7 @@ Il faudra alors attendre le réseau de secours `{setup-ap}`, ou réinstaller la 
 * *Mise à jour* : envoyer un nouveau firmware ou un nouveau système de fichiers.
 Sur les cartes LilyGo, un message rappelle que le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : passez par l'USB ou le flasheur web.
 * *Mot de passe de l'interface* : choisi à la première installation ; à changer ou retirer ici. Le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire. Tant qu'il n'y en a pas, un rappel s'affiche en haut de chaque page.
-* *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`). Un fichier restauré est d'abord vérifié (JSON, 32 Ko au plus) : un mauvais fichier est refusé et la liste actuelle est gardée.
+* *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`). Un fichier restauré est d'abord vérifié (JSON, 32 Ko au plus) : un mauvais fichier est refusé et la liste actuelle est gardée. Sur une carte neuve (ou après effacement de sa mémoire), le compteur d'ordres de chaque volet restauré est un peu avancé, au cas où la sauvegarde ne serait pas la dernière : téléchargez une nouvelle sauvegarde après avoir ajouté des volets. Les clés d'association sont dans `1W.json` : gardez-le pour vous.
 
 Tout est expliqué dans xref:mises-a-jour.adoc[].
 

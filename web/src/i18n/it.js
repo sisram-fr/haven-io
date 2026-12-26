@@ -49,6 +49,8 @@ export default {
   "deviceEdit.name": "Nome",
   "deviceEdit.travel": "Tempo di apertura completa (secondi)",
   "deviceEdit.travelHint": "Serve a stimare la posizione durante il movimento.",
+  "deviceEdit.travelDown": "Tempo di chiusura completa (secondi)",
+  "deviceEdit.travelDownHint": "Spesso più breve dell'apertura: misuralo con un cronometro.",
   "deviceEdit.repeat": "Ripeti il comando se la tapparella non reagisce",
   "deviceEdit.type": "Tipo",
   "deviceEdit.typeHint": "Come lo mostra Home Assistant (icona, comandi vocali).",

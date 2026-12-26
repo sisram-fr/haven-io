@@ -41,7 +41,7 @@ NOTE: Check the Mosquitto logs if something goes wrong: they show whether the us
 Each blind becomes a separate *device*, with:
 
 * a *cover* entity, named like the blind: open, close, stop, choose a position from 0 to 100%. Its type (roller shutter, blind, window…) is the *Type* chosen in the blind settings of the web interface (see xref:interface-web.adoc[]): it sets the icon and the voice commands. Default: roller shutter;
-* in the *Configuration* section of the device: a *Travel time* number (the opening time, in seconds) and three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
+* in the *Configuration* section of the device: two numbers, *Opening time* and *Closing time* (in seconds) and three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
 *Remove* is *disabled by default*, so it is not pressed by mistake: enable it in the entity settings if you need it.
 
 The *Room* of the blind settings is suggested to Home Assistant when it creates the device. For a blind already in Home Assistant, change the area in Home Assistant itself.
@@ -60,7 +60,9 @@ The same information is published on the MQTT topic `havenio/log`.
 The *IOHC Frame* sensor shows the last button pressed (`close`…) or the command number; the whole frame is in its attributes, with `rssi`: the signal level of a received frame, in dBm (see xref:ecran.adoc#_reading_the_radio_signal[reading the radio signal]).
 These two entities, the IP address, the Wi-Fi signal, the free memory and the firmware version are in the *Diagnostic* section of the device. The Wi-Fi signal and the free memory keep long-term statistics (graphs).
 
-If the board turns off or loses the network, all blinds become *unavailable* in Home Assistant.
+If the board turns off, crashes or loses the network, all its entities (blinds, buttons, sensors) become *unavailable* in Home Assistant, instead of showing a wrong state: the MQTT server announces it for the board ("last will" message `offline` on `havenio/status`).
+
+When Home Assistant restarts, it announces `online` on `homeassistant/status`: the board then publishes its entities and their states again. No entity stays frozen or lost, even if the MQTT server was emptied.
 
 == What happens when you open a blind
 
@@ -106,10 +108,11 @@ In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
 | `havenio/<id>/set` | to the board | `OPEN`, `CLOSE` or `STOP`
 | `havenio/<id>/position/set` | to the board | Position from `0` (closed) to `100` (open)
 | `havenio/<id>/pair`, `/add`, `/remove` | to the board | `PRESS`: starts pairing, adding or removing
-| `havenio/<id>/travel_time/set` | to the board | The blind's travel time, in seconds
+| `havenio/<id>/travel_time/set` | to the board | The blind's opening time, in seconds
+| `havenio/<id>/travel_time_down/set` | to the board | The blind's closing time, in seconds
 | `havenio/<id>/state` | from the board | `OPEN`, `CLOSE`, `OPENING`, `CLOSING` or `STOP`
 | `havenio/<id>/position` | from the board | Current estimated position
-| `havenio/<id>/travel_time` | from the board | Saved travel time, in seconds
+| `havenio/<id>/travel_time`, `/travel_time_down` | from the board | Saved opening and closing times, in seconds
 | `havenio/status` | from the board | `online` (sent every minute) or `offline` (if the board disappears)
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | from the board | IP address, Wi-Fi strength (dBm), free memory (bytes)
 | `havenio/info/version` | from the board | Installed firmware version (for example `0.1.0`)

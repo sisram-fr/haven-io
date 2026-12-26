@@ -9,6 +9,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf() (one blind search), pasted radio logs replaced by short notes, toggleRxLed().
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: cover class and room of each blind (1W.json "device_class", "area"); one function publishes a blind to Home Assistant, also after a travel time change.
+// Modified by sqidram (2026) for Haven-io: separate closing time (1W.json "travel_time_down"); sequence moved forward when a blind is new to this board's NVS (restored backup).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -47,6 +48,10 @@
 
 namespace IOHC {
     static constexpr uint32_t DEFAULT_TRAVEL_TIME_SEC = 10;
+    // haven-io: a blind unknown to this board's NVS comes from a backup (new board, NVS
+    // erased). Its sequence may be behind the last one the blind accepted: move it forward
+    // a little (a rolling code receiver accepts a few numbers ahead).
+    static constexpr uint16_t RESTORED_SEQUENCE_MARGIN = 16;
 
     // haven-io (audit E1): the list of blinds is used by several tasks at once:
     // web and MQTT commands (async_tcp), USB console, radio callbacks and
@@ -480,6 +485,11 @@ namespace IOHC {
                     r.sequence = nvs_seq;
                     updateFile = true;
                 }
+            } else {
+                r.sequence += RESTORED_SEQUENCE_MARGIN;
+                updateFile = true;
+                logInfo("1W %s: restored, sequence moved forward to %04X", kv.key().c_str(),
+                        static_cast<unsigned>(r.sequence));
             }
             // Persist the highest value back to NVS
             nvs_write_sequence(r.node, r.sequence);
@@ -511,6 +521,9 @@ namespace IOHC {
                 r.travelTime = DEFAULT_TRAVEL_TIME_SEC;
                 updateFile = true;
             }
+            // haven-io: files written before have one time for both ways.
+            r.travelTimeDown = jobj["travel_time_down"].is<uint32_t>() ? jobj["travel_time_down"].as<uint32_t>()
+                                                                         : r.travelTime;
             if (jobj["paired"].is<bool>()) {
                 r.paired = jobj["paired"].as<bool>();
             } else {
@@ -529,7 +542,7 @@ namespace IOHC {
             if (jobj["area"].is<std::string>()) {
                 r.area = jobj["area"].as<std::string>();
             }
-            r.positionTracker.setTravelTime(r.travelTime);
+            r.positionTracker.setTravelTimes(r.travelTime, r.travelTimeDown);
             if (jobj["position"].is<float>() || jobj["position"].is<int>()) {
                 r.positionTracker.setPosition(
                     std::clamp(jobj["position"].as<float>(), 0.0f, 100.0f));
@@ -601,6 +614,7 @@ namespace IOHC {
             jobj["name"] = r.name;
 
             jobj["travel_time"] = r.travelTime;
+            jobj["travel_time_down"] = r.travelTimeDown;
             jobj["position"] =
                 static_cast<int>(std::round(r.positionTracker.getPosition()));
 
@@ -679,6 +693,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         r.manufacturer = 2;
         r.name = name;
         r.travelTime = DEFAULT_TRAVEL_TIME_SEC;
+        r.travelTimeDown = DEFAULT_TRAVEL_TIME_SEC;
         r.paired = false;
         r.repeatOnNoResponse = false;
 
@@ -694,7 +709,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         }));
         r.description = desc;
 
-        r.positionTracker.setTravelTime(r.travelTime);
+        r.positionTracker.setTravelTimes(r.travelTime, r.travelTimeDown);
         remotes.push_back(r);
         nvs_write_sequence(r.node, r.sequence);
         save();
@@ -722,6 +737,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         if (mqttClient.connected()) {
             removeDiscovery(id);
             mqttClient.publish((MQTT_PREFIX + id + "/travel_time").c_str(), 0, true, "", 0);
+            mqttClient.publish((MQTT_PREFIX + id + "/travel_time_down").c_str(), 0, true, "", 0);
         }
 #endif
         remotes.erase(it);
@@ -804,7 +820,8 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         }
     }
 
-    bool iohcRemote1W::setTravelTime(const std::string &description, uint32_t travelTime) {
+    bool iohcRemote1W::setTravelTime(const std::string &description, uint32_t travelTime,
+                                     uint32_t travelTimeDown) {
         ListGuard guard;
         auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
             return e.description == description;
@@ -814,7 +831,8 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
             return false;
         }
         it->travelTime = travelTime;
-        it->positionTracker.setTravelTime(travelTime);
+        it->travelTimeDown = travelTimeDown;
+        it->positionTracker.setTravelTimes(travelTime, travelTimeDown);
         save();
         publishToHomeAssistant(*it);  // haven-io: before, Home Assistant kept the old travel time
         return true;
@@ -865,7 +883,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
 #if defined(MQTT)
         if (!mqttClient.connected()) return;
         publishBlindDiscovery({bytesToHexString(r.node, sizeof(r.node)), r.name.empty() ? r.description : r.name,
-                               r.deviceClass, r.area, r.travelTime});
+                               r.deviceClass, r.area, r.travelTime, r.travelTimeDown});
 #else
         (void) r;
 #endif

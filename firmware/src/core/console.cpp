@@ -8,7 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): console in its own task (no longer in the esp_timer task); one entry point
 //   for the console and the web (Cmd::execute), one command at a time; cat, rm and editRemote check their arguments.
 // Modified by sqidram (2026) for Haven-io (audit): mqttUser / mqttPass without a value remove it (B7); mode4 variant (B4).
-// Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind).
+// Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind); time1W takes an optional closing time.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -197,13 +197,15 @@ void createCommands() {
         }
         IOHC::iohcRemote1W::getInstance()->renameRemote(cmd->at(1), name);
     });
-    Cmd::addHandler("time1W", "Set 1W device travel time", [](Tokens *cmd)-> void {
+    Cmd::addHandler("time1W", "Set 1W device travel time: time1W <description> <opening s> [closing s]",
+                    [](Tokens *cmd)-> void {
         if (cmd->size() < 3) {
-            logWarning("Usage: time1W <description> <seconds>");
+            logWarning("Usage: time1W <description> <opening seconds> [closing seconds]");
             return;
         }
-        uint32_t t = strtoul(cmd->at(2).c_str(), nullptr, 10);
-        IOHC::iohcRemote1W::getInstance()->setTravelTime(cmd->at(1), t);
+        const uint32_t up = strtoul(cmd->at(2).c_str(), nullptr, 10);
+        const uint32_t down = cmd->size() > 3 ? strtoul(cmd->at(3).c_str(), nullptr, 10) : up;
+        IOHC::iohcRemote1W::getInstance()->setTravelTime(cmd->at(1), up, down);
     });
     Cmd::addHandler("repeat1W", "Set 1W device retry on no response", [](Tokens *cmd)-> void {
         if (cmd->size() < 3) {
@@ -238,10 +240,10 @@ void createCommands() {
     Cmd::addHandler("list1W", "List 1W devices", [](Tokens *cmd)-> void {
         const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
         for (const auto &r : remotes) {
-            Serial.printf("%s: %s %u %s repeatOnNoResponse=%s\n",
+            Serial.printf("%s: %s %u/%u s %s repeatOnNoResponse=%s\n",
                           r.description.c_str(),
                           r.name.c_str(),
-                          r.travelTime,
+                          r.travelTime, r.travelTimeDown,
                           r.paired ? "paired" : "unpaired",
                           r.repeatOnNoResponse ? "true" : "false");
         }

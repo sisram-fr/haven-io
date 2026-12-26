@@ -57,10 +57,10 @@ Cet état est enregistré dans le fichier `1W.json` de la carte.
 Les volets io-homecontrol simples ne disent *pas* où ils en sont.
 La carte *estime* donc la position à partir du temps écoulé.
 
-. Chronométrez une ouverture complète du volet, de fermé à ouvert.
-. Dans sa fiche, entrez cette durée en secondes dans *Timing*, puis *Enregistrer*.
+. Chronométrez une ouverture complète du volet, de fermé à ouvert, puis une fermeture complète : un volet descend souvent plus vite qu'il ne monte.
+. Ouvrez ses réglages (bouton *crayon*), entrez ces durées en secondes dans *Durée d'une ouverture complète* et *Durée d'une fermeture complète*, puis *Enregistrer*.
 
-Sans réglage, la carte utilise *10 secondes*.
+Sans réglage, la carte utilise *10 secondes* dans les deux sens. La position et les temps sont enregistrés sur la carte : ils sont gardés après un redémarrage.
 Avec un temps correct, Home Assistant affiche les états « en ouverture » / « en fermeture » et une position réaliste.
 
 TIP: Les *screens solaires* sont aussi pris en charge, avec un timing amélioré par rapport au projet d'origine.

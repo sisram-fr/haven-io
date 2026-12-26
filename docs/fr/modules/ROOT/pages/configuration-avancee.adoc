@@ -80,7 +80,10 @@ Un objet par volet. La clé est l'adresse radio de la carte pour ce volet.
 | `sequence` | Compteur qui augmente à chaque ordre envoyé
 | `description` | Identifiant court, utilisé dans les xref:commandes.adoc[commandes]
 | `name` | Nom affiché (interface web, Home Assistant). Par défaut : la description.
-| `travel_time` | Temps de course en secondes. Par défaut : `10`.
+| `travel_time` | Temps d'ouverture en secondes. Par défaut : `10`.
+| `travel_time_down` | Temps de fermeture en secondes. Par défaut : le même que `travel_time`.
+| `device_class` | Type pour Home Assistant : `shutter` (par défaut), `blind`, `shade`, `awning`, `curtain`, `window`, `garage`, `gate`, `door`, `damper`.
+| `area` | Pièce proposée à Home Assistant. Facultative.
 | `paired` | `true` si le volet est associé. Par défaut : `false`.
 | `repeatOnNoResponse` | `true` pour répéter l'ordre si le volet ne répond pas
 |===

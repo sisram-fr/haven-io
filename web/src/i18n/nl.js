@@ -49,6 +49,8 @@ export default {
   "deviceEdit.name": "Naam",
   "deviceEdit.travel": "Duur van een volledige opening (seconden)",
   "deviceEdit.travelHint": "Wordt gebruikt om de positie tijdens het bewegen te schatten.",
+  "deviceEdit.travelDown": "Duur van een volledige sluiting (seconden)",
+  "deviceEdit.travelDownHint": "Vaak korter dan het openen: meet het met een stopwatch.",
   "deviceEdit.repeat": "Commando herhalen als het rolluik niet reageert",
   "deviceEdit.type": "Type",
   "deviceEdit.typeHint": "Hoe Home Assistant het toont (pictogram, spraakopdrachten).",

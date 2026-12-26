@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: getTravelTime (never called) removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): traces through logDebug.
+// Modified by sqidram (2026) for Haven-io: separate opening and closing times.
 #include "devices/blind_position.h"
 #include "core/log_buffer.h"
 #include <esp_timer.h>
@@ -9,9 +10,13 @@
 
 namespace IOHC {
     BlindPosition::BlindPosition(uint32_t travelTimeSec)
-            : state(State::Idle), travelTime(travelTimeSec), lastUpdateUs(0), position(0.0f) {}
+            : state(State::Idle), openTime(travelTimeSec), closeTime(travelTimeSec), lastUpdateUs(0),
+              position(0.0f) {}
 
-    void BlindPosition::setTravelTime(uint32_t sec) { travelTime = sec; }
+    void BlindPosition::setTravelTimes(uint32_t openSec, uint32_t closeSec) {
+        openTime = openSec;
+        closeTime = closeSec;
+    }
 
 
     void BlindPosition::startOpening() {
@@ -35,6 +40,7 @@ namespace IOHC {
     }
 
     void BlindPosition::update() {
+    const uint32_t travelTime = state == State::Opening ? openTime : closeTime;
     if (state == State::Idle || travelTime == 0) {
         lastUpdateUs = esp_timer_get_time();
         return;

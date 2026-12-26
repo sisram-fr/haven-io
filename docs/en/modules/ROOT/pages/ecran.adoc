@@ -32,7 +32,7 @@ The pages change every *5 seconds*, in this order:
 | Every remote or device heard on the radio, with the level of its last frame (in dBm) and how long ago (`12s`, `5m`, `3h`, `2d`).
 
 | One page per blind
-| Address, position, travel time and the remotes linked to it.
+| Address, position, opening and closing times (Up/down) and the remotes linked to it.
 
 | One page per remote
 | Address, radio signal, last button pressed and when, and the blinds it is linked to.

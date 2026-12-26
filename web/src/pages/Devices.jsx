@@ -122,6 +122,7 @@ function DeviceEditModal({ device: initial }) {
   const [device, setDevice] = useState(initial);
   const [name, setName] = useState(initial.name || "");
   const [travel, setTravel] = useState(String(initial.travel_time ?? ""));
+  const [travelDown, setTravelDown] = useState(String(initial.travel_time_down ?? initial.travel_time ?? ""));
   const [repeat, setRepeat] = useState(!!initial.repeatOnNoResponse);
   const [type, setType] = useState(initial.device_class || "shutter");
   const [room, setRoom] = useState(initial.area || "");
@@ -147,8 +148,10 @@ function DeviceEditModal({ device: initial }) {
     setBusy("save");
     let ok = true;
     if (name.trim() && name.trim() !== device.name) ok = !!(await act(() => run("edit1W " + name.trim()))) && ok;
-    const seconds = parseInt(travel, 10);
-    if (ok && seconds > 0 && seconds !== device.travel_time) ok = !!(await act(() => run("time1W " + seconds))) && ok;
+    const up = parseInt(travel, 10);
+    const down = parseInt(travelDown, 10);
+    if (ok && up > 0 && down > 0 && (up !== device.travel_time || down !== (device.travel_time_down ?? device.travel_time)))
+      ok = !!(await act(() => run("time1W " + up + " " + down))) && ok;
     if (ok && repeat !== !!device.repeatOnNoResponse) ok = !!(await act(() => run("repeat1W " + (repeat ? "1" : "0")))) && ok;
     if (ok && type !== (device.device_class || "shutter")) ok = !!(await act(() => run("type1W " + type))) && ok;
     if (ok && room.trim() !== (device.area || "")) ok = !!(await act(() => run(("room1W " + room.trim()).trim()))) && ok;
@@ -179,6 +182,9 @@ function DeviceEditModal({ device: initial }) {
       <Field label={t("deviceEdit.name")}><TextInput value={name} onValue={setName} maxLength={40} /></Field>
       <Field label={t("deviceEdit.travel")} hint={t("deviceEdit.travelHint")}>
         <TextInput type="number" min="1" max="300" inputMode="numeric" value={travel} onValue={setTravel} />
+      </Field>
+      <Field label={t("deviceEdit.travelDown")} hint={t("deviceEdit.travelDownHint")}>
+        <TextInput type="number" min="1" max="300" inputMode="numeric" value={travelDown} onValue={setTravelDown} />
       </Field>
       <Field label={t("deviceEdit.type")} hint={t("deviceEdit.typeHint")}>
         <select class="input" value={type} onChange={(e) => setType(e.currentTarget.value)}>

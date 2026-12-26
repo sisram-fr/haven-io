@@ -33,6 +33,8 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Blind *Type* (roller shutter, blind, shade, awning, window…) and *Room* in the blind settings of the web interface (`type1W`, `room1W` on the console, `device_class` and `area` in `1W.json`): Home Assistant gets the right cover class (icon, voice commands) and a suggested area for new blinds. Default type: roller shutter.
 - Home Assistant: each remote linked in `RemoteMap.json` is a device with a *Button* event entity (`open`, `close`, `stop`, `vent`, `force`, once per press, topic `havenio/remote/<id>/event`), to trigger any automation from a physical remote.
 - Home Assistant: the gateway card shows the board model, the MAC address and a link to the web interface.
+- Separate opening and closing times for each blind (web interface, `time1W <blind> <opening> [closing]`, *Opening time* / *Closing time* numbers in Home Assistant, `travel_time_down` in `1W.json`): a more accurate position for blinds that go down faster than up. Old files keep one time for both ways.
+- Home Assistant restart: the board listens to `homeassistant/status` and publishes all its entities and states again when Home Assistant comes back online.
 
 ### Changed
 - Project reorganised: `firmware/` (code sorted by theme), `web/`, `docs/`; `platformio.ini` at the root, to open the project directly in VS Code or CLion.
@@ -59,6 +61,8 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home Assistant no longer warns at every start about the Wi-Fi signal sensor: its discovery now declares the `dBm` unit.
 - Home Assistant: the *Remove* (unpair) button of a blind is disabled by default for new blinds, so it is not pressed by mistake.
 - Home Assistant kept the old travel time after a change from the web interface or the console: it is now published again.
+- Home Assistant: the buttons, travel times and gateway sensors (frame, IP, Wi-Fi, memory) now become unavailable when the board is gone, like the blinds (before: they kept their last value).
+- Backup restored on a new board: the command counter of each blind is moved 16 steps forward, in case the backup is older than the last command the blind received.
 - When the file system is missing (board flashed without it), the screen now shows "No file system" and the serial console says how to fix it (before: the board stopped silently).
 - USB console: a line ending with only `LF` or only `CR` lost its last characters (`help` became `hel` and was unknown); two spaces between words gave an empty argument.
 - Serial port: two tasks writing at the same time no longer mix their lines; no more false "does not exist" errors when the firmware checks its own files or serves the web page (the main page is opened by its `.gz` name and the font is now compressed too, like the other files).

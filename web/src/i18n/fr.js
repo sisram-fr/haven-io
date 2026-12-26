@@ -49,6 +49,8 @@ export default {
   "deviceEdit.name": "Nom",
   "deviceEdit.travel": "Durée d'une ouverture complète (secondes)",
   "deviceEdit.travelHint": "Sert à estimer la position pendant le mouvement.",
+  "deviceEdit.travelDown": "Durée d'une fermeture complète (secondes)",
+  "deviceEdit.travelDownHint": "Souvent plus courte que l'ouverture : mesurez-la avec un chronomètre.",
   "deviceEdit.repeat": "Répéter la commande si le volet ne réagit pas",
   "deviceEdit.type": "Type",
   "deviceEdit.typeHint": "Comment Home Assistant l'affiche (icône, commandes vocales).",

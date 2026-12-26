@@ -4,7 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): restoreFrom (B6).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf().
 // Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
-// Modified by sqidram (2026) for Haven-io: cover class and room of each blind (Home Assistant).
+// Modified by sqidram (2026) for Haven-io: cover class and room of each blind (Home Assistant); separate closing time.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -65,7 +65,8 @@ namespace IOHC {
             bool paired{false};
             std::string description;
             std::string name;
-            uint32_t travelTime{}; // seconds to fully open or close
+            uint32_t travelTime{};      // seconds to fully open
+            uint32_t travelTimeDown{};  // haven-io: seconds to fully close (1W.json "travel_time_down")
             bool repeatOnNoResponse{false};
             BlindPosition positionTracker{};
             enum class Movement { Idle, Opening, Closing } movement{Movement::Idle};
@@ -98,7 +99,7 @@ namespace IOHC {
         bool addRemote(const std::string &name);
         bool removeRemote(const std::string &description);
         bool renameRemote(const std::string &description, const std::string &name);
-        bool setTravelTime(const std::string &description, uint32_t travelTime);
+        bool setTravelTime(const std::string &description, uint32_t travelTime, uint32_t travelTimeDown);
         bool setRepeatOnNoResponse(const std::string &description, bool repeatOnNoResponse);
         bool setDeviceClass(const std::string &description, const std::string &deviceClass);
         bool setArea(const std::string &description, const std::string &area);

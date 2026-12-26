@@ -49,6 +49,8 @@ export default {
   "deviceEdit.name": "Name",
   "deviceEdit.travel": "Dauer einer vollständigen Öffnung (Sekunden)",
   "deviceEdit.travelHint": "Dient zur Schätzung der Position während der Bewegung.",
+  "deviceEdit.travelDown": "Dauer einer vollständigen Schließung (Sekunden)",
+  "deviceEdit.travelDownHint": "Oft kürzer als die Öffnung: mit einer Stoppuhr messen.",
   "deviceEdit.repeat": "Befehl wiederholen, wenn der Rollladen nicht reagiert",
   "deviceEdit.type": "Typ",
   "deviceEdit.typeHint": "Wie Home Assistant ihn anzeigt (Symbol, Sprachbefehle).",

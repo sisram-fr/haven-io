@@ -9,6 +9,7 @@
 // Modified by sqidram (2026) for Haven-io: blind class and room, full gateway device card (board, link, MAC), Remove button disabled by default, physical remotes as devices with an event entity.
 // Modified by sqidram (2026) for Haven-io: entities named without the device name (no doubled names), config/diagnostic categories, state_class on the measurements, short state for the frame sensor.
 // Modified by sqidram (2026) for Haven-io: firmware "update" entity (replaces the latest version sensor and the update binary sensor).
+// Modified by sqidram (2026) for Haven-io: availability on every entity, everything published again when Home Assistant restarts (homeassistant/status), opening and closing times.
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -199,6 +200,13 @@ void initMqtt() {
 // A blind's ID is its radio address (6 characters): it is prefixed for Home Assistant.
 static std::string haId(const std::string &id) { return MQTT_ID_PREFIX + id; }
 
+// haven-io: every entity is "unavailable" in Home Assistant when the board is gone
+// (last will "offline" on AVAILABILITY_TOPIC), instead of showing its last value.
+static void setAvailability(JsonDocument &doc) { doc["availability_topic"] = AVAILABILITY_TOPIC; }
+
+// haven-io: Home Assistant announces "online" here when it starts: all is published again.
+static std::string homeAssistantStatusTopic() { return mqttDiscoveryTopic() + "/status"; }
+
 // The device card of an entity. The gateway shows its firmware, board, web page link and MAC
 // address; a blind goes through the gateway and suggests its room (used by Home Assistant
 // only when it creates the device).
@@ -282,6 +290,7 @@ static void publishButtonDiscovery(const BlindDiscovery &blind, const std::strin
     if (!enabledByDefault) doc["enabled_by_default"] = false;
     doc["unique_id"] = haId(id) + "_" + action;
     doc["command_topic"] = MQTT_PREFIX + id + "/" + action;
+    setAvailability(doc);
     doc["device"] = createDeviceObject(id, blind.name, blind.area);
 
     std::string payload;
@@ -291,31 +300,33 @@ static void publishButtonDiscovery(const BlindDiscovery &blind, const std::strin
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 }
 
-static void publishTravelTimeDiscovery(const BlindDiscovery &blind) {
+// A travel time number: "travel_time" (opening, ID kept from before) or "travel_time_down".
+static void publishTravelTimeDiscovery(const BlindDiscovery &blind, const char *key, const char *label,
+                                       uint32_t seconds) {
     const std::string &id = blind.id;
     JsonDocument doc;
-    doc["name"] = "Travel time";
+    doc["name"] = label;
     doc["entity_category"] = "config";
     doc["device_class"] = "duration";
-    doc["unique_id"] = haId(id) + "_travel_time";
-    doc["command_topic"] = MQTT_PREFIX + id + "/travel_time/set";
-    doc["state_topic"] = MQTT_PREFIX + id + "/travel_time";
+    doc["unique_id"] = haId(id) + "_" + key;
+    doc["command_topic"] = MQTT_PREFIX + id + "/" + key + "/set";
+    doc["state_topic"] = MQTT_PREFIX + id + "/" + key;
     doc["unit_of_measurement"] = "s";
     doc["min"] = 0;
     doc["max"] = 60;
     doc["step"] = 1;
+    setAvailability(doc);
     doc["device"] = createDeviceObject(id, blind.name, blind.area);
 
     std::string payload;
     size_t len = serializeJson(doc, payload);
 
-    std::string topic = mqttDiscoveryTopic() + "/number/" + haId(id) + "_travel_time/config";
+    std::string topic = mqttDiscoveryTopic() + "/number/" + haId(id) + "_" + key + "/config";
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 
     // publish current value
-    std::string stateTopic = MQTT_PREFIX + id + "/travel_time";
-    std::string value = std::to_string(blind.travelTime);
-    mqttClient.publish(stateTopic.c_str(), 0, true, value.c_str());
+    const std::string value = std::to_string(seconds);
+    mqttClient.publish((MQTT_PREFIX + id + "/" + key).c_str(), 0, true, value.c_str());
 }
 
 void publishBlindDiscovery(const BlindDiscovery &blind) {
@@ -354,7 +365,8 @@ void publishBlindDiscovery(const BlindDiscovery &blind) {
     publishButtonDiscovery(blind, "add", "Add");
     // Unpairs the blind: hidden until enabled in Home Assistant, so it is not pressed by mistake.
     publishButtonDiscovery(blind, "remove", "Remove", false);
-    publishTravelTimeDiscovery(blind);
+    publishTravelTimeDiscovery(blind, "travel_time", "Opening time", blind.travelTime);
+    publishTravelTimeDiscovery(blind, "travel_time_down", "Closing time", blind.travelTimeDown);
 }
 
 // ---- Physical remotes (RemoteMap.json) ----
@@ -410,8 +422,10 @@ void removeDiscovery(const std::string &id) {
     removeButton("add");
     removeButton("remove");
 
-    std::string t = mqttDiscoveryTopic() + "/number/" + haId(id) + "_travel_time/config";
-    mqttClient.publish(t.c_str(), 0, true, "", 0);
+    for (const char *key : {"travel_time", "travel_time_down"}) {
+        const std::string t = mqttDiscoveryTopic() + "/number/" + haId(id) + "_" + key + "/config";
+        mqttClient.publish(t.c_str(), 0, true, "", 0);
+    }
 }
 
 void publishHeartbeat() {
@@ -526,7 +540,7 @@ static void handleMqttConnectImpl() {
     for (const auto &r : remotes) {
         std::string id = bytesToHexString(r.node, sizeof(r.node));
         std::string name = r.name.empty() ? r.description : r.name;
-        publishBlindDiscovery({id, name, r.deviceClass, r.area, r.travelTime});
+        publishBlindDiscovery({id, name, r.deviceClass, r.area, r.travelTime, r.travelTimeDown});
         const float position = r.positionTracker.getPosition();
         publishCoverPosition(id, position);
         publishCoverState(id, position >= 99.5f ? "OPEN" :
@@ -585,6 +599,8 @@ void onMqttConnect(bool sessionPresent) {
     mqttClient.subscribe(MQTT_PREFIX "+/add", 0);
     mqttClient.subscribe(MQTT_PREFIX "+/remove", 0);
     mqttClient.subscribe(MQTT_PREFIX "+/travel_time/set", 0);
+    mqttClient.subscribe(MQTT_PREFIX "+/travel_time_down/set", 0);
+    mqttClient.subscribe(homeAssistantStatusTopic().c_str(), 0);
 
 
     // Important: discovery/subscribes/heartbeat now go through the worker task
@@ -653,6 +669,7 @@ static void publishIohcFrameDiscovery() {
     configDoc["value_template"] = "{{ value_json.action | default(value_json.cmd) }}";
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:radio";
+    setAvailability(configDoc);
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string cfg;
@@ -723,6 +740,7 @@ static void publishFreeMemDiscovery() {
     configDoc["state_class"] = "measurement";  // haven-io: long-term statistics (graphs)
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:memory";
+    setAvailability(configDoc);
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string cfg;
@@ -738,6 +756,7 @@ static void publishIpAddressDiscovery() {
     configDoc["unique_id"] = MQTT_ID_PREFIX "ip";
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:ip-network";
+    setAvailability(configDoc);
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string cfg;
@@ -756,6 +775,7 @@ static void publishWifiStrengthDiscovery() {
     configDoc["state_class"] = "measurement";  // haven-io: long-term statistics (graphs)
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:wifi";
+    setAvailability(configDoc);
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string cfg;
@@ -780,6 +800,13 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
     std::string payloadStr(payload, len);
     logInfo("Received MQTT %s %s", topic, payloadStr.c_str());
 
+    // Home Assistant restarted (or its MQTT broker lost the retained messages): announce
+    // the entities and states again. Not a command: nothing to clear.
+    if (topicStr == homeAssistantStatusTopic()) {
+        if (payloadStr == "online") handleMqttConnect();
+        return;
+    }
+
     // haven-io (audit, quality): one parser for every blind topic, havenio/<id>/<action>
     // (before: 7 nearly identical blocks, each with its own search of the blind).
     std::string id;
@@ -802,12 +829,17 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
         blinds->cmd(button, &t);
     };
 
-    if (action == "travel_time/set") {
-        const uint32_t tt = strtoul(payloadStr.c_str(), nullptr, 10);
-        if (tt > 0) {
-            blinds->setTravelTime(description, tt);
-            const std::string val = std::to_string(tt);
-            mqttClient.publish((MQTT_PREFIX + id + "/travel_time").c_str(), 0, true, val.c_str());
+    if (action == "travel_time/set" || action == "travel_time_down/set") {
+        // One of the two times changes, the other one is kept (setTravelTime publishes both).
+        const uint32_t seconds = strtoul(payloadStr.c_str(), nullptr, 10);
+        const auto list = blinds->getRemotes();
+        auto blind = std::find_if(list.begin(), list.end(), [&](const IOHC::iohcRemote1W::remote &r) {
+            return r.description == description;
+        });
+        if (seconds > 0 && blind != list.end()) {
+            const bool closing = action == "travel_time_down/set";
+            blinds->setTravelTime(description, closing ? blind->travelTime : seconds,
+                                  closing ? seconds : blind->travelTimeDown);
         }
     } else if (action == "position/set") {
         // Home Assistant: 100 = open; "absolute" counts the other way (0 = open).

@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: getTravelTime (never called) removed.
+// Modified by sqidram (2026) for Haven-io: separate opening and closing times.
 #ifndef IOHC_BLIND_POSITION_H
 #define IOHC_BLIND_POSITION_H
 
@@ -8,9 +9,10 @@
 namespace IOHC {
     class BlindPosition {
     public:
-        explicit BlindPosition(uint32_t travelTimeSec = 0);
+        explicit BlindPosition(uint32_t travelTimeSec = 0);  // same time both ways
 
-        void setTravelTime(uint32_t sec);
+        // haven-io: a blind often goes down faster than up (its weight helps).
+        void setTravelTimes(uint32_t openSec, uint32_t closeSec);
 
         void startOpening();
         void startClosing();
@@ -24,7 +26,8 @@ namespace IOHC {
     private:
         enum class State { Idle, Opening, Closing };
         State state;
-        uint32_t travelTime; // seconds
+        uint32_t openTime;   // seconds to open fully
+        uint32_t closeTime;  // seconds to close fully
         uint64_t lastUpdateUs;
         float position; // 0..100
     };

@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): address shown with the saved name (B5).
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 // Modified by sqidram (2026) for Haven-io: information pages (blinds, status with battery, radio signals, one page per blind and per remote) shown in turn; accents converted for the screen; screensaver replaced by a small shift of the picture.
+// Modified by sqidram (2026) for Haven-io: opening and closing times on the blind page.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -488,7 +489,8 @@ std::vector<Page> buildPages(const BatteryStatus &battery) {
         Page page{r.name, {}};
         page.rows.emplace_back("Address", bytesToHexString(r.node, sizeof(r.node)));
         page.rows.emplace_back("Position", blindStateText(r));
-        page.rows.emplace_back("Travel time", format("%u s", static_cast<unsigned>(r.travelTime)));
+        page.rows.emplace_back("Up/down", format("%u/%u s", static_cast<unsigned>(r.travelTime),
+                                                 static_cast<unsigned>(r.travelTimeDown)));
         std::string remotes;
         for (const auto &e : map) {
             if (std::find(e.devices.begin(), e.devices.end(), r.description) != e.devices.end()) {

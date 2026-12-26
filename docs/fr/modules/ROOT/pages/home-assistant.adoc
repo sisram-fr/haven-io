@@ -41,7 +41,7 @@ NOTE: Vérifiez les journaux de Mosquitto en cas de problème : ils indiquent si
 Chaque volet devient un *appareil* séparé, avec :
 
 * une entité *volet* (`cover`), qui porte le nom du volet : ouvrir, fermer, arrêter, choisir une position de 0 à 100 %. Son genre (volet roulant, store, fenêtre…) est le *Type* choisi dans les réglages du volet de l'interface web (voir xref:interface-web.adoc[]) : il décide de l'icône et des commandes vocales. Par défaut : volet roulant ;
-* dans la partie *Configuration* de l'appareil : un *nombre* *Travel time* (le temps d'ouverture, en secondes) et trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
+* dans la partie *Configuration* de l'appareil : deux *nombres*, *Opening time* et *Closing time* (temps d'ouverture et de fermeture, en secondes) et trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
 *Remove* est *désactivé par défaut*, pour ne pas l'appuyer par erreur : activez-le dans les réglages de l'entité si vous en avez besoin.
 
 La *Pièce* des réglages du volet est proposée à Home Assistant quand il crée l'appareil. Pour un volet déjà présent dans Home Assistant, changez la pièce dans Home Assistant lui-même.
@@ -60,7 +60,9 @@ Les mêmes informations sont publiées sur le topic MQTT `havenio/log`.
 Le capteur *IOHC Frame* affiche le dernier bouton appuyé (`close`…) ou le numéro de la commande ; la trame complète est dans ses attributs, avec `rssi` : le niveau du signal d'une trame reçue, en dBm (voir xref:ecran.adoc#_lire_le_signal_radio[lire le signal radio]).
 Ces deux entités, l'adresse IP, le signal Wi-Fi, la mémoire libre et la version du firmware sont dans la partie *Diagnostic* de l'appareil. Le signal Wi-Fi et la mémoire libre gardent un historique long (courbes).
 
-Si la carte s'éteint ou perd le réseau, tous les volets passent en *indisponible* dans Home Assistant.
+Si la carte s'éteint, plante ou perd le réseau, toutes ses entités (volets, boutons, capteurs) passent en *indisponible* dans Home Assistant, au lieu d'afficher un état faux : c'est le serveur MQTT qui l'annonce à la place de la carte (message de « dernière volonté » `offline` sur `havenio/status`).
+
+Quand Home Assistant redémarre, il annonce `online` sur `homeassistant/status` : la carte republie alors ses entités et leurs états. Aucune entité ne reste figée ou perdue, même si le serveur MQTT a été vidé.
 
 == Ce qui se passe quand vous ouvrez un volet
 
@@ -106,10 +108,11 @@ Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exe
 | `havenio/<id>/set` | vers la carte | `OPEN`, `CLOSE` ou `STOP`
 | `havenio/<id>/position/set` | vers la carte | Position de `0` (fermé) à `100` (ouvert)
 | `havenio/<id>/pair`, `/add`, `/remove` | vers la carte | `PRESS` : lance l'appairage, l'association ou la dissociation
-| `havenio/<id>/travel_time/set` | vers la carte | Temps de course du volet, en secondes
+| `havenio/<id>/travel_time/set` | vers la carte | Temps d'ouverture du volet, en secondes
+| `havenio/<id>/travel_time_down/set` | vers la carte | Temps de fermeture du volet, en secondes
 | `havenio/<id>/state` | depuis la carte | `OPEN`, `CLOSE`, `OPENING`, `CLOSING` ou `STOP`
 | `havenio/<id>/position` | depuis la carte | Position actuelle estimée
-| `havenio/<id>/travel_time` | depuis la carte | Temps de course enregistré, en secondes
+| `havenio/<id>/travel_time`, `/travel_time_down` | depuis la carte | Temps d'ouverture et de fermeture enregistrés, en secondes
 | `havenio/status` | depuis la carte | `online` (envoyé chaque minute) ou `offline` (si la carte disparaît)
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | depuis la carte | Adresse IP, force du Wi-Fi (dBm), mémoire libre (octets)
 | `havenio/info/version` | depuis la carte | Version du firmware installée (par exemple `0.1.0`)

@@ -36,7 +36,8 @@ The *pencil* button opens the blind settings:
 | Item | Role
 
 | Name | The name shown in the interface and in Home Assistant.
-| Full opening time | The *travel time* in seconds. Used to estimate the position. See xref:appairage-volets.adoc#temps-de-course[Setting the travel time].
+| Full opening time | The *travel time* in seconds, from closed to open. Used to estimate the position. See xref:appairage-volets.adoc#temps-de-course[Setting the travel time].
+| Full closing time | The same, from open to closed (often shorter).
 | Type | What the blind is (roller shutter, blind, window, awning…), for Home Assistant: icon and voice commands. Default: roller shutter.
 | Room | Suggested to Home Assistant when it creates the blind. Optional.
 | Repeat the command if the blind does not react | Sends the order again if the blind did not seem to react.
@@ -106,7 +107,7 @@ You will then have to wait for the `{setup-ap}` fallback network, or reinstall t
 * *Update*: send a new firmware or a new filesystem.
 On LilyGo boards, a message reminds you that the firmware cannot be updated over Wi-Fi (not enough space): use USB or the web flasher.
 * *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page.
-* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`). A restored file is checked first (JSON, 32 KB at most): a wrong file is refused and the current list is kept.
+* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`). A restored file is checked first (JSON, 32 KB at most): a wrong file is refused and the current list is kept. On a new board (or after erasing its memory), the command counter of each restored blind is moved a little forward, in case the backup is not the latest: download a new backup after adding blinds. The pairing keys are in `1W.json`: keep it private.
 
 Everything is explained in xref:mises-a-jour.adoc[].
 

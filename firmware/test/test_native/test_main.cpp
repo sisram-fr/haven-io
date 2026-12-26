@@ -155,6 +155,20 @@ void test_blind_closes_and_stops() {
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 75.0f, p.getPosition());  // stopped: no longer moves
 }
 
+void test_blind_closes_with_its_own_time() {
+    IOHC::BlindPosition p(0);
+    p.setTravelTimes(20, 10);  // 20 s up, 10 s down
+    p.setPosition(100.0f);
+    p.startClosing();
+    g_fakeTimeUs += 5 * 1000000LL;
+    p.update();
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 50.0f, p.getPosition());
+    p.startOpening();
+    g_fakeTimeUs += 5 * 1000000LL;
+    p.update();
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 75.0f, p.getPosition());
+}
+
 void test_blind_without_travel_time_does_not_move() {
     IOHC::BlindPosition p(0);
     p.startOpening();
@@ -229,6 +243,7 @@ int main(int, char **) {
     RUN_TEST(test_1w_key_encryption_round_trip);
     RUN_TEST(test_blind_opens_with_time);
     RUN_TEST(test_blind_closes_and_stops);
+    RUN_TEST(test_blind_closes_with_its_own_time);
     RUN_TEST(test_blind_without_travel_time_does_not_move);
     RUN_TEST(test_blind_position_is_clamped);
     RUN_TEST(test_topic_blind_command);
