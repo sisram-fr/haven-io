@@ -48,6 +48,9 @@ TaskHandle_t displayTaskHandle = nullptr;
 std::chrono::time_point<std::chrono::system_clock> startTime;
 std::atomic<int64_t> lastEventTime{0};   // esp_timer_get_time() of the last radio event shown
 std::atomic<bool> displayEnabled{true};
+// The pages read the blinds and remotes: only once setup() has loaded them from the file system
+// (asking for them earlier would create them before LittleFS is mounted, with empty lists).
+std::atomic<bool> devicesReady{false};
 void displayTask(void *);
 
 const int MILLIS_BETWEEN_DISPLAY_UPDATE_SLOW = 1000;  // pages: positions and signals change
@@ -202,7 +205,7 @@ bool initDisplay() {
     }
     display.cp437(true);  // real code page 437: accented letters (see toScreenText)
 
-    if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 4096, nullptr, 1,
+    if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 8192, nullptr, 1,
                                 &displayTaskHandle, tskNO_AFFINITY) != pdPASS) {
         logError("Failed to create display task");
         return false;
@@ -282,6 +285,11 @@ void displayCustomMessage(const char* message, const char* status) {
 
     lastEventTime = esp_timer_get_time();
     setTimerSpeed(fast);
+    notifyDisplayTask();
+}
+
+void setDisplayDevicesReady() {
+    devicesReady = true;
     notifyDisplayTask();
 }
 
@@ -558,7 +566,12 @@ void drawScreen() {
     display.setTextColor(SSD1306_WHITE);
 
     const BatteryStatus battery = getBatteryStatus();
-    auto pages = buildPages(battery);
+    std::vector<Page> pages;
+    if (devicesReady) {
+        pages = buildPages(battery);
+    } else {
+        pages.push_back(Page{"Starting", {}});
+    }
 
     xSemaphoreTake(displayBufferMutex, portMAX_DELAY);
     if (!s_alertMessage.empty()) {

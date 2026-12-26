@@ -31,6 +31,7 @@ void display1WPosition(const uint8_t *remote, float position, const char *name =
 void displayCustomMessage(const char* message, const char* status = nullptr);
 void displayAlert(const char *message, const char *detail = nullptr);  // stays on screen until restart
 void clearDisplayMessages();
+void setDisplayDevicesReady();  // blinds and remotes loaded: the pages can read them
 void updateDisplayStatus();
 bool isDisplayEnabled();
 void setDisplayEnabled(bool enabled);
@@ -43,6 +44,7 @@ inline void updateDisplayStatus() {}
 inline void displayCustomMessage(const char*, const char* = nullptr) {}
 inline void displayAlert(const char *, const char * = nullptr) {}
 inline void clearDisplayMessages() {}
+inline void setDisplayDevicesReady() {}
 inline bool isDisplayEnabled() { return false; }
 inline void setDisplayEnabled(bool) {}
 #endif

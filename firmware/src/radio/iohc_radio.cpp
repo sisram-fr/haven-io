@@ -10,7 +10,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
 // Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
-// Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at the preamble).
+// Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at PayloadReady).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -211,9 +211,6 @@ namespace IOHC {
         if (radioState == iohcRadio::RadioState::PREAMBLE) {
             radio->tickCounter = 0;
             radio->preCounter = radio->preCounter + 1;
-            // haven-io: signal level of the frame, read while its preamble is on the air (after
-            // the payload, the sender has already stopped).
-            if (radio->preCounter == 1) radio->preambleRssi = Radio::readByte(REG_RSSIVALUE);
 
             // In case of Sync received resets the preamble duration
             if ((radio->preCounter * SM_GRANULARITY_US) >= SM_PREAMBLE_RECOVERY_TIMEOUT_US) {
@@ -421,9 +418,10 @@ bool queueCallback(IohcPacketDelegate* callback, iohcPacket* packet) {
         auto iohc = new iohcPacket;
         iohc->buffer_length = 0;
         iohc->frequency = scan_freqs[currentFreqIdx];
-        // RegRssiValue = -2 x dBm (SX1276 FSK). 0: no preamble seen for this frame.
-        iohc->rssi = preambleRssi ? -static_cast<int16_t>(preambleRssi / 2) : 0;
-        preambleRssi = 0;
+        // haven-io: signal level of the frame. RegRssiValue = -2 x dBm (SX1276 FSK), averaged over
+        // the last 0.5 ms: read right at PayloadReady, it still covers the end of the frame (at the
+        // preamble interrupt it is not settled yet after the frequency change).
+        iohc->rssi = -static_cast<int16_t>(Radio::readByte(REG_RSSIVALUE) / 2);
 
         packetStamp = esp_timer_get_time();
 #if defined(RADIO_SX127X)

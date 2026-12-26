@@ -8,7 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): addressReply() for 2W replies, toggleRxLed(), message on the screen when LittleFS is missing, comments translated, IRAM_ATTR removed from task code.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (key material on the serial port only), ESP-IDF messages kept with their level.
-// Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen, radio signal level in the MQTT frame, 1W button decoded in one place.
+// Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen (its pages start once the devices are loaded), radio signal level in the MQTT frame, 1W button decoded in one place.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -165,6 +165,7 @@ void setup() {
     cozyDevice2W = IOHC::iohcCozyDevice2W::getInstance();
     otherDevice2W = IOHC::iohcOtherDevice2W::getInstance();
     remoteMap = IOHC::iohcRemoteMap::getInstance();
+    setDisplayDevicesReady();  // haven-io: the screen pages can now read the blinds and remotes
 
     Cmd::createCommands();
 

@@ -2,7 +2,7 @@
 // Modified by sqidram (2026) for Haven-io: version check removed on boards without OTA (NO_UPDATE_CHECK). GitHub certificate moved to certs/. Note for cppcheck. Embedded certificate name follows its path from the root.
 // Modified by sqidram (2026) for Haven-io (audit, quality): helpers only built with the update check, user agent from DEVICE_HOSTNAME.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
-// Modified by sqidram (2026) for Haven-io: check back on every board (also the LilyGo, updated over USB) and for dev builds; versions compared by number.
+// Modified by sqidram (2026) for Haven-io: check back on every board (also the LilyGo, updated over USB) and for dev builds; versions compared by number; a failed check is retried after 15 minutes.
 #include "network/version_info.h"
 #include "core/log_buffer.h"
 
@@ -30,7 +30,8 @@ extern "C" {
 namespace {
 
 constexpr uint32_t VERSION_CHECK_INTERVAL_MS = 24UL * 60UL * 60UL * 1000UL;
-constexpr uint32_t VERSION_CHECK_RETRY_MS = 30000UL;
+constexpr uint32_t VERSION_CHECK_RETRY_MS = 30000UL;        // Wi-Fi not connected yet
+constexpr uint32_t VERSION_CHECK_FAILED_RETRY_MS = 15UL * 60UL * 1000UL;
 constexpr char GITHUB_RELEASE_URL_PREFIX[] =
     "https://api.github.com/repos/";
 
@@ -55,10 +56,6 @@ std::string s_globalCaPem;
 // The name comes from the embedded file's path (board_build.embed_txtfiles = firmware/certs/github-ca.pem).
 extern const uint8_t _binary_firmware_certs_github_ca_pem_start[] asm("_binary_firmware_certs_github_ca_pem_start");
 extern const uint8_t _binary_firmware_certs_github_ca_pem_end[] asm("_binary_firmware_certs_github_ca_pem_end");
-
-bool hasElapsed(uint32_t now, uint32_t since, uint32_t interval) {
-  return static_cast<uint32_t>(now - since) >= interval;
-}
 
 std::string normalizeVersion(const std::string &version) {
   if (version.size() > 1 && (version[0] == 'v' || version[0] == 'V')) {
@@ -291,21 +288,19 @@ void versionInfoTask(void * /*arg*/) {
     bool shouldCheck = false;
     if (s_versionInfoMutex && WiFi.status() == WL_CONNECTED) {
       xSemaphoreTake(s_versionInfoMutex, portMAX_DELAY);
-      shouldCheck = !s_versionInfoState.checkCompleted ||
-                    hasElapsed(now, s_versionInfoState.lastCheckAtMs,
-                               VERSION_CHECK_INTERVAL_MS);
-      if (s_versionInfoState.checkCompleted &&
-          !hasElapsed(now, s_versionInfoState.lastCheckAtMs,
-                      VERSION_CHECK_INTERVAL_MS)) {
-        waitMs = VERSION_CHECK_INTERVAL_MS -
-                 static_cast<uint32_t>(now - s_versionInfoState.lastCheckAtMs);
-      }
+      // haven-io: a failed check (network not ready yet, GitHub unreachable) is tried again
+      // after 15 minutes, not 24 hours.
+      const uint32_t interval = s_versionInfoState.checkOk ? VERSION_CHECK_INTERVAL_MS
+                                                           : VERSION_CHECK_FAILED_RETRY_MS;
+      const uint32_t since = static_cast<uint32_t>(now - s_versionInfoState.lastCheckAtMs);
+      shouldCheck = !s_versionInfoState.checkCompleted || since >= interval;
+      if (!shouldCheck) waitMs = interval - since;
       xSemaphoreGive(s_versionInfoMutex);
     }
 
     if (shouldCheck) {
       checkLatestRelease();
-      waitMs = VERSION_CHECK_INTERVAL_MS;
+      continue;  // the next wait is computed from the result
     }
 
     vTaskDelay(pdMS_TO_TICKS(std::max<uint32_t>(1000UL, waitMs)));
