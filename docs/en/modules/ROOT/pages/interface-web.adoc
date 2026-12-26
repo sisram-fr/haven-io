@@ -15,7 +15,7 @@ At the top right:
 
 * a *green dot* when the live link with the board works (grey otherwise);
 * the *language* choice: English, French, German, Dutch or Italian (by default, the browser language, otherwise English);
-* the *☀ / ☾* button to switch between light and dark theme (dark by default).
+* the *☀ / ☾* button to switch between light and dark theme. Until you choose, the interface follows your device setting (dark if it gives none); your choice is remembered by the browser.
 
 == The Devices page
 
