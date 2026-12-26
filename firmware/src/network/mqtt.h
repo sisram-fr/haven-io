@@ -2,10 +2,12 @@
 // Modified by sqidram (2026) for Haven-io (audit): discovery functions no longer take the blind key.
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings shared between tasks (getMqttSettings/setMqttSettings).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused MQTT_PREFIX_LEN removed.
+// Modified by sqidram (2026) for Haven-io: blind discovery with its class and room; physical remotes as Home Assistant devices with an event entity.
 #ifndef MQTT_HANDLER_H
 #define MQTT_HANDLER_H
 #include "user_config.h"
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 // haven-io: start of all topics ("havenio/") and its length, to split received topics.
@@ -38,9 +40,20 @@ std::string mqttDiscoveryTopic();
 
 void initMqtt();
 void connectToMqtt();  // asks the MQTT task to connect now
-void publishDiscovery(const std::string &id, const std::string &name);
-void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
-                                uint32_t travelTime);
+// haven-io: what Home Assistant needs to know about a blind.
+struct BlindDiscovery {
+    std::string id;           // radio address, 6 hex characters
+    std::string name;
+    std::string deviceClass;  // cover class: shutter, blind, window...
+    std::string area;         // room, "" = none
+    uint32_t travelTime;
+};
+void publishBlindDiscovery(const BlindDiscovery &blind);  // cover, its buttons and travel time
+// haven-io: a physical remote linked in RemoteMap.json is a device with an event entity
+// (open, close, stop, vent, force), to trigger any automation.
+void publishRemoteDiscovery(const std::string &id, const std::string &name);
+void removeRemoteDiscovery(const std::string &id);
+void publishRemoteEvent(const std::string &id, const char *button);
 void handleMqttConnect();
 void publishCoverState(const std::string &id, const char *state);
 void publishCoverPosition(const std::string &id, float position);

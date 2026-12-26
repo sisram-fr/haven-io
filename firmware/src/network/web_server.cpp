@@ -8,6 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf(), fallback defaults from user_config.h, commented-out include removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: main page opened by its .gz name (no false file system error).
+// Modified by sqidram (2026) for Haven-io: blind type and room in /api/devices.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -282,6 +283,8 @@ void handleApiDevices(AsyncWebServerRequest *request, JsonArray &root) {
     deviceObj["paired"] = r.paired;
     deviceObj["active"] = r.paired;  // haven-io: read by the interface ("Active" checkbox)
     deviceObj["repeatOnNoResponse"] = r.repeatOnNoResponse;
+    deviceObj["device_class"] = r.deviceClass.c_str();  // haven-io: Home Assistant type
+    deviceObj["area"] = r.area.c_str();                 // haven-io: room ("" = none)
   }
 
   // Provide a generic command interface as last entry

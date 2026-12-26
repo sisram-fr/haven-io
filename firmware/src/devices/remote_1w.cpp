@@ -8,6 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): mode4 variant as an argument, not the address (B4); restoreFrom (B6); no per-blind MQTT subscription (B8).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf() (one blind search), pasted radio logs replaced by short notes, toggleRxLed().
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
+// Modified by sqidram (2026) for Haven-io: cover class and room of each blind (1W.json "device_class", "area"); one function publishes a blind to Home Assistant, also after a travel time change.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -521,6 +522,13 @@ namespace IOHC {
             } else {
                 r.repeatOnNoResponse = false;
             }
+            // haven-io: optional, files written before have neither (shutter, no room).
+            if (jobj["device_class"].is<std::string>() && isCoverClass(jobj["device_class"].as<std::string>())) {
+                r.deviceClass = jobj["device_class"].as<std::string>();
+            }
+            if (jobj["area"].is<std::string>()) {
+                r.area = jobj["area"].as<std::string>();
+            }
             r.positionTracker.setTravelTime(r.travelTime);
             if (jobj["position"].is<float>() || jobj["position"].is<int>()) {
                 r.positionTracker.setPosition(
@@ -598,6 +606,8 @@ namespace IOHC {
 
             jobj["paired"] = r.paired;
             jobj["repeatOnNoResponse"] = r.repeatOnNoResponse;
+            jobj["device_class"] = r.deviceClass;
+            if (!r.area.empty()) jobj["area"] = r.area;
         }
         const size_t written = serializeJson(doc, f);
         f.flush();
@@ -688,15 +698,9 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         remotes.push_back(r);
         nvs_write_sequence(r.node, r.sequence);
         save();
-#if defined(MQTT)
-        if (mqttClient.connected()) {
-            std::string id = bytesToHexString(r.node, sizeof(r.node));
-            publishDiscovery(id, r.name);
-            publishTravelTimeDiscovery(id, r.name, r.travelTime);
-            // haven-io (audit B8): no per-blind subscription: the havenio/+/... wildcards
-            // (onMqttConnect) already cover it; both together could deliver a command twice.
-        }
-#endif
+        // haven-io (audit B8): no per-blind subscription: the havenio/+/... wildcards
+        // (onMqttConnect) already cover it; both together could deliver a command twice.
+        publishToHomeAssistant(r);
         return true;
     }
 
@@ -736,13 +740,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         }
         it->name = name;
         save();
-#if defined(MQTT)
-        if (mqttClient.connected()) {
-            std::string id = bytesToHexString(it->node, sizeof(it->node));
-            publishDiscovery(id, it->name);
-            publishTravelTimeDiscovery(id, it->name, it->travelTime);
-        }
-#endif
+        publishToHomeAssistant(*it);
         return true;
     }
 
@@ -818,7 +816,59 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         it->travelTime = travelTime;
         it->positionTracker.setTravelTime(travelTime);
         save();
+        publishToHomeAssistant(*it);  // haven-io: before, Home Assistant kept the old travel time
         return true;
+    }
+
+    bool iohcRemote1W::isCoverClass(const std::string &deviceClass) {
+        static const char *const classes[] = {"shutter", "blind", "shade", "awning", "curtain",
+                                              "window", "garage", "gate", "door", "damper"};
+        return std::any_of(std::begin(classes), std::end(classes),
+                           [&](const char *c) { return deviceClass == c; });
+    }
+
+    bool iohcRemote1W::setDeviceClass(const std::string &description, const std::string &deviceClass) {
+        if (!isCoverClass(deviceClass)) {
+            logWarning("Unknown blind type %s", deviceClass.c_str());
+            return false;
+        }
+        ListGuard guard;
+        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
+            return e.description == description;
+        });
+        if (it == remotes.end()) {
+            logWarning("Device %s not found", description.c_str());
+            return false;
+        }
+        it->deviceClass = deviceClass;
+        save();
+        publishToHomeAssistant(*it);
+        return true;
+    }
+
+    bool iohcRemote1W::setArea(const std::string &description, const std::string &area) {
+        ListGuard guard;
+        auto it = std::find_if(remotes.begin(), remotes.end(), [&](const remote &e) {
+            return e.description == description;
+        });
+        if (it == remotes.end()) {
+            logWarning("Device %s not found", description.c_str());
+            return false;
+        }
+        it->area = area;
+        save();
+        publishToHomeAssistant(*it);
+        return true;
+    }
+
+    void iohcRemote1W::publishToHomeAssistant(const remote &r) {
+#if defined(MQTT)
+        if (!mqttClient.connected()) return;
+        publishBlindDiscovery({bytesToHexString(r.node, sizeof(r.node)), r.name.empty() ? r.description : r.name,
+                               r.deviceClass, r.area, r.travelTime});
+#else
+        (void) r;
+#endif
     }
 
     bool iohcRemote1W::setRepeatOnNoResponse(const std::string &description, bool repeatOnNoResponse) {

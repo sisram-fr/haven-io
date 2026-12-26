@@ -11,13 +11,15 @@ namespace IOHC {
         // Radio noise can look like frames from random addresses: the list is bounded,
         // the device heard the longest time ago makes room.
         constexpr size_t MAX_HEARD_DEVICES = 16;
+        constexpr int64_t SAME_PRESS_US = 1500000;  // frames closer than this: one press
 
         std::mutex s_mutex;
         std::vector<HeardDevice> s_devices;
     }
 
-    void recordHeard(const address node, int16_t rssi, const std::string &action) {
+    bool recordHeard(const address node, int16_t rssi, const std::string &action) {
         std::lock_guard<std::mutex> lock(s_mutex);
+        const int64_t now = esp_timer_get_time();
         auto it = std::find_if(s_devices.begin(), s_devices.end(), [&](const HeardDevice &d) {
             return memcmp(d.node, node, sizeof(address)) == 0;
         });
@@ -30,9 +32,12 @@ namespace IOHC {
             it = s_devices.end() - 1;
             memcpy(it->node, node, sizeof(address));
         }
+        const bool newPress = it->lastHeardUs == 0 || it->action != action ||
+                              now - it->lastHeardUs >= SAME_PRESS_US;
         if (rssi != 0) it->rssi = rssi;  // keep the last measured level
-        it->lastHeardUs = esp_timer_get_time();
+        it->lastHeardUs = now;
         it->action = action;
+        return newPress;
     }
 
     std::vector<HeardDevice> getHeardDevices() {

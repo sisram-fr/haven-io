@@ -1,7 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused macros and commented-out pins removed.
-// Modified by sqidram (2026) for Haven-io: battery measurement pins (LilyGo T3 and T3S3).
+// Modified by sqidram (2026) for Haven-io: battery measurement pins (LilyGo T3 and T3S3), board name.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -64,6 +64,17 @@
 #define RADIO_DIO0_PIN      26
 #define RADIO_RST_PIN       14
 #define BOARD_LED_PIN       25
+#endif
+
+// haven-io: board name, shown as the gateway's hardware in Home Assistant.
+#if defined(LILYGO_T3S3)
+#define BOARD_NAME "LilyGo T3S3"
+#elif defined(LILYGO)
+#define BOARD_NAME "LilyGo T3 V1.6.1"
+#elif defined(HELTEC)
+#define BOARD_NAME "Heltec WiFi LoRa 32 V2"
+#else
+#define BOARD_NAME "ESP32 + SX1276"
 #endif
 
 // haven-io: battery voltage, through a divider by 2 on the board (LiPo on the JST connector).

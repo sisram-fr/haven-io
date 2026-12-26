@@ -38,6 +38,8 @@ Dans les tableaux, `<volet>` désigne le *nom de description* du volet tel qu'il
 | `edit1W <volet> <nom>` | Renommer un volet
 | `time1W <volet> <secondes>` | Régler le temps de course
 | `repeat1W <volet> <0\|1>` | Répéter l'ordre si le volet ne répond pas (1 = oui)
+| `type1W <volet> <type>` | Type pour Home Assistant : `shutter`, `blind`, `shade`, `awning`, `curtain`, `window`, `garage`, `gate`, `door`, `damper`
+| `room1W <volet> [pièce]` | Pièce proposée à Home Assistant (vide = aucune)
 | `del1W <volet>` | Supprimer un volet
 | `list1W` | Lister les volets
 | `pair <volet>` | Mettre le volet en mode appairage

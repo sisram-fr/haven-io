@@ -28,6 +28,8 @@ Pour retirer un lien, ouvrez la télécommande et cliquez sur *Délier*.
 TIP: Une télécommande peut être liée à plusieurs volets.
 Les liens sont enregistrés dans le fichier `RemoteMap.json` de la carte.
 
+Une fois ajoutée, la télécommande apparaît aussi dans Home Assistant comme un appareil avec une entité événement *Button* : chaque appui (`open`, `close`, `stop`…) peut déclencher une automatisation. Voir xref:home-assistant.adoc[].
+
 WARNING: La gestion des télécommandes est encore *en développement*.
 L'ajout, la suppression ou le choix du volet peuvent parfois mal fonctionner.
 En cas de souci, voir xref:depannage.adoc[].

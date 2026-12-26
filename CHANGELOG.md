@@ -30,6 +30,9 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Automatic publication of the documentation on GitHub Pages (https://sisram-fr.github.io/haven-io/).
 - OLED screen: information pages shown in turn every 5 seconds: all blinds (position, moving arrow), status (Wi-Fi, MQTT, battery level and an estimate of charging on the LilyGo T3 and T3S3), radio signal of each remote heard (dBm, how long ago), then one page per blind (address, position, travel time, remotes) and per remote (address, signal, last button, linked blinds). Radio events still show for 8 seconds. Accented names are shown correctly. The moving-logo screensaver is replaced by a 1-2 pixel shift of the picture (burn-in).
 - Battery measurement on the LilyGo T3 (GPIO 35) and T3S3 (GPIO 1); signal level (`rssi`, dBm) of every received frame, also in the MQTT frame message.
+- Blind *Type* (roller shutter, blind, shade, awning, window…) and *Room* in the blind settings of the web interface (`type1W`, `room1W` on the console, `device_class` and `area` in `1W.json`): Home Assistant gets the right cover class (icon, voice commands) and a suggested area for new blinds. Default type: roller shutter.
+- Home Assistant: each remote linked in `RemoteMap.json` is a device with a *Button* event entity (`open`, `close`, `stop`, `vent`, `force`, once per press, topic `havenio/remote/<id>/event`), to trigger any automation from a physical remote.
+- Home Assistant: the gateway card shows the board model, the MAC address and a link to the web interface.
 
 ### Changed
 - Project reorganised: `firmware/` (code sorted by theme), `web/`, `docs/`; `platformio.ini` at the root, to open the project directly in VS Code or CLion.
@@ -54,6 +57,8 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 ### Fixed
 - Home Assistant: no more doubled names ("Volet Salon Volet Salon"): the cover has no name of its own (`null`) and the other entities of a blind are named "Pair", "Add", "Remove", "Travel time"; the buttons and the travel time are in the *Configuration* section, the radio log and frame sensor in *Diagnostic*; the Wi-Fi signal and free memory keep long-term statistics (`state_class`); the frame sensor state is the button or command only (a state is limited to 255 characters). The entity IDs do not change.
 - Home Assistant no longer warns at every start about the Wi-Fi signal sensor: its discovery now declares the `dBm` unit.
+- Home Assistant: the *Remove* (unpair) button of a blind is disabled by default for new blinds, so it is not pressed by mistake.
+- Home Assistant kept the old travel time after a change from the web interface or the console: it is now published again.
 - When the file system is missing (board flashed without it), the screen now shows "No file system" and the serial console says how to fix it (before: the board stopped silently).
 - USB console: a line ending with only `LF` or only `CR` lost its last characters (`help` became `hel` and was unknown); two spaces between words gave an empty argument.
 - Serial port: two tasks writing at the same time no longer mix their lines; no more false "does not exist" errors when the firmware checks its own files or serves the web page (the main page is opened by its `.gz` name and the font is now compressed too, like the other files).

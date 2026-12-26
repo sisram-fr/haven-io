@@ -37,6 +37,8 @@ The *pencil* button opens the blind settings:
 
 | Name | The name shown in the interface and in Home Assistant.
 | Full opening time | The *travel time* in seconds. Used to estimate the position. See xref:appairage-volets.adoc#temps-de-course[Setting the travel time].
+| Type | What the blind is (roller shutter, blind, window, awning…), for Home Assistant: icon and voice commands. Default: roller shutter.
+| Room | Suggested to Home Assistant when it creates the blind. Optional.
 | Repeat the command if the blind does not react | Sends the order again if the blind did not seem to react.
 | Pair / Unpair | Adds or removes the board as a remote of the blind. See xref:appairage-volets.adoc[].
 | Protection | *Safety lock.* While it is on, *Unpair* and *Delete* are blocked.

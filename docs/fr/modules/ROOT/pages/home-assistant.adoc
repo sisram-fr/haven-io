@@ -40,12 +40,18 @@ NOTE: Vérifiez les journaux de Mosquitto en cas de problème : ils indiquent si
 
 Chaque volet devient un *appareil* séparé, avec :
 
-* une entité *volet* (`cover`), qui porte le nom du volet : ouvrir, fermer, arrêter, choisir une position de 0 à 100 % ;
+* une entité *volet* (`cover`), qui porte le nom du volet : ouvrir, fermer, arrêter, choisir une position de 0 à 100 %. Son genre (volet roulant, store, fenêtre…) est le *Type* choisi dans les réglages du volet de l'interface web (voir xref:interface-web.adoc[]) : il décide de l'icône et des commandes vocales. Par défaut : volet roulant ;
 * dans la partie *Configuration* de l'appareil : un *nombre* *Travel time* (le temps d'ouverture, en secondes) et trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
+*Remove* est *désactivé par défaut*, pour ne pas l'appuyer par erreur : activez-le dans les réglages de l'entité si vous en avez besoin.
+
+La *Pièce* des réglages du volet est proposée à Home Assistant quand il crée l'appareil. Pour un volet déjà présent dans Home Assistant, changez la pièce dans Home Assistant lui-même.
+
+Chaque télécommande liée dans l'interface web (voir xref:telecommandes.adoc[]) devient aussi un *appareil*, avec une entité *événement* *Button* : `open`, `close`, `stop`, `vent` ou `force`, une fois par appui.
+Elle sert à déclencher n'importe quelle automatisation depuis une télécommande physique, par exemple « quand la télécommande du salon ferme, éteindre les lumières ».
 
 Les entités d'un volet sont nommées sans le nom du volet (Home Assistant l'ajoute devant) : « Volet Salon Pair », et non « Volet Salon Volet Salon pair ».
 
-La passerelle elle-même apparaît comme l'appareil *{gateway-name}*.
+La passerelle elle-même apparaît comme l'appareil *{gateway-name}*. Sa fiche indique la version du firmware, le modèle de carte, l'adresse MAC et un lien *Visiter* vers l'interface web.
 Son entité *Firmware* (une entité de *mise à jour*) indique la version installée, la dernière version publiée et un lien vers elle ; Home Assistant la signale quand une version plus récente existe.
 La carte ne se met pas à jour depuis Home Assistant : passez par l'interface web ou le câble USB (voir xref:mises-a-jour.adoc[]).
 Elle a aussi une entité *événement* « IOHC Radio Log » : chaque trame radio reçue ou envoyée y apparaît (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, avec l'adresse d'origine et la commande).
@@ -108,6 +114,7 @@ Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exe
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | depuis la carte | Adresse IP, force du Wi-Fi (dBm), mémoire libre (octets)
 | `havenio/info/version` | depuis la carte | Version du firmware installée (par exemple `0.1.0`)
 | `havenio/info/version/update` | depuis la carte | JSON de l'entité de mise à jour *Firmware* : `installed_version`, `latest_version`, `release_url`, et `release_summary` quand la vérification a échoué
+| `havenio/remote/<id>/event` | depuis la carte | Bouton d'une télécommande liée : `{"event_type":"close"}` (`open`, `close`, `stop`, `vent`, `force`)
 |===
 
 NOTE: Le début des topics (`havenio`) et des identifiants Home Assistant (`havenio_`) se règle dans `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choisissez-le *avant* la première installation : le changer ensuite crée de nouvelles entités dans Home Assistant.
@@ -121,9 +128,11 @@ NOTE: Le début des topics (`havenio`) et des identifiants Home Assistant (`have
 {"name":null,"command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
  "position_topic":"havenio/B60D1A/position","set_position_topic":"havenio/B60D1A/position/set",
  "unique_id":"havenio_B60D1A","payload_open":"OPEN","payload_close":"CLOSE","payload_stop":"STOP",
- "device_class":"blind","availability_topic":"havenio/status"}
+ "device_class":"shutter","availability_topic":"havenio/status"}
 ----
 
 `"name": null` : le volet prend le nom de son appareil.
-Les boutons sont déclarés sur `homeassistant/button/<id>_pair/config`, `<id>_add/config` et `<id>_remove/config`, avec `"name":"Pair"` (`Add`, `Remove`) et `"entity_category":"config"`.
+`"device_class"` : le *Type* du volet ; son `"device"` contient `"suggested_area"` quand une *Pièce* est choisie.
+Les boutons sont déclarés sur `homeassistant/button/<id>_pair/config`, `<id>_add/config` et `<id>_remove/config`, avec `"name":"Pair"` (`Add`, `Remove`) et `"entity_category":"config"` ; *Remove* a en plus `"enabled_by_default":false`.
+Une télécommande est déclarée sur `homeassistant/event/havenio_remote_<id>/config`.
 ====

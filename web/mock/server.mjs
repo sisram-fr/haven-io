@@ -10,9 +10,9 @@ const ROOT = path.resolve(import.meta.dirname, "../../firmware/data/web_interfac
 const PORT = Number(process.env.PORT || 8080);
 
 const devices = [
-  { id: "a1b2c3", name: "Velux chambre", description: "VELUX_1", travel_time: 25, paired: true, active: true, repeatOnNoResponse: false, position: 0 },
-  { id: "d4e5f6", name: "Volet salon", description: "SALON", travel_time: 30, paired: true, active: true, repeatOnNoResponse: true, position: 35 },
-  { id: "0a1b2c", name: "Volet cuisine", description: "CUISINE", travel_time: 20, paired: false, active: false, repeatOnNoResponse: false, position: 100 },
+  { id: "a1b2c3", name: "Velux chambre", description: "VELUX_1", travel_time: 25, paired: true, active: true, repeatOnNoResponse: false, device_class: "blind", area: "", position: 0 },
+  { id: "d4e5f6", name: "Volet salon", description: "SALON", travel_time: 30, paired: true, active: true, repeatOnNoResponse: true, device_class: "shutter", area: "Salon", position: 35 },
+  { id: "0a1b2c", name: "Volet cuisine", description: "CUISINE", travel_time: 20, paired: false, active: false, repeatOnNoResponse: false, device_class: "shutter", area: "", position: 100 },
 ];
 const remotes = [
   { id: "fd316f", name: "Living room remote", devices: ["d4e5f6"] },

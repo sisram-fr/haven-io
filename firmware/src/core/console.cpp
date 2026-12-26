@@ -8,6 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): console in its own task (no longer in the esp_timer task); one entry point
 //   for the console and the web (Cmd::execute), one command at a time; cat, rm and editRemote check their arguments.
 // Modified by sqidram (2026) for Haven-io (audit): mqttUser / mqttPass without a value remove it (B7); mode4 variant (B4).
+// Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -213,6 +214,26 @@ void createCommands() {
         std::transform(value.begin(), value.end(), value.begin(), ::tolower);
         bool enabled = value == "1" || value == "true" || value == "yes" || value == "on";
         IOHC::iohcRemote1W::getInstance()->setRepeatOnNoResponse(cmd->at(1), enabled);
+    });
+    Cmd::addHandler("type1W", "Home Assistant type of a 1W device: shutter, blind, shade, awning, curtain, window, garage, gate, door, damper",
+                    [](Tokens *cmd)-> void {
+        if (cmd->size() < 3) {
+            logWarning("Usage: type1W <description> <type>");
+            return;
+        }
+        IOHC::iohcRemote1W::getInstance()->setDeviceClass(cmd->at(1), cmd->at(2));
+    });
+    Cmd::addHandler("room1W", "Room of a 1W device for Home Assistant, empty = none: room1W <description> [room]",
+                    [](Tokens *cmd)-> void {
+        if (cmd->size() < 2) {
+            logWarning("Usage: room1W <description> [room]");
+            return;
+        }
+        std::string room;
+        for (size_t i = 2; i < cmd->size(); ++i) {
+            room += (i > 2 ? " " : "") + cmd->at(i);
+        }
+        IOHC::iohcRemote1W::getInstance()->setArea(cmd->at(1), room);
     });
     Cmd::addHandler("list1W", "List 1W devices", [](Tokens *cmd)-> void {
         const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();

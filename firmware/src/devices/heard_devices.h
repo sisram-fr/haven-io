@@ -17,7 +17,10 @@ namespace IOHC {
         std::string action;        // last button ("close"…) or command ("cmd 20")
     };
 
-    void recordHeard(const address node, int16_t rssi, const std::string &action);
+    // Returns true for a new press: a remote sends the same button several times (repeated
+    // frames, several sequence numbers); frames less than 1.5 s apart with the same button
+    // are one press.
+    bool recordHeard(const address node, int16_t rssi, const std::string &action);
     std::vector<HeardDevice> getHeardDevices();  // copy, most recent first
 }
 

@@ -113,6 +113,9 @@ function DeviceAddModal() {
   );
 }
 
+// Home Assistant cover types (device_class), in the same order as the firmware list.
+const COVER_TYPES = ["shutter", "blind", "shade", "awning", "curtain", "window", "garage", "gate", "door", "damper"];
+
 function DeviceEditModal({ device: initial }) {
   const { t } = useI18n();
   const { act, closeModal, refreshDevices } = useApp();
@@ -120,6 +123,8 @@ function DeviceEditModal({ device: initial }) {
   const [name, setName] = useState(initial.name || "");
   const [travel, setTravel] = useState(String(initial.travel_time ?? ""));
   const [repeat, setRepeat] = useState(!!initial.repeatOnNoResponse);
+  const [type, setType] = useState(initial.device_class || "shutter");
+  const [room, setRoom] = useState(initial.area || "");
   const [locked, setLocked] = useState(!!initial.active);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(null);
@@ -128,7 +133,11 @@ function DeviceEditModal({ device: initial }) {
   useEffect(() => {
     api.get("/api/devices").then((list) => {
       const d = (list || []).find((x) => x.id === initial.id);
-      if (d) setDevice(d);
+      if (d) {
+        setDevice(d);
+        setType(d.device_class || "shutter");
+        setRoom(d.area || "");
+      }
     }).catch(() => {});
   }, []);
 
@@ -141,6 +150,8 @@ function DeviceEditModal({ device: initial }) {
     const seconds = parseInt(travel, 10);
     if (ok && seconds > 0 && seconds !== device.travel_time) ok = !!(await act(() => run("time1W " + seconds))) && ok;
     if (ok && repeat !== !!device.repeatOnNoResponse) ok = !!(await act(() => run("repeat1W " + (repeat ? "1" : "0")))) && ok;
+    if (ok && type !== (device.device_class || "shutter")) ok = !!(await act(() => run("type1W " + type))) && ok;
+    if (ok && room.trim() !== (device.area || "")) ok = !!(await act(() => run(("room1W " + room.trim()).trim()))) && ok;
     setBusy(null);
     await refreshDevices();
     if (ok) closeModal();
@@ -168,6 +179,14 @@ function DeviceEditModal({ device: initial }) {
       <Field label={t("deviceEdit.name")}><TextInput value={name} onValue={setName} maxLength={40} /></Field>
       <Field label={t("deviceEdit.travel")} hint={t("deviceEdit.travelHint")}>
         <TextInput type="number" min="1" max="300" inputMode="numeric" value={travel} onValue={setTravel} />
+      </Field>
+      <Field label={t("deviceEdit.type")} hint={t("deviceEdit.typeHint")}>
+        <select class="input" value={type} onChange={(e) => setType(e.currentTarget.value)}>
+          {COVER_TYPES.map((c) => <option key={c} value={c}>{t("coverType." + c)}</option>)}
+        </select>
+      </Field>
+      <Field label={t("deviceEdit.room")} hint={t("deviceEdit.roomHint")}>
+        <TextInput value={room} onValue={setRoom} maxLength={40} />
       </Field>
       <div class="mt-2"><Toggle label={t("deviceEdit.repeat")} checked={repeat} onChange={setRepeat} /></div>
 

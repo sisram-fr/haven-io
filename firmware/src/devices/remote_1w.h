@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): restoreFrom (B6).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf().
 // Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
+// Modified by sqidram (2026) for Haven-io: cover class and room of each blind (Home Assistant).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -28,6 +29,7 @@
 #include <string>
 #include "core/tokens.h"
 #include "devices/blind_position.h"
+#include "user_config.h"
 
 #define IOHC_1W_REMOTE  "/1W.json"
 
@@ -71,7 +73,14 @@ namespace IOHC {
             float lastSavedPosition{0.0f};
             std::string lastPublishedState{};
             float targetPosition{-1.0f};
+            // haven-io: what the blind is, for Home Assistant (icon, voice commands) and its room
+            // (suggested_area, used when Home Assistant creates the device). Set in the web interface.
+            std::string deviceClass{DEFAULT_COVER_CLASS};
+            std::string area;
         };
+
+        // The Home Assistant cover classes a blind can have.
+        static bool isCoverClass(const std::string &deviceClass);
 
         static iohcRemote1W* getInstance();
         ~iohcRemote1W() override = default;
@@ -91,10 +100,13 @@ namespace IOHC {
         bool renameRemote(const std::string &description, const std::string &name);
         bool setTravelTime(const std::string &description, uint32_t travelTime);
         bool setRepeatOnNoResponse(const std::string &description, bool repeatOnNoResponse);
+        bool setDeviceClass(const std::string &description, const std::string &deviceClass);
+        bool setArea(const std::string &description, const std::string &area);
         void updatePositions();
 
     private:
         iohcRemote1W();
+        static void publishToHomeAssistant(const remote &r);  // discovery of all its entities, if MQTT is connected
 
 
     protected:

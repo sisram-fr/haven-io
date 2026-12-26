@@ -37,6 +37,8 @@ Le bouton *crayon* ouvre les réglages du volet :
 
 | Nom | Le nom affiché dans l'interface et dans Home Assistant.
 | Durée d'une ouverture complète | Le *temps de course* en secondes. Sert à estimer la position. Voir xref:appairage-volets.adoc#temps-de-course[Régler le temps de course].
+| Type | Ce qu'est le volet (volet roulant, store, fenêtre, store banne…), pour Home Assistant : icône et commandes vocales. Par défaut : volet roulant.
+| Pièce | Proposée à Home Assistant quand il crée le volet. Facultative.
 | Répéter la commande si le volet ne réagit pas | Renvoie l'ordre si le volet ne semble pas avoir réagi.
 | Associer / Dissocier | Ajoute ou retire la carte comme télécommande du volet. Voir xref:appairage-volets.adoc[].
 | Protection | *Verrou de sécurité.* Tant qu'il est activé, *Dissocier* et *Supprimer* sont bloqués.

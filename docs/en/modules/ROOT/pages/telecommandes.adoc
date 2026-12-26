@@ -28,6 +28,8 @@ To remove a link, open the remote and click *Unlink*.
 TIP: One remote can be linked to several blinds.
 Links are saved in the board's `RemoteMap.json` file.
 
+Once added, the remote also appears in Home Assistant as a device with a *Button* event entity: each press (`open`, `close`, `stop`…) can trigger an automation. See xref:home-assistant.adoc[].
+
 WARNING: Remote management is still *in development*.
 Adding, removing or choosing the blind may sometimes misbehave.
 If you run into trouble, see xref:depannage.adoc[].

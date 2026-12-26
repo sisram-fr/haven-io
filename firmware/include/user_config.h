@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names gathered here (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
 // Modified by sqidram (2026) for Haven-io (audit): unused admin/admin credentials replaced by WEB_USERNAME (optional web password).
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings only accessed through network/mqtt.cpp.
+// Modified by sqidram (2026) for Haven-io: default Home Assistant type of a blind (DEFAULT_COVER_CLASS).
 // Modified by sqidram (2026) for Haven-io (audit): MDNS_URL removed (the address follows the saved name).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused Wi-Fi macros and ESP8266 branch removed, fallback network defaults.
 /*
@@ -36,6 +37,7 @@
 #define MQTT_BASE_TOPIC   "havenio"               // MQTT topics: havenio/<id>/set, havenio/status...
 #define MQTT_ID_PREFIX    "havenio_"              // start of the unique IDs in Home Assistant
 #define OLED_TITLE        "Haven-io"            // text next to the logo on the OLED screen
+#define DEFAULT_COVER_CLASS "shutter"           // Home Assistant type of a blind until set in its settings
 
 // WiFi credentials are set through the setup portal (network SETUP_AP_SSID, page /setup.html)
 

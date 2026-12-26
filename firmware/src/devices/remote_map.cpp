@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): invalid RemoteMap.json addresses skipped at load.
 // Modified by sqidram (2026) for Haven-io (audit, quality): size printed with %u.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
+// Modified by sqidram (2026) for Haven-io: each remote is published to Home Assistant (added, renamed, removed, file restored).
 #include "devices/remote_map.h"
 #include "core/log_buffer.h"
 #include <ArduinoJson.h>
@@ -10,9 +11,22 @@
 #include "protocol/iohc_crypto.h"
 #include "devices/remote_1w.h"
 #include <cstring>
+#if defined(MQTT)
+#include "network/mqtt.h"
+#endif
 #include <algorithm>
 
 namespace IOHC {
+
+    // haven-io: the remote as a Home Assistant device (event entity), when MQTT is connected.
+    static void publishToHomeAssistant(const address node, const std::string &name) {
+#if defined(MQTT)
+        if (mqttClient.connected()) publishRemoteDiscovery(bytesToHexString(node, sizeof(address)), name);
+#else
+        (void) node;
+        (void) name;
+#endif
+    }
 
     static std::string resolveDevice(const std::string &device) {
         const auto &remotes = iohcRemote1W::getInstance()->getRemotes();
@@ -65,6 +79,7 @@ namespace IOHC {
                 e.devices.push_back(resolveDevice(v.as<std::string>()));
             }
             _entries.push_back(e);
+            publishToHomeAssistant(e.node, e.name);  // after a restored backup (at start-up: not connected yet)
         }
         logInfo("Loaded %u remotes map", static_cast<unsigned>(_entries.size()));
         return true;
@@ -111,6 +126,7 @@ namespace IOHC {
         memcpy(e.node, node, sizeof(address));
         e.name = name;
         _entries.push_back(e);
+        publishToHomeAssistant(e.node, e.name);
         return save();
     }
 
@@ -155,6 +171,7 @@ namespace IOHC {
             return false;
         }
         it->name = name;
+        publishToHomeAssistant(it->node, it->name);
         return save();
     }
 
@@ -165,6 +182,9 @@ namespace IOHC {
             logWarning("Remote not found");
             return false;
         }
+#if defined(MQTT)
+        if (mqttClient.connected()) removeRemoteDiscovery(bytesToHexString(node, sizeof(address)));
+#endif
         _entries.erase(it);
         return save();
     }

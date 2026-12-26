@@ -38,6 +38,8 @@ In the tables, `<blind>` is the blind's *description name* as found in `1W.json`
 | `edit1W <blind> <name>` | Rename a blind
 | `time1W <blind> <seconds>` | Set the travel time
 | `repeat1W <blind> <0\|1>` | Repeat the command if the blind does not respond (1 = yes)
+| `type1W <blind> <type>` | Home Assistant type: `shutter`, `blind`, `shade`, `awning`, `curtain`, `window`, `garage`, `gate`, `door`, `damper`
+| `room1W <blind> [room]` | Room suggested to Home Assistant (empty = none)
 | `del1W <blind>` | Delete a blind
 | `list1W` | List the blinds
 | `pair <blind>` | Put the blind in pairing mode

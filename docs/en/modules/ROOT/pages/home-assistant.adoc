@@ -40,12 +40,18 @@ NOTE: Check the Mosquitto logs if something goes wrong: they show whether the us
 
 Each blind becomes a separate *device*, with:
 
-* a *cover* entity, named like the blind: open, close, stop, choose a position from 0 to 100%;
+* a *cover* entity, named like the blind: open, close, stop, choose a position from 0 to 100%. Its type (roller shutter, blind, window…) is the *Type* chosen in the blind settings of the web interface (see xref:interface-web.adoc[]): it sets the icon and the voice commands. Default: roller shutter;
 * in the *Configuration* section of the device: a *Travel time* number (the opening time, in seconds) and three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
+*Remove* is *disabled by default*, so it is not pressed by mistake: enable it in the entity settings if you need it.
+
+The *Room* of the blind settings is suggested to Home Assistant when it creates the device. For a blind already in Home Assistant, change the area in Home Assistant itself.
+
+Each remote linked in the web interface (see xref:telecommandes.adoc[]) also becomes a *device*, with a *Button* event entity: `open`, `close`, `stop`, `vent` or `force`, once per press.
+Use it to trigger any automation from a physical remote, for example "when the living room remote closes, turn off the lights".
 
 The entities of a blind are named without the blind's name (Home Assistant adds it in front): "Volet Salon Pair", not "Volet Salon Volet Salon pair".
 
-The gateway itself appears as the *{gateway-name}* device.
+The gateway itself appears as the *{gateway-name}* device. Its device card shows the firmware version, the board model, the MAC address and a *Visit* link to the web interface.
 Its *Firmware* entity (an *update* entity) shows the installed version, the latest published release and a link to it; Home Assistant marks it when a newer version exists.
 The board is not updated from Home Assistant: use the web interface or USB (see xref:mises-a-jour.adoc[]).
 It also has an *event* entity "IOHC Radio Log": every radio frame received or sent appears there (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, with the source address and the command).
@@ -108,6 +114,7 @@ In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | from the board | IP address, Wi-Fi strength (dBm), free memory (bytes)
 | `havenio/info/version` | from the board | Installed firmware version (for example `0.1.0`)
 | `havenio/info/version/update` | from the board | JSON of the *Firmware* update entity: `installed_version`, `latest_version`, `release_url`, and `release_summary` when the check failed
+| `havenio/remote/<id>/event` | from the board | A linked remote's button: `{"event_type":"close"}` (`open`, `close`, `stop`, `vent`, `force`)
 |===
 
 NOTE: The start of the topics (`havenio`) and of the Home Assistant IDs (`havenio_`) is set in `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choose it *before* the first installation: changing it later creates new entities in Home Assistant.
@@ -121,9 +128,11 @@ NOTE: The start of the topics (`havenio`) and of the Home Assistant IDs (`haveni
 {"name":null,"command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
  "position_topic":"havenio/B60D1A/position","set_position_topic":"havenio/B60D1A/position/set",
  "unique_id":"havenio_B60D1A","payload_open":"OPEN","payload_close":"CLOSE","payload_stop":"STOP",
- "device_class":"blind","availability_topic":"havenio/status"}
+ "device_class":"shutter","availability_topic":"havenio/status"}
 ----
 
 `"name": null`: the cover takes the name of its device (the blind).
-Buttons are announced on `homeassistant/button/<id>_pair/config`, `<id>_add/config` and `<id>_remove/config`, with `"name":"Pair"` (`Add`, `Remove`) and `"entity_category":"config"`.
+`"device_class"`: the blind's *Type*; its `"device"` carries `"suggested_area"` when a *Room* is set.
+Buttons are announced on `homeassistant/button/<id>_pair/config`, `<id>_add/config` and `<id>_remove/config`, with `"name":"Pair"` (`Add`, `Remove`) and `"entity_category":"config"`; *Remove* also has `"enabled_by_default":false`.
+A remote is announced on `homeassistant/event/havenio_remote_<id>/config`.
 ====
