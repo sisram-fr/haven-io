@@ -172,7 +172,7 @@ Facultatif mais conseillé, dans *Settings → General* (ou la roue dentée à c
 === Règles des branches et contributions
 
 Tout le monde peut faire un fork du dépôt et ouvrir une pull request : aucun réglage n'est nécessaire pour cela.
-Deux *rulesets* (*Settings → Rules → Rulesets*) protègent les branches :
+Trois *rulesets* (*Settings → Rules → Rulesets*) protègent les branches et les tags de version :
 
 [cols="1,3",options="header"]
 |===
@@ -185,6 +185,9 @@ Aucune approbation n'est exigée (un mainteneur ne peut pas approuver sa propre 
 
 | `master`
 | Lecture seule : aucun envoi, aucune suppression (code d'origine seulement).
+
+| Tags `v*`
+| Seuls les mainteneurs peuvent créer un tag de version ; un tag publié ne peut jamais être déplacé ni supprimé.
 |===
 
 Les administrateurs du dépôt (et les propriétaires de l'organisation) *contournent* ces règles : ils peuvent toujours pousser directement sur `develop`, ou faire un force push en cas d'urgence.

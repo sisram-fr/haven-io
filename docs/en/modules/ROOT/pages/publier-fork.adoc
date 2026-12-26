@@ -172,7 +172,7 @@ Optional but recommended, in *Settings → General* (or the gear next to *About*
 === Branch rules and contributions
 
 Anyone can fork the repository and open a pull request: no setting is needed for that.
-Two *rulesets* (*Settings → Rules → Rulesets*) protect the branches:
+Three *rulesets* (*Settings → Rules → Rulesets*) protect the branches and the release tags:
 
 [cols="1,3",options="header"]
 |===
@@ -185,6 +185,9 @@ No approval is required (a maintainer cannot approve their own pull request); op
 
 | `master`
 | Read-only: no push, no deletion (upstream code only).
+
+| `v*` tags
+| Only maintainers can create a release tag; a published tag can never be moved or deleted.
 |===
 
 Repository administrators (and organisation owners) *bypass* these rules: they can still push straight to `develop`, or force-push in an emergency.
