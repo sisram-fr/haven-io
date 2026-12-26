@@ -211,6 +211,7 @@ export default {
   "security.reminderLink": "Régler un mot de passe",
 
   "footer.by": "Une solution développée par",
+  "footer.donate": "Soutenir Haven-io sur Ko-fi",
 
   "setup.subtitle": "Configuration du Wi-Fi",
   "setup.intro": "Choisissez votre Wi-Fi : la carte s'y connectera ensuite toute seule.",

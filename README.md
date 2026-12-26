@@ -31,6 +31,10 @@ Contributions are welcome: bug reports, ideas, code, translations.
 
 Interface translations are in [`web/src/i18n/`](web/src/i18n/) (English is the reference).
 
+## Support the project
+
+Haven-io is free. If it is useful to you, you can support its development on [Ko-fi](https://ko-fi.com/saidlasram) ☕
+
 ## Credits and licence
 
 Haven-io is a [sqidram](https://github.com/sisram-fr) product. It is based on the work of

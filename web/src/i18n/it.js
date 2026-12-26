@@ -211,6 +211,7 @@ export default {
   "security.reminderLink": "Imposta una password",
 
   "footer.by": "Una soluzione sviluppata da",
+  "footer.donate": "Sostieni Haven-io su Ko-fi",
 
   "setup.subtitle": "Configurazione Wi-Fi",
   "setup.intro": "Scegli il tuo Wi-Fi: la scheda vi si collegherà da sola.",

@@ -127,6 +127,7 @@ body footer.footer { background-color: #0f172a; color: #94a3b8; border-top: 1px 
 .footer a { color: var(--sq-sky); }
 .footer code { background: var(--sq-slate-800); color: var(--sq-slate-200); }
 .footer .signature { display: inline-flex; align-items: baseline; gap: .5rem; margin-top: .4rem; opacity: .8; }
+.footer .donate a { color: #fb7185; font-weight: 600; }
 .footer .signature small { font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; color: var(--sq-slate-500); }
 .footer .signature b { font-weight: 800; letter-spacing: -.05em; color: #fff; }
 .footer .signature b span { padding: 0 !important; margin: 0 !important; }

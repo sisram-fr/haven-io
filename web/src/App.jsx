@@ -1,7 +1,7 @@
 // haven-io: interface frame: header, menu (top on desktop, bottom on phone), footer.
 // Reminder to set a web password while the board has none.
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { Blinds, Lock, Moon, ScrollText, Settings, Sun } from "lucide-preact";
+import { Blinds, Heart, Lock, Moon, ScrollText, Settings, Sun } from "lucide-preact";
 import { I18nContext, LANGUAGES, initialLanguage, loadLanguage, makeTranslator, useI18n } from "./i18n/index.js";
 import { AppProvider, formatUptime, useApp } from "./store.jsx";
 import { Brand, LogoMark, Wordmark } from "./components/Logo.jsx";
@@ -49,6 +49,9 @@ export function LanguageSelect() {
   );
 }
 
+// Donation page of the project author.
+const DONATE_URL = "https://ko-fi.com/saidlasram";
+
 export function Footer({ children }) {
   const { t } = useI18n();
   return (
@@ -60,6 +63,12 @@ export function Footer({ children }) {
           <LogoMark class="size-5" id="ft" />
           <Wordmark class="text-sm" onDark />
         </span>
+      </div>
+      <div class="mt-3">
+        <a href={DONATE_URL} target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold text-rose-500 hover:bg-rose-500/10">
+          <Heart size={14} /> {t("footer.donate")}
+        </a>
       </div>
     </footer>
   );

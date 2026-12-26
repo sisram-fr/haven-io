@@ -21,6 +21,7 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home-made Wi-Fi setup portal (`haven-io-setup` network), instead of WiFiManager.
 - Unit tests, run without a board (encryption, 1W signature, blind position).
 - Full documentation in English and French (Antora); English is the default language.
+- Donation link (Ko-fi) in the web interface footer, the documentation footer, the READMEs and the GitHub "Sponsor" button (`.github/FUNDING.yml`).
 - Web interface: the devices are no longer all called "blinds" (they can be windows, awnings, garage doors…): "Motorised devices", "New device", "Linked devices"… in the 5 languages. The settings dialog is titled with the device name ("Settings: Velux Etage"), is wider with two columns on a large screen, and its travel time fields are "Opening time" / "Closing time".
 - Web interface and setup portal: until the light / dark button is used, the theme follows the device setting (before: always dark).
 - Documentation site: light and dark themes, with a sun / moon button in the header; the system setting is used until the visitor chooses, and the choice is remembered. Diagrams are drawn again in the colours of the theme.

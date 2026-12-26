@@ -211,6 +211,7 @@ export default {
   "security.reminderLink": "Wachtwoord instellen",
 
   "footer.by": "Een oplossing ontwikkeld door",
+  "footer.donate": "Steun Haven-io op Ko-fi",
 
   "setup.subtitle": "Wi-Fi instellen",
   "setup.intro": "Kies uw Wi-Fi: het bord maakt daarna zelf verbinding.",

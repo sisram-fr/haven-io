@@ -211,6 +211,7 @@ export default {
   "security.reminderLink": "Passwort festlegen",
 
   "footer.by": "Eine Lösung entwickelt von",
+  "footer.donate": "Haven-io auf Ko-fi unterstützen",
 
   "setup.subtitle": "WLAN-Einrichtung",
   "setup.intro": "Wählen Sie Ihr WLAN: Die Platine verbindet sich danach von selbst.",

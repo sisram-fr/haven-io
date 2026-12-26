@@ -4,6 +4,9 @@
 {{else}}
   <p>Documentation {{site.keys.projectName}} · fork de <a href="{{site.keys.upstreamUrl}}">{{site.keys.upstreamName}}</a> · source : dossier <code>docs/</code> · code sous licence Apache 2.0, fourni « tel quel », sans garantie</p>
 {{/if}}
+{{#if site.keys.donateUrl}}
+  <p class="donate"><a href="{{site.keys.donateUrl}}">&#9829; {{#if (eq page.version 'en')}}Support {{site.keys.projectName}} on Ko-fi{{else}}Soutenir {{site.keys.projectName}} sur Ko-fi{{/if}}</a></p>
+{{/if}}
 {{#if site.keys.signature}}
   <p class="signature"><small>{{#if (eq page.version 'en')}}Maintained by{{else}}Maintenu par{{/if}}</small><b>s<span class="q">q</span>id<span class="ram">ram</span></b></p>
 {{/if}}

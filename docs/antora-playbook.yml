@@ -25,6 +25,8 @@ site:
     # Community (leave empty to hide the link)
     community_url: ''
     community_label: Discord
+    # Donations (empty = hidden)
+    donate_url: https://ko-fi.com/saidlasram
     # Projet d'origine / upstream project
     upstream_name: rspaargaren/iohomecontrol
     upstream_url: https://github.com/rspaargaren/iohomecontrol
@@ -49,6 +51,7 @@ asciidoc:
     repo-url: https://github.com/sisram-fr/haven-io
     releases-url: https://github.com/sisram-fr/haven-io/releases
     issues-url: https://github.com/sisram-fr/haven-io/issues
+    donate-url: https://ko-fi.com/saidlasram
     # Upstream project (do not change)
     upstream-name: rspaargaren/iohomecontrol
     upstream-url: https://github.com/rspaargaren/iohomecontrol

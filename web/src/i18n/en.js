@@ -211,6 +211,7 @@ export default {
   "security.reminderLink": "Set a password",
 
   "footer.by": "A solution developed by",
+  "footer.donate": "Support Haven-io on Ko-fi",
 
   "setup.subtitle": "Wi-Fi setup",
   "setup.intro": "Pick your Wi-Fi: the board will then connect to it by itself.",
