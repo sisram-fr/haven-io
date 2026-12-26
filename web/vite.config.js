@@ -3,14 +3,35 @@
 // - The output goes to ../firmware/data/web_interface_data (the board's LittleFS filesystem).
 // - Each file (the font too) is compressed to .gz and the original deleted: the board's server
 //   sends the .gz as is (Content-Encoding: gzip header).
+// - docs/openapi.yaml is added as /openapi.json: the board describes its own API.
 import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
 import tailwindcss from "@tailwindcss/vite";
 import { gzipSync } from "node:zlib";
 import { readdirSync, readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import yaml from "js-yaml";
 
 const OUT_DIR = resolve(import.meta.dirname, "../firmware/data/web_interface_data");
+const OPENAPI_FILE = resolve(import.meta.dirname, "../docs/openapi.yaml");
+
+// The API description, converted to JSON (served as application/json by the board,
+// readable in the browser and importable in Postman or Insomnia).
+function openapiJson() {
+  const json = () => JSON.stringify(yaml.load(readFileSync(OPENAPI_FILE, "utf8")));
+  return {
+    name: "haven-openapi",
+    configureServer(server) {
+      server.middlewares.use("/openapi.json", (req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        res.end(json());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "openapi.json", source: json() });
+    },
+  };
+}
 
 function gzipOutput() {
   return {
@@ -30,7 +51,7 @@ function gzipOutput() {
 }
 
 export default defineConfig({
-  plugins: [preact(), tailwindcss(), gzipOutput()],
+  plugins: [preact(), tailwindcss(), openapiJson(), gzipOutput()],
   build: {
     outDir: OUT_DIR,
     emptyOutDir: true,

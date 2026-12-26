@@ -46,6 +46,9 @@ See xref:commandes.adoc[].
 
 Every endpoint, with its fields and answers, is described in xref:api-reference.adoc[] (generated from the `openapi.yaml` file, which you can also open in Postman or Insomnia).
 
+The board also serves this description, for the version installed on it, at `http://{mdns-host}/openapi.json` (link in *Settings → System*).
+Postman and Insomnia import it from this address.
+
 [#mode-configuration]
 == In setup mode (`{setup-ap}` network)
 

@@ -196,6 +196,7 @@ export default {
   "system.reboot": "Redémarrer la carte",
   "system.rebootConfirm": "Redémarrer la carte maintenant ? Les équipements ne répondront pas pendant quelques secondes.",
   "system.rebooting": "Redémarrage… la page se recharge dans 15 secondes.",
+  "system.openapi": "Description de l'API (OpenAPI)",
   "system.credits": "Basé sur le travail de cridp, Velocet, rspaargaren et djbenbe (licence Apache 2.0).",
   "system.clearCache": "Vider le cache de l'interface",
   "security.title": "Mot de passe de l'interface",

@@ -196,6 +196,7 @@ export default {
   "system.reboot": "Riavvia la scheda",
   "system.rebootConfirm": "Riavviare la scheda ora? I dispositivi non risponderanno per qualche secondo.",
   "system.rebooting": "Riavvio in corso… la pagina si ricarica tra 15 secondi.",
+  "system.openapi": "Descrizione dell'API (OpenAPI)",
   "system.credits": "Basato sul lavoro di cridp, Velocet, rspaargaren e djbenbe (licenza Apache 2.0).",
   "system.clearCache": "Svuota la cache dell'interfaccia",
   "security.title": "Password dell'interfaccia",

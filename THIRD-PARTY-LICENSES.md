@@ -44,7 +44,7 @@ Used only for the tests on a PC (not in the `.bin` files):
 | Lucide icons (`lucide-preact`) | 1.96.0 | ISC | © Lucide Contributors — https://github.com/lucide-icons/lucide |
 | Plus Jakarta Sans (via `@fontsource-variable/plus-jakarta-sans`) | 5.3.1 | SIL Open Font License 1.1 | © 2020 The Plus Jakarta Sans Project Authors — https://github.com/tokotype/PlusJakartaSans |
 
-Build tools (not shipped): Vite (MIT), Tailwind CSS (MIT), ESLint (MIT).
+Build tools (not shipped): Vite (MIT), Tailwind CSS (MIT), ESLint (MIT), js-yaml 4.3 (MIT, turns `docs/openapi.yaml` into `openapi.json`).
 
 ## Documentation site (GitHub Pages)
 

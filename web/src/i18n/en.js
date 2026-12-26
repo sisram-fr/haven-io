@@ -196,6 +196,7 @@ export default {
   "system.reboot": "Restart the board",
   "system.rebootConfirm": "Restart the board now? The devices will not respond for a few seconds.",
   "system.rebooting": "Restarting… the page reloads in 15 seconds.",
+  "system.openapi": "API description (OpenAPI)",
   "system.credits": "Based on the work of cridp, Velocet, rspaargaren and djbenbe (Apache 2.0 licence).",
   "system.clearCache": "Clear the interface cache",
   "security.title": "Interface password",

@@ -105,6 +105,7 @@ You will then have to wait for the `{setup-ap}` fallback network, or reinstall t
 * *Board*: version, build date, uptime ("running for");
 ** *Restart the board*: after confirmation; the page reloads 15 seconds later.
 ** *Clear the interface cache*: use it if the page still shows the old interface after an update.
+** *API description (OpenAPI)*: opens `/openapi.json`, the description of the board's HTTP API for the version installed (see xref:api-reference.adoc[]).
 * *Update*: send a new firmware or a new filesystem.
 On LilyGo boards, a message reminds you that the firmware cannot be updated over Wi-Fi (not enough space): use USB or the web flasher.
 * *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page.

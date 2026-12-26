@@ -196,6 +196,7 @@ export default {
   "system.reboot": "Bord herstarten",
   "system.rebootConfirm": "De kaart nu herstarten? De apparaten reageren een paar seconden niet.",
   "system.rebooting": "Herstarten… de pagina herlaadt over 15 seconden.",
+  "system.openapi": "API-beschrijving (OpenAPI)",
   "system.credits": "Gebaseerd op het werk van cridp, Velocet, rspaargaren en djbenbe (Apache 2.0-licentie).",
   "system.clearCache": "Cache van de interface wissen",
   "security.title": "Wachtwoord van de interface",

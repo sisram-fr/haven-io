@@ -105,6 +105,7 @@ Il faudra alors attendre le réseau de secours `{setup-ap}`, ou réinstaller la 
 * *Carte* : version, date de compilation, durée de fonctionnement (« en marche depuis ») ;
 ** *Redémarrer la carte* : après confirmation ; la page se recharge 15 secondes plus tard.
 ** *Vider le cache de l'interface* : à utiliser si la page affiche encore l'ancienne interface après une mise à jour.
+** *Description de l'API (OpenAPI)* : ouvre `/openapi.json`, la description de l'API HTTP de la carte pour la version installée (voir xref:api-reference.adoc[]).
 * *Mise à jour* : envoyer un nouveau firmware ou un nouveau système de fichiers.
 Sur les cartes LilyGo, un message rappelle que le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : passez par l'USB ou le flasheur web.
 * *Mot de passe de l'interface* : choisi à la première installation ; à changer ou retirer ici. Le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire. Tant qu'il n'y en a pas, un rappel s'affiche en haut de chaque page.

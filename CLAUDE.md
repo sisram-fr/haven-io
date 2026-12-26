@@ -82,7 +82,7 @@ docs/              documentation Antora FR + EN
 - Diagrammes : blocs `[source,mermaid]`.
 - Antora exige un **dépôt Git** comme source : tant que le dossier n'en est pas un, copier `docs/fr` et `docs/en` dans un dépôt Git temporaire pour tester.
 - Toujours vérifier : `npx antora <playbook> --log-failure-level=warn` sans avertissement.
-- API HTTP : décrite dans `docs/openapi.yaml` (OpenAPI 3.1, anglais) ; la page `api-reference.adoc` est générée par `docs/extensions/openapi-pages.js` (ne pas l'écrire à la main). Toute route ajoutée, retirée ou changée dans `web_server.cpp` se reporte dans ce fichier ; `info.version` suit `firmware/VERSION`. Vérifier avec `node .github/scripts/check_openapi.mjs` (aussi dans la CI).
+- API HTTP : décrite dans `docs/openapi.yaml` (OpenAPI 3.1, anglais) ; la page `api-reference.adoc` est générée par `docs/extensions/openapi-pages.js` (ne pas l'écrire à la main). Toute route ajoutée, retirée ou changée dans `web_server.cpp` se reporte dans ce fichier ; `info.version` suit `firmware/VERSION`. Vérifier avec `node .github/scripts/check_openapi.mjs` (aussi dans la CI). `npm run build` (web) le copie en `/openapi.json` sur la carte (lien *Réglages → Système*).
 
 ## Règles de travail
 - Ne jamais mettre de mot de passe, clé ou jeton dans le code, `firmware/data/` ou `web/` (tout est public, y compris dans les `.bin`).

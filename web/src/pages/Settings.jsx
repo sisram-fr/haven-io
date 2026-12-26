@@ -1,6 +1,6 @@
 // haven-io: "Settings" screen: Integration (MQTT, screen, syslog), Network (Wi-Fi, address, fallback), System.
 import { useEffect, useState } from "preact/hooks";
-import { Cpu, Download, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
+import { Cpu, Download, FileJson, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
 import { formatUptime, useApp } from "../store.jsx";
@@ -398,6 +398,9 @@ function SystemTab() {
           <Button variant="danger" icon={Power} onClick={reboot}>{t("system.reboot")}</Button>
           <Button variant="ghost" icon={RefreshCw} onClick={clearCache}>{t("system.clearCache")}</Button>
         </div>
+        <a href="/openapi.json" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-600 hover:underline dark:text-sky-400">
+          <FileJson size={16} /> {t("system.openapi")}
+        </a>
         <p class="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800">{t("system.credits")}</p>
       </Card>
 

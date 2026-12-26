@@ -46,6 +46,9 @@ Voir xref:commandes.adoc[].
 
 Chaque adresse, avec ses champs et ses réponses, est décrite dans xref:api-reference.adoc[] (générée depuis le fichier `openapi.yaml`, que vous pouvez aussi ouvrir dans Postman ou Insomnia).
 
+La carte sert aussi cette description, pour la version installée, à l'adresse `http://{mdns-host}/openapi.json` (lien dans *Réglages → Système*).
+Postman et Insomnia l'importent depuis cette adresse.
+
 [#mode-configuration]
 == En mode configuration (réseau `{setup-ap}`)
 

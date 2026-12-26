@@ -196,6 +196,7 @@ export default {
   "system.reboot": "Platine neu starten",
   "system.rebootConfirm": "Die Karte jetzt neu starten? Die Geräte reagieren einige Sekunden lang nicht.",
   "system.rebooting": "Neustart… die Seite lädt in 15 Sekunden neu.",
+  "system.openapi": "API-Beschreibung (OpenAPI)",
   "system.credits": "Basiert auf der Arbeit von cridp, Velocet, rspaargaren und djbenbe (Apache-2.0-Lizenz).",
   "system.clearCache": "Cache der Oberfläche leeren",
   "security.title": "Passwort der Oberfläche",
