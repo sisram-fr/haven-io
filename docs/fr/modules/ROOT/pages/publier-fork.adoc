@@ -174,7 +174,7 @@ Facultatif mais conseillé, dans *Settings → General* (ou la roue dentée à c
 Une version est publiée *automatiquement* quand vous poussez un tag qui commence par `v`.
 Avant de poser le tag :
 
-. `firmware/VERSION` contient le numéro de la version (`0.1.0`).
+. `firmware/VERSION` contient le numéro de la version (`0.1.0`), de même que `info.version` dans `docs/openapi.yaml` (la CI le vérifie).
 . Dans `CHANGELOG.md`, le titre `## [Unreleased]` devient `## [0.1.0] - <date>` (ajoutez au-dessus un nouveau `## [Unreleased]` vide) : cette section devient le texte de la version.
 . Faites un commit de ces deux changements, puis poussez le tag :
 

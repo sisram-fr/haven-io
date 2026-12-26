@@ -28,7 +28,7 @@ Both files are also attached to every published release.
 |===
 | Area | Difference
 
-| Documentation | Full documentation in English (default) and French (this site).
+| Documentation | Full documentation in English (default) and French (this site), with an API reference generated from an OpenAPI file (`docs/openapi.yaml`).
 | Security | Web API protected against CSRF and DNS rebinding (`X-Haven-Request` header, local names only), web password chosen at the first installation (Digest), blind keys and MQTT password no longer published, bounded parsing of addresses, radio frames and MQTT messages (xref:api.adoc#protection[details]).
 | Quality | SonarQube analysis in the CI, with the cppcheck and clang-tidy reports (xref:publier-fork.adoc#sonarqube[details]). Code comments, file headers and commit messages in English. Audit clean-up: duplicated code grouped (blind search, MQTT topics, frame replies, LED, fallback network values), unused macros and commented-out code removed, compiler warnings enabled (`-Wall -Wextra`) with none left in the project code, accurate comments instead of pasted radio logs. Architecture: one log API with a level (sent to the web page and syslog; keys only on the USB port), console commands in a C++ list, shared objects created safely once.
 | Name | *{project-name}*: address `{mdns-host}`, setup network `{setup-ap}`, "{gateway-name}" gateway in Home Assistant.

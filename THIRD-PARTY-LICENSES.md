@@ -52,6 +52,7 @@ Build tools (not shipped): Vite (MIT), Tailwind CSS (MIT), ESLint (MIT).
 |---|---|---|---|
 | Antora default UI | — | MPL-2.0 | https://gitlab.com/antora/antora-ui-default |
 | Antora Lunr extension (search) | 1.0.0-alpha | MPL-2.0 (includes Lunr.js, MIT) | https://gitlab.com/antora/antora-lunr-extension |
+| js-yaml (reads `docs/openapi.yaml` while the site is built) | 5.4.3 | MIT | © Vitaly Puzrin — https://github.com/nodeca/js-yaml |
 | Mermaid (`docs/supplemental-ui/js/vendor/mermaid.min.js`) | 12.3.0 | MIT | © Knut Sveidqvist — https://github.com/mermaid-js/mermaid |
 | Plus Jakarta Sans (`docs/supplemental-ui/font/`) | — | SIL Open Font License 1.1 | © 2020 The Plus Jakarta Sans Project Authors |
 

@@ -32,6 +32,7 @@ IMPORTANT: Antora reads files from *Git*: the project folder must be a Git repos
 Changes not yet committed are taken into account.
 
 * The *search* (at the top) is the Lunr extension, in English and French, with no external service.
+* The xref:api-reference.adoc[] page is *generated* from `docs/openapi.yaml` by the `extensions/openapi-pages.js` extension, in both languages: change the file, not the page. The CI checks that this file lists exactly the routes of the firmware (`.github/scripts/check_openapi.mjs`).
 * The font and Mermaid are served by the site itself: nothing is loaded from the Internet while reading.
 
 == File layout
@@ -44,6 +45,8 @@ Changes not yet committed are taken into account.
 | `en/`, `fr/` | One language per folder. The Antora "version" is used as a language switcher; English is the main version (`fr` is marked `prerelease`).
 | `fr/modules/ROOT/nav.adoc` | The left menu (same for `en/`).
 | `fr/modules/ROOT/pages/` | The pages (same for `en/`).
+| `openapi.yaml` | Description of the board's HTTP API (OpenAPI 3.1), source of the API reference page.
+| `extensions/` | Antora extension that generates the API reference page.
 | `supplemental-ui/` | The theme: colours (`css/sqidram.css`, light and dark), header with the theme button, footer, font, Mermaid.
 |===
 

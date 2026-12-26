@@ -32,6 +32,7 @@ IMPORTANT: Antora lit les fichiers depuis *Git* : le dossier du projet doit êtr
 Les modifications pas encore enregistrées dans un commit sont prises en compte.
 
 * La *recherche* (en haut) est l'extension Lunr, en français et en anglais, sans service extérieur.
+* La page xref:api-reference.adoc[] est *générée* depuis `docs/openapi.yaml` par l'extension `extensions/openapi-pages.js`, dans les deux langues : modifiez le fichier, pas la page. La CI vérifie que ce fichier liste exactement les routes du firmware (`.github/scripts/check_openapi.mjs`).
 * La police et Mermaid sont servis par le site lui-même : aucune ressource n'est chargée depuis Internet à la lecture.
 
 == Organisation des fichiers
@@ -44,6 +45,8 @@ Les modifications pas encore enregistrées dans un commit sont prises en compte.
 | `en/`, `fr/` | Une langue par dossier. La « version » Antora sert de sélecteur de langue ; l'anglais est la version principale (`fr` est marqué `prerelease`).
 | `fr/modules/ROOT/nav.adoc` | Le menu de gauche (idem pour `en/`).
 | `fr/modules/ROOT/pages/` | Les pages (idem pour `en/`).
+| `openapi.yaml` | Description de l'API HTTP de la carte (OpenAPI 3.1), source de la page de référence de l'API.
+| `extensions/` | Extension Antora qui génère la page de référence de l'API.
 | `supplemental-ui/` | Le thème : couleurs (`css/sqidram.css`, clair et sombre), bandeau avec le bouton de thème, pied de page, police, Mermaid.
 |===
 

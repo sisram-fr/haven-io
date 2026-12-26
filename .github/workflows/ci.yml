@@ -162,5 +162,7 @@ jobs:
           cache: npm
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
+      - name: OpenAPI file matches the firmware routes
+        run: node ../.github/scripts/check_openapi.mjs
       - name: Build (no warning accepted)
         run: npx antora antora-playbook.yml --log-failure-level=warn

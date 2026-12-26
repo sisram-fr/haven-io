@@ -21,6 +21,7 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home-made Wi-Fi setup portal (`haven-io-setup` network), instead of WiFiManager.
 - Unit tests, run without a board (encryption, 1W signature, blind position).
 - Full documentation in English and French (Antora); English is the default language.
+- OpenAPI 3.1 description of the HTTP API (`docs/openapi.yaml`, 30 operations). The documentation gets a generated "API reference" page (EN + FR, Antora extension `docs/extensions/openapi-pages.js`) and the file itself to download; the CI checks that it lists exactly the routes of the firmware and the version of `firmware/VERSION`.
 - Release workflow: runs the whole CI first, checks that the tag matches `firmware/VERSION`, takes the release text from the matching `CHANGELOG.md` section (`.github/scripts/release_notes.sh`); a `v0.1.0-rc.1` tag makes a pre-release. The manual run with an automatic number and the GitHub changelog generator are removed.
 - Donation link (Ko-fi) in the web interface footer, the documentation footer, the READMEs and the GitHub "Sponsor" button (`.github/FUNDING.yml`).
 - Web interface: the devices are no longer all called "blinds" (they can be windows, awnings, garage doors…): "Motorised devices", "New device", "Linked devices"… in the 5 languages. The settings dialog is titled with the device name ("Settings: Velux Etage"), is wider with two columns on a large screen, and its travel time fields are "Opening time" / "Closing time".

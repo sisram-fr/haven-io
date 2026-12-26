@@ -174,7 +174,7 @@ Optional but recommended, in *Settings → General* (or the gear next to *About*
 A release is published *automatically* when you push a tag starting with `v`.
 Before tagging:
 
-. `firmware/VERSION` holds the number of the release (`0.1.0`).
+. `firmware/VERSION` holds the number of the release (`0.1.0`), and so does `info.version` in `docs/openapi.yaml` (the CI checks it).
 . In `CHANGELOG.md`, the `## [Unreleased]` heading becomes `## [0.1.0] - <date>` (add a new empty `## [Unreleased]` above it): this section becomes the text of the release.
 . Commit these two changes, then push the tag:
 

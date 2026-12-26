@@ -71,6 +71,9 @@ antora:
   extensions:
     - require: '@antora/lunr-extension'
       languages: [en, fr]
+    # haven-io: "API reference" page generated from openapi.yaml
+    - require: ./extensions/openapi-pages.js
+      spec: openapi.yaml
 
 ui:
   bundle:

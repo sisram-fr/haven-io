@@ -44,34 +44,7 @@ Voir xref:commandes.adoc[].
 
 == Liste des adresses
 
-[cols="1,2,3",options="header"]
-|===
-| Méthode | Adresse | Rôle
-
-| GET | `/api/info` | Version du firmware, date de compilation, durée de fonctionnement, mise à jour web possible
-| GET | `/api/devices` | Liste des volets
-| GET | `/api/remotes` | Liste des télécommandes
-| GET | `/api/logs` | Derniers journaux
-| GET | `/api/lastaddr` | Dernière adresse radio reçue
-| POST | `/api/action` | Ouvrir / fermer / arrêter un volet
-| POST | `/api/command` | Exécuter une commande de la console
-| GET / POST | `/api/wifi` | Lire / changer le Wi-Fi
-| GET | `/api/wifi-scan` | Rechercher les réseaux Wi-Fi
-| GET / POST | `/api/network` | Lire / changer les réglages réseau
-| GET / POST | `/api/fallback` | Lire / changer le mode secours
-| GET / POST | `/api/mqtt` | Lire / changer MQTT (le mot de passe n'est jamais renvoyé : `passwordSet` dit s'il est enregistré ; un mot de passe vide le garde, `"clearPassword": true` le retire ; `"user": ""` retire l'utilisateur)
-| GET / POST | `/api/security` | Savoir si un mot de passe web est réglé / le régler (`{"password":"…"}`, vide = le retirer)
-| GET / POST | `/api/display` | Lire / changer l'écran
-| GET / POST | `/api/syslog` | Lire / changer syslog
-| POST | `/api/syslog/test` | Envoyer un message syslog d'essai
-| POST | `/api/firmware` | Envoyer un firmware (fichier `.bin`)
-| POST | `/api/filesystem` | Envoyer un système de fichiers (fichier `.bin`)
-| POST | `/api/reboot` | Redémarrer la carte
-| GET | `/api/download/devices` | Télécharger `1W.json`
-| GET | `/api/download/remotes` | Télécharger `RemoteMap.json`
-| POST | `/api/upload/devices` | Restaurer `1W.json` (objet JSON, 32 Ko au plus ; sinon `400` et rien n'est changé)
-| POST | `/api/upload/remotes` | Restaurer `RemoteMap.json` (mêmes vérifications)
-|===
+Chaque adresse, avec ses champs et ses réponses, est décrite dans xref:api-reference.adoc[] (générée depuis le fichier `openapi.yaml`, que vous pouvez aussi ouvrir dans Postman ou Insomnia).
 
 [#mode-configuration]
 == En mode configuration (réseau `{setup-ap}`)
@@ -98,8 +71,8 @@ L'adresse `ws://{mdns-host}/ws` envoie des messages JSON en direct :
 |===
 | `type` | Contenu
 
-| `log` | Une ligne de journal (`message`) et son niveau (`level` : `info`, `warning` ou `error`)
-| `position` | La position d'un volet (`id`, `position`)
+| `log` | Une ligne de journal (`message`), son niveau (`level` : `info`, `warning` ou `error`) et, une fois l'horloge à l'heure, son heure (`time`, secondes Unix)
+| `position` | La position d'un équipement (`id`, `position`)
 | `lastaddr` | La dernière adresse reçue (`address`)
-| `init` | La liste des volets a changé
+| `init` | Envoyé une fois à l'ouverture de la connexion : les équipements (`devices` : `id`, `name`, `position`), suivi des dernières lignes du journal
 |===

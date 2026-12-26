@@ -18,6 +18,7 @@
 ** xref:commandes.adoc[Console commands]
 ** xref:brochage.adoc[Board pinout]
 ** xref:api.adoc[HTTP API]
+** xref:api-reference.adoc[API reference]
 * The fork
 ** xref:fork.adoc[About this fork]
 ** xref:personnaliser-fork.adoc[Customising the fork]

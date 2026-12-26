@@ -44,34 +44,7 @@ See xref:commandes.adoc[].
 
 == List of endpoints
 
-[cols="1,2,3",options="header"]
-|===
-| Method | Endpoint | Purpose
-
-| GET | `/api/info` | Firmware version, build date, uptime, web update possible
-| GET | `/api/devices` | List of blinds
-| GET | `/api/remotes` | List of remotes
-| GET | `/api/logs` | Latest logs
-| GET | `/api/lastaddr` | Last radio address received
-| POST | `/api/action` | Open / close / stop a blind
-| POST | `/api/command` | Run a console command
-| GET / POST | `/api/wifi` | Read / change Wi-Fi
-| GET | `/api/wifi-scan` | Scan Wi-Fi networks
-| GET / POST | `/api/network` | Read / change network settings
-| GET / POST | `/api/fallback` | Read / change fallback mode
-| GET / POST | `/api/mqtt` | Read / change MQTT (the password is never sent back: `passwordSet` says whether one is saved; an empty password keeps it, `"clearPassword": true` removes it; `"user": ""` removes the user)
-| GET / POST | `/api/security` | Read whether a web password is set / set it (`{"password":"…"}`, empty = remove)
-| GET / POST | `/api/display` | Read / change the display
-| GET / POST | `/api/syslog` | Read / change syslog
-| POST | `/api/syslog/test` | Send a test syslog message
-| POST | `/api/firmware` | Upload a firmware (`.bin` file)
-| POST | `/api/filesystem` | Upload a filesystem (`.bin` file)
-| POST | `/api/reboot` | Restart the board
-| GET | `/api/download/devices` | Download `1W.json`
-| GET | `/api/download/remotes` | Download `RemoteMap.json`
-| POST | `/api/upload/devices` | Restore `1W.json` (JSON object, 32 KB at most; otherwise `400` and nothing is changed)
-| POST | `/api/upload/remotes` | Restore `RemoteMap.json` (same checks)
-|===
+Every endpoint, with its fields and answers, is described in xref:api-reference.adoc[] (generated from the `openapi.yaml` file, which you can also open in Postman or Insomnia).
 
 [#mode-configuration]
 == In setup mode (`{setup-ap}` network)
@@ -98,8 +71,8 @@ The `ws://{mdns-host}/ws` endpoint sends live JSON messages:
 |===
 | `type` | Content
 
-| `log` | A log line (`message`) and its level (`level`: `info`, `warning` or `error`)
-| `position` | A blind's position (`id`, `position`)
+| `log` | A log line (`message`), its level (`level`: `info`, `warning` or `error`) and, once the clock is set, its time (`time`, Unix seconds)
+| `position` | A device's position (`id`, `position`)
 | `lastaddr` | The last address received (`address`)
-| `init` | The list of blinds has changed
+| `init` | Sent once when the connection opens: the devices (`devices`: `id`, `name`, `position`), followed by the latest log lines
 |===

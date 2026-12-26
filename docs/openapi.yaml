@@ -1,0 +1,796 @@
+# haven-io: description of the board's HTTP API (OpenAPI 3.1).
+# Source of the "API reference" page of the documentation (docs/extensions/openapi-pages.js).
+# Checked by the CI (.github/scripts/check_openapi.mjs): every route of
+# firmware/src/network/web_server.cpp must be described here, and only those;
+# info.version must equal firmware/VERSION.
+openapi: 3.1.0
+info:
+  title: Haven-io HTTP API
+  version: 0.1.0
+  summary: Local HTTP API of the Haven-io io-homecontrol gateway.
+  description: |
+    JSON API used by the web interface of the board. It answers only on the local network
+    (an IP address, a name without a dot or a local name such as `haven-io.local`) and has no HTTPS.
+    Every request that is not a `GET` must carry the `X-Haven-Request` header (any value).
+    When a web password is set, every request needs Digest authentication (user `admin`).
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: http://haven-io.local
+    description: Default name of the board (mDNS)
+security:
+  - {}
+  - webPassword: []
+tags:
+  - name: Devices
+    description: Motorised devices (1W blinds, windows…) and the remotes linked to them.
+  - name: System
+    description: Firmware information, logs, restart and updates.
+  - name: Network
+    description: Wi-Fi, network settings and fallback access point.
+  - name: Settings
+    description: MQTT, syslog, screen and web password.
+  - name: Backup
+    description: Download and restore of the device and remote files.
+
+paths:
+  /api/devices:
+    get:
+      tags: [Devices]
+      operationId: listDevices
+      summary: List the devices
+      description: Devices sorted by name, with their estimated position.
+      responses:
+        '200':
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Device' }
+  /api/remotes:
+    get:
+      tags: [Devices]
+      operationId: listRemotes
+      summary: List the remotes
+      description: Physical remotes known by the board, sorted by name, with the devices they control.
+      responses:
+        '200':
+          description: The remotes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Remote' }
+  /api/action:
+    post:
+      tags: [Devices]
+      operationId: sendAction
+      summary: Open, close or stop a device
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, action]
+              properties:
+                deviceId: { $ref: '#/components/schemas/DeviceId' }
+                action:
+                  type: string
+                  enum: [open, close, stop]
+            example: { deviceId: b60d1a, action: open }
+      responses:
+        '200':
+          description: The order was sent by radio.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: true, message: Action open sent to Velux Etage }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/command:
+    post:
+      tags: [Devices]
+      operationId: runCommand
+      summary: Run a console command
+      description: |
+        Runs one command of the USB console (see the "Console commands" page).
+        When `deviceId` is given, the description of that device is inserted after the command name:
+        `{"deviceId":"b60d1a","command":"position 40"}` runs `position <description> 40`.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command]
+              properties:
+                command:
+                  type: string
+                  description: Command and its arguments, separated by spaces.
+                deviceId: { $ref: '#/components/schemas/DeviceId' }
+            example: { deviceId: b60d1a, command: position 40 }
+      responses:
+        '200':
+          description: '`success` is false when the command is unknown.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: true, message: Command executed }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/lastaddr:
+    get:
+      tags: [Devices]
+      operationId: getLastAddress
+      summary: Last radio address heard
+      description: Address of the last radio frame received (used to find the ID of a remote).
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  address: { type: string, description: '6 hexadecimal digits, or empty.', examples: [3a91f0] }
+
+  /api/info:
+    get:
+      tags: [System]
+      operationId: getInfo
+      summary: Firmware and board information
+      description: Also allowed on the setup network.
+      responses:
+        '200':
+          description: The information.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Info' }
+  /api/logs:
+    get:
+      tags: [System]
+      operationId: getLogs
+      summary: Latest log lines
+      responses:
+        '200':
+          description: Log lines, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+  /api/reboot:
+    post:
+      tags: [System]
+      operationId: reboot
+      summary: Restart the board
+      description: The board answers, then restarts after 3 seconds.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      responses:
+        '200':
+          description: Restart scheduled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: true, message: Rebooting }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/firmware:
+    post:
+      tags: [System]
+      operationId: updateFirmware
+      summary: Install a firmware
+      description: |
+        Sends a firmware file (`<board>_firmware.bin` of a release). The board restarts 1 second
+        after a successful update. Not possible on the boards without OTA (LilyGo): see `otaAvailable` in `/api/info`.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/FileUpload' }
+      responses:
+        '200':
+          description: Update written, restart scheduled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500':
+          description: Update failed (the message says why).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /api/filesystem:
+    post:
+      tags: [System]
+      operationId: updateFilesystem
+      summary: Install a filesystem
+      description: |
+        Sends a filesystem file (`<board>_filesystem.bin`). It replaces every file of the board,
+        including the device and remote files: download a backup first. Restart 1 second after success.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/FileUpload' }
+      responses:
+        '200':
+          description: Filesystem written, restart scheduled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500':
+          description: Update failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+
+  /api/wifi:
+    get:
+      tags: [Network]
+      operationId: getWifi
+      summary: Wi-Fi state
+      description: Also allowed on the setup network. The Wi-Fi password is never sent back.
+      responses:
+        '200':
+          description: The Wi-Fi state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WifiState' }
+    post:
+      tags: [Network]
+      operationId: setWifi
+      summary: Change the Wi-Fi network
+      description: |
+        Saves the network, answers, then restarts after 3 seconds. Also allowed on the setup network.
+        `webPassword` sets the web password: required on the setup network while the board has none,
+        refused once one is set.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ssid]
+              properties:
+                ssid: { type: string, minLength: 1, maxLength: 32 }
+                password: { type: string, maxLength: 64, description: 'Wi-Fi password, empty for an open network.' }
+                webPassword: { type: string, minLength: 8, maxLength: 64, description: Web interface password. }
+      responses:
+        '200':
+          description: Saved, restart scheduled.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      ssid: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/wifi-scan:
+    get:
+      tags: [Network]
+      operationId: scanWifi
+      summary: Scan the Wi-Fi networks
+      description: Takes a few seconds. Also allowed on the setup network.
+      responses:
+        '200':
+          description: Networks found (hidden networks are left out).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WifiScan' }
+  /api/network:
+    get:
+      tags: [Network]
+      operationId: getNetwork
+      summary: Network settings in use
+      description: Also allowed on the setup network.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Network' }
+    post:
+      tags: [Network]
+      operationId: setNetwork
+      summary: Change the network settings
+      description: Saves the settings, answers, then restarts after 3 seconds. Also allowed on the setup network.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NetworkSettings' }
+      responses:
+        '200':
+          description: Saved, restart scheduled.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      dhcp: { type: boolean }
+                      hostname: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/fallback:
+    get:
+      tags: [Network]
+      operationId: getFallback
+      summary: Fallback access point settings
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fallback' }
+    post:
+      tags: [Network]
+      operationId: setFallback
+      summary: Change the fallback access point settings
+      description: A missing field takes its default value.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Fallback' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/mqtt:
+    get:
+      tags: [Settings]
+      operationId: getMqtt
+      summary: MQTT settings
+      description: The password is never sent back; `passwordSet` says whether one is saved.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MqttState' }
+    post:
+      tags: [Settings]
+      operationId: setMqtt
+      summary: Change the MQTT settings
+      description: |
+        An empty or missing field keeps the saved value, except `user`: sent empty, it removes the user.
+        An empty `password` keeps the saved one; `clearPassword: true` removes it. The board reconnects by itself.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MqttSettings' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/syslog:
+    get:
+      tags: [Settings]
+      operationId: getSyslog
+      summary: Syslog settings
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Syslog' }
+    post:
+      tags: [Settings]
+      operationId: setSyslog
+      summary: Change the syslog settings
+      description: Only the fields sent are changed. `tag` keeps letters, digits and dashes (20 characters at most).
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Syslog' }
+      responses:
+        '200':
+          description: Saved; the settings now in use.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - $ref: '#/components/schemas/Syslog'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/syslog/test:
+    post:
+      tags: [Settings]
+      operationId: testSyslog
+      summary: Send a test syslog message
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        description: Empty JSON object.
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+            example: {}
+      responses:
+        '200':
+          description: '`success` is false when syslog is disabled or the Wi-Fi is not connected.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/display:
+    get:
+      tags: [Settings]
+      operationId: getDisplay
+      summary: Screen state
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Display' }
+    post:
+      tags: [Settings]
+      operationId: setDisplay
+      summary: Turn the screen on or off
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Display' }
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - $ref: '#/components/schemas/Display'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/security:
+    get:
+      tags: [Settings]
+      operationId: getSecurity
+      summary: Web password state
+      description: The password itself is never sent back.
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { type: string, description: User name asked by the browser., examples: [admin] }
+                  passwordSet: { type: boolean }
+    post:
+      tags: [Settings]
+      operationId: setSecurity
+      summary: Set or remove the web password
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, maxLength: 64, description: '8 to 64 characters; empty removes the password.' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      passwordSet: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/download/devices:
+    get:
+      tags: [Backup]
+      operationId: downloadDevices
+      summary: Download the device file (1W.json)
+      description: The file holds the security keys of the devices; keep it private.
+      responses:
+        '200':
+          description: The file, as an attachment.
+          content:
+            application/json:
+              schema: { type: object }
+        '404':
+          description: No file on the board.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /api/download/remotes:
+    get:
+      tags: [Backup]
+      operationId: downloadRemotes
+      summary: Download the remote file (RemoteMap.json)
+      responses:
+        '200':
+          description: The file, as an attachment.
+          content:
+            application/json:
+              schema: { type: object }
+        '404':
+          description: No file on the board.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /api/upload/devices:
+    post:
+      tags: [Backup]
+      operationId: uploadDevices
+      summary: Restore the device file (1W.json)
+      description: The file must be a JSON object of 32 KB at most; otherwise nothing is changed.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/FileUpload' }
+      responses:
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500':
+          description: The file was valid but could not be restored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+  /api/upload/remotes:
+    post:
+      tags: [Backup]
+      operationId: uploadRemotes
+      summary: Restore the remote file (RemoteMap.json)
+      description: Same checks as the device file.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/FileUpload' }
+      responses:
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500':
+          description: The file was valid but could not be restored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+
+components:
+  securitySchemes:
+    webPassword:
+      type: http
+      scheme: digest
+      description: Needed only when a web password is set. User `admin`.
+  parameters:
+    HavenRequest:
+      name: X-Haven-Request
+      in: header
+      required: true
+      description: Any value. Required on every request that is not a GET (protection against CSRF).
+      schema: { type: string, examples: ['1'] }
+  responses:
+    BadRequest:
+      description: Invalid request (the message says why).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Result' }
+          example: { success: false, message: Unknown device }
+    Forbidden:
+      description: |
+        Missing `X-Haven-Request` header, non-local host name, or route not available on the setup network.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Result' }
+          example: { success: false, message: Missing X-Haven-Request header }
+  schemas:
+    DeviceId:
+      type: string
+      pattern: '^[0-9a-fA-F]{6}$'
+      description: Radio address of the device, 6 hexadecimal digits.
+      examples: [b60d1a]
+    Result:
+      type: object
+      required: [success, message]
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    FileUpload:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+    Device:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/DeviceId' }
+        name: { type: string }
+        description: { type: string, description: Short name used by the console commands. }
+        position: { type: number, minimum: 0, maximum: 100, description: 'Estimated position, 100 = open.' }
+        travel_time: { type: integer, description: Opening time in seconds. }
+        travel_time_down: { type: integer, description: Closing time in seconds. }
+        paired: { type: boolean }
+        active: { type: boolean, description: Same value as paired. }
+        repeatOnNoResponse: { type: boolean, description: Repeat the order when the device does not answer. }
+        device_class:
+          type: string
+          description: Type shown by Home Assistant.
+          enum: [shutter, blind, shade, awning, curtain, window, garage, gate, door, damper]
+        area: { type: string, description: 'Room suggested to Home Assistant, empty = none.' }
+    Remote:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/DeviceId' }
+        name: { type: string }
+        devices:
+          type: array
+          description: Descriptions of the devices this remote controls.
+          items: { type: string }
+    Info:
+      type: object
+      properties:
+        version: { type: string, examples: [0.1.0] }
+        latest_version: { type: string, description: Latest version published on GitHub (empty while unknown). }
+        release_url: { type: string }
+        version_check_error: { type: string }
+        current_is_dev: { type: boolean, description: True for a local build (version ending in -dev). }
+        version_check_completed: { type: boolean }
+        version_check_ok: { type: boolean }
+        update_available: { type: boolean }
+        uptimeSeconds: { type: integer }
+        buildTime: { type: string }
+        otaAvailable: { type: boolean, description: True when the board can install a firmware from the interface. }
+        otaRunningPartition: { type: string }
+        otaNextPartition: { type: string }
+        webPasswordSet: { type: boolean }
+    WifiState:
+      type: object
+      properties:
+        ssid: { type: string, description: Network saved on the board. }
+        connected: { type: boolean }
+        currentSsid: { type: string }
+        ip: { type: string, description: Empty when not connected. }
+        rssi: { type: integer, description: Signal in dBm. }
+        quality: { type: integer, minimum: 0, maximum: 100, description: Signal in percent. }
+        webPasswordSet: { type: boolean }
+    WifiScan:
+      type: object
+      properties:
+        count: { type: integer, description: 'Networks found, negative on error.' }
+        status: { type: integer, description: Wi-Fi status code of the board. }
+        connected: { type: boolean }
+        ssid: { type: string }
+        networks:
+          type: array
+          items:
+            type: object
+            properties:
+              ssid: { type: string }
+              rssi: { type: integer }
+              secure: { type: boolean }
+              channel: { type: integer }
+    Network:
+      type: object
+      properties:
+        hostname: { type: string }
+        dhcp: { type: boolean }
+        connected: { type: boolean }
+        ip: { type: string }
+        mask: { type: string }
+        gateway: { type: string }
+        dns1: { type: string }
+        dns2: { type: string }
+        sntp: { type: string }
+    NetworkSettings:
+      type: object
+      properties:
+        hostname: { type: string, maxLength: 31, description: 'Letters, digits and dashes.' }
+        dhcp: { type: boolean, default: true }
+        ip: { type: string, description: Required when dhcp is false. }
+        mask: { type: string, description: Required when dhcp is false. }
+        gateway: { type: string, description: Required when dhcp is false. }
+        dns1: { type: string }
+        dns2: { type: string }
+        sntp: { type: string }
+    Fallback:
+      type: object
+      properties:
+        enabled: { type: boolean, default: true }
+        retriesBoot: { type: integer, description: Failed connections at start-up before the access point opens. }
+        retriesRunning: { type: integer, description: Failed connections while running before the access point opens. }
+        timeout: { type: integer, description: Seconds the access point stays open. }
+    MqttState:
+      type: object
+      properties:
+        server: { type: string }
+        port: { type: integer }
+        user: { type: string }
+        passwordSet: { type: boolean }
+        discovery: { type: string, description: Home Assistant discovery prefix. }
+        clientId: { type: string }
+    MqttSettings:
+      type: object
+      properties:
+        server: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        user: { type: string }
+        password: { type: string }
+        clearPassword: { type: boolean }
+        discovery: { type: string }
+        clientId: { type: string }
+    Syslog:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        server: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        tag: { type: string, maxLength: 20 }
+    Display:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
