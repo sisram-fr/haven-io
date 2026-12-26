@@ -169,34 +169,40 @@ function DeviceEditModal({ device: initial }) {
   };
 
   return (
-    <Modal title={t("deviceEdit.title")} onClose={closeModal}
+    <Modal title={t("deviceEdit.title", { name: device.name || device.description })} onClose={closeModal} wide
       footer={[<Button key="c" variant="ghost" onClick={closeModal}>{t("common.cancel")}</Button>,
         <Button key="s" busy={busy === "save"} onClick={save}>{t("common.save")}</Button>]}>
-      <InfoList items={[
-        [t("info.id"), <span key="id" class="mono">{device.id}</span>],
-        device.description && [t("info.description"), device.description],
-        [t("info.position"), clampPos(device.position) + " %"],
-        [t("info.paired"), device.paired ? t("common.yes") : t("common.no")],
-      ]} />
-
-      <Field label={t("deviceEdit.name")}><TextInput value={name} onValue={setName} maxLength={40} /></Field>
-      <Field label={t("deviceEdit.travel")} hint={t("deviceEdit.travelHint")}>
-        <TextInput type="number" min="1" max="300" inputMode="numeric" value={travel} onValue={setTravel} />
-      </Field>
-      <Field label={t("deviceEdit.travelDown")} hint={t("deviceEdit.travelDownHint")}>
-        <TextInput type="number" min="1" max="300" inputMode="numeric" value={travelDown} onValue={setTravelDown} />
-      </Field>
-      <Field label={t("deviceEdit.type")} hint={t("deviceEdit.typeHint")}>
-        <select class="input" value={type} onChange={(e) => setType(e.currentTarget.value)}>
-          {COVER_TYPES.map((c) => <option key={c} value={c}>{t("coverType." + c)}</option>)}
-        </select>
-      </Field>
-      <Field label={t("deviceEdit.room")} hint={t("deviceEdit.roomHint")}>
-        <TextInput value={room} onValue={setRoom} maxLength={40} />
-      </Field>
+      <div class="grid gap-x-6 md:grid-cols-2">
+        <div>
+          <InfoList items={[
+            [t("info.id"), <span key="id" class="mono">{device.id}</span>],
+            device.description && [t("info.description"), device.description],
+            [t("info.position"), clampPos(device.position) + " %"],
+            [t("info.paired"), device.paired ? t("common.yes") : t("common.no")],
+          ]} />
+          <Field label={t("deviceEdit.name")}><TextInput value={name} onValue={setName} maxLength={40} /></Field>
+        </div>
+        <div>
+          <Field label={t("deviceEdit.type")} hint={t("deviceEdit.typeHint")}>
+            <select class="input" value={type} onChange={(e) => setType(e.currentTarget.value)}>
+              {COVER_TYPES.map((c) => <option key={c} value={c}>{t("coverType." + c)}</option>)}
+            </select>
+          </Field>
+          <Field label={t("deviceEdit.room")} hint={t("deviceEdit.roomHint")}>
+            <TextInput value={room} onValue={setRoom} maxLength={40} />
+          </Field>
+        </div>
+        <Field label={t("deviceEdit.travel")} hint={t("deviceEdit.travelHint")}>
+          <TextInput type="number" min="1" max="300" inputMode="numeric" value={travel} onValue={setTravel} />
+        </Field>
+        <Field label={t("deviceEdit.travelDown")} hint={t("deviceEdit.travelDownHint")}>
+          <TextInput type="number" min="1" max="300" inputMode="numeric" value={travelDown} onValue={setTravelDown} />
+        </Field>
+      </div>
       <div class="mt-2"><Toggle label={t("deviceEdit.repeat")} checked={repeat} onChange={setRepeat} /></div>
 
-      <div class="mt-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+      <div class="mt-4 grid gap-4 md:grid-cols-2">
+      <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
         <div class="text-sm font-bold">{t("deviceEdit.pairing")}</div>
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("deviceEdit.pairingHint")}</p>
         <div class="mt-3 flex flex-wrap gap-2">
@@ -208,7 +214,7 @@ function DeviceEditModal({ device: initial }) {
         {locked && <p class="text-xs text-slate-500 dark:text-slate-400">{t("deviceEdit.locked")}</p>}
       </div>
 
-      <div class="mt-4 rounded-2xl border border-rose-500/20 p-4">
+      <div class="rounded-2xl border border-rose-500/20 p-4">
         {!confirmDelete ? (
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-xs text-slate-500 dark:text-slate-400">{t("deviceEdit.deleteHint")}</p>
@@ -223,6 +229,7 @@ function DeviceEditModal({ device: initial }) {
             </div>
           </div>
         )}
+      </div>
       </div>
     </Modal>
   );

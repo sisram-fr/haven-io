@@ -19,25 +19,25 @@ At the top right:
 
 == The Devices page
 
-=== Blinds
+=== Motorised devices
 
-Each blind has its own card, with:
+Each device (shutter, window, blind, awning…) has its own card, with:
 
-* a small *drawing of the blind*: the striped part shows the closed part;
+* a small *drawing*: the striped part shows the closed part;
 * its *estimated position* ("35 % open") and, if needed, the *Not paired* label;
 * three buttons: *˄* open, *■* stop, *˅* close.
 
-While the blind moves, the drawing and the position update by themselves.
+While the device moves, the drawing and the position update by themselves.
 
-The *pencil* button opens the blind settings:
+The *pencil* button opens its settings ("Settings: <name>"), in two columns on a large screen:
 
 [cols="1,3",options="header"]
 |===
 | Item | Role
 
 | Name | The name shown in the interface and in Home Assistant.
-| Full opening time | The *travel time* in seconds, from closed to open. Used to estimate the position. See xref:appairage-volets.adoc#temps-de-course[Setting the travel time].
-| Full closing time | The same, from open to closed (often shorter).
+| Opening time | The *travel time* in seconds, from closed to open. Used to estimate the position. See xref:appairage-volets.adoc#temps-de-course[Setting the travel time].
+| Closing time | The same, from open to closed (often shorter).
 | Type | What the blind is (roller shutter, blind, window, awning…), for Home Assistant: icon and voice commands. Default: roller shutter.
 | Room | Suggested to Home Assistant when it creates the blind. Optional.
 | Repeat the command if the blind does not react | Sends the order again if the blind did not seem to react.

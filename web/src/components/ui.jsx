@@ -103,7 +103,8 @@ export function FilePicker({ file, onFile, accept }) {
   );
 }
 
-export function Modal({ title, onClose, children, footer }) {
+// wide: for a dialog with many settings (two columns on a large screen).
+export function Modal({ title, onClose, children, footer, wide = false }) {
   const { t } = useI18n();
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -112,7 +113,7 @@ export function Modal({ title, onClose, children, footer }) {
   }, [onClose]);
   return (
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" class="glass max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-slate-900/95">
+      <div role="dialog" aria-modal="true" class={"glass max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-slate-900/95 " + (wide ? "sm:max-w-3xl sm:p-6" : "sm:max-w-lg")}>
         <div class="mb-2 flex items-center justify-between gap-3">
           <h2 class="text-lg font-extrabold tracking-tight">{title}</h2>
           <button type="button" class="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={18} /></button>

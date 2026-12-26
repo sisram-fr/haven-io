@@ -58,7 +58,7 @@ Simple io-homecontrol blinds do *not* report where they are.
 So the board *estimates* the position from the elapsed time.
 
 . Time a full opening of the blind, from closed to open, then a full closing: a blind often goes down faster than it goes up.
-. Open its settings (*pencil* button), enter these durations in seconds in *Full opening time* and *Full closing time*, then *Save*.
+. Open its settings (*pencil* button), enter these durations in seconds in *Opening time* and *Closing time*, then *Save*.
 
 Without this setting, the board uses *10 seconds* both ways. The position and the times are saved on the board: they are kept after a restart.
 With a correct time, Home Assistant shows the "opening" / "closing" states and a realistic position.

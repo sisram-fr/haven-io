@@ -19,25 +19,25 @@ En haut à droite :
 
 == La page Appareils
 
-=== Les volets
+=== Les équipements motorisés
 
-Chaque volet a sa carte, avec :
+Chaque équipement (volet, fenêtre, store, store banne…) a sa carte, avec :
 
-* un petit *dessin du volet* : la partie rayée montre la part fermée ;
+* un petit *dessin* : la partie rayée montre la part fermée ;
 * sa *position estimée* (« 35 % ouvert ») et, si besoin, l'étiquette *Non associé* ;
 * trois boutons : *˄* ouvrir, *■* arrêter, *˅* fermer.
 
-Pendant que le volet bouge, le dessin et la position se mettent à jour tout seuls.
+Pendant que l'équipement bouge, le dessin et la position se mettent à jour tout seuls.
 
-Le bouton *crayon* ouvre les réglages du volet :
+Le bouton *crayon* ouvre ses réglages (« Réglages : <nom> »), sur deux colonnes sur un grand écran :
 
 [cols="1,3",options="header"]
 |===
 | Élément | Rôle
 
 | Nom | Le nom affiché dans l'interface et dans Home Assistant.
-| Durée d'une ouverture complète | Le *temps de course* en secondes, de fermé à ouvert. Sert à estimer la position. Voir xref:appairage-volets.adoc#temps-de-course[Régler le temps de course].
-| Durée d'une fermeture complète | La même chose, d'ouvert à fermé (souvent plus courte).
+| Temps d'ouverture | Le *temps de course* en secondes, de fermé à ouvert. Sert à estimer la position. Voir xref:appairage-volets.adoc#temps-de-course[Régler le temps de course].
+| Temps de fermeture | La même chose, d'ouvert à fermé (souvent plus courte).
 | Type | Ce qu'est le volet (volet roulant, store, fenêtre, store banne…), pour Home Assistant : icône et commandes vocales. Par défaut : volet roulant.
 | Pièce | Proposée à Home Assistant quand il crée le volet. Facultative.
 | Répéter la commande si le volet ne réagit pas | Renvoie l'ordre si le volet ne semble pas avoir réagi.
