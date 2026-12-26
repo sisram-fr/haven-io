@@ -32,7 +32,7 @@ firmware/          code du firmware
   data/            copié tel quel dans la mémoire LittleFS de la carte (data_dir par défaut de PlatformIO)
   test/            tests unitaires (test_native/, faux en-têtes dans stubs/)
   certs/           github-ca.pem (intégré au firmware) + notice github-ca.md
-  scripts/         firmware_version.py (numéro de version : firmware/VERSION, -dev en local, tag pour une version publiée)
+  scripts/         firmware_version.py (numéro de version : firmware/VERSION, -dev en local, tag pour une version publiée) ; third_party_warnings.py (seul avertissement des bibliothèques masqué : `close(bool)` dans AsyncMqttClient)
 web/               interface web (Preact + Tailwind 4 + Vite)
 docs/              documentation Antora FR + EN
 .github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc, SonarQube via Cloudflare Access, action .github/actions/sonarqube) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : toute la CI d'abord, tag = `firmware/VERSION`, texte = section `## [x.y.z]` du CHANGELOG ; `-rc.N` = pre-release)
@@ -65,6 +65,7 @@ docs/              documentation Antora FR + EN
   ```
   wsl -d Ubuntu -- bash -lc 'rm -rf ~/haven-build && mkdir ~/haven-build && cd /mnt/d/code_src/perso/HomeAssistant && cp -r platformio.ini firmware ~/haven-build/ && cd ~/haven-build && ~/.pio-venv/bin/pio run'
   ```
+- Les 3 cartes doivent compiler **sans aucun avertissement** (vérifier avec `grep -ic warning` sur le journal complet, pas seulement les lignes `error`).
 - Sous Windows directement, la **T3S3 échoue** (commande du compilateur > 32 767 caractères). Ce n'est pas un bug du code.
 - Système de fichiers : `pio run -e <carte> -t buildfs` (après `npm run build` dans `web/` si l'interface a changé).
 - clang-tidy : `pio check -e HeltecLoraV2ESP32 --skip-packages` (règles dans `.clang-tidy`, seulement bugs, sécurité, performance). Rapports pour Sonar (plugin sonar-cxx) : `.github/scripts/`.
