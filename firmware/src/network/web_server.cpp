@@ -7,6 +7,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): backup restore checked before replacing the file (B6); MQTT user and password can be removed (B7).
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf(), fallback defaults from user_config.h, commented-out include removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
+// Modified by sqidram (2026) for Haven-io: main page opened by its .gz name (no false file system error).
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -1265,7 +1266,9 @@ void setupWebServer() {
   // haven-io: the main page is never cached, so that the browser
   // shows the new interface after an update (from djbenbe, commit 4a0f955).
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    auto *response = request->beginResponse(LittleFS, "/web_interface_data/index.html", "text/html");
+    // Opened by its .gz name: asking for index.html first made the file system print a false error.
+    auto *response = request->beginResponse(LittleFS, "/web_interface_data/index.html.gz", "text/html");
+    response->addHeader("Content-Encoding", "gzip");
     response->addHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
     request->send(response);
   });

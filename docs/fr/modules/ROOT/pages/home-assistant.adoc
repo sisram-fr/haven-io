@@ -45,7 +45,8 @@ Chaque volet devient un *appareil* séparé, avec :
 * trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
 
 La passerelle elle-même apparaît comme l'appareil *{gateway-name}*.
-Elle indique la version de firmware disponible et si une *mise à jour* existe.
+Son entité *Firmware* (une entité de *mise à jour*) indique la version installée, la dernière version publiée et un lien vers elle ; Home Assistant la signale quand une version plus récente existe.
+La carte ne se met pas à jour depuis Home Assistant : passez par l'interface web ou le câble USB (voir xref:mises-a-jour.adoc[]).
 Elle a aussi une entité *événement* « IOHC Radio Log » : chaque trame radio reçue ou envoyée y apparaît (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, avec l'adresse d'origine et la commande).
 Utile pour vérifier qu'un appui sur une télécommande est bien entendu, ou pour déclencher une automatisation.
 Les mêmes informations sont publiées sur le topic MQTT `havenio/log`.
@@ -102,8 +103,8 @@ Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exe
 | `havenio/<id>/travel_time` | depuis la carte | Temps de course enregistré, en secondes
 | `havenio/status` | depuis la carte | `online` (envoyé chaque minute) ou `offline` (si la carte disparaît)
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | depuis la carte | Adresse IP, force du Wi-Fi (dBm), mémoire libre (octets)
-| `havenio/info/version/latest` | depuis la carte | Dernière version de firmware publiée
-| `havenio/info/version/update_available` | depuis la carte | Une mise à jour est-elle disponible ?
+| `havenio/info/version` | depuis la carte | Version du firmware installée (par exemple `0.1.0`)
+| `havenio/info/version/update` | depuis la carte | JSON de l'entité de mise à jour *Firmware* : `installed_version`, `latest_version`, `release_url`, et `release_summary` quand la vérification a échoué
 |===
 
 NOTE: Le début des topics (`havenio`) et des identifiants Home Assistant (`havenio_`) se règle dans `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choisissez-le *avant* la première installation : le changer ensuite crée de nouvelles entités dans Home Assistant.

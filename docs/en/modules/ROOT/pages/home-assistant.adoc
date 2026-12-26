@@ -45,7 +45,8 @@ Each blind becomes a separate *device*, with:
 * three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
 
 The gateway itself appears as the *{gateway-name}* device.
-It shows the latest available firmware version and whether an *update* exists.
+Its *Firmware* entity (an *update* entity) shows the installed version, the latest published release and a link to it; Home Assistant marks it when a newer version exists.
+The board is not updated from Home Assistant: use the web interface or USB (see xref:mises-a-jour.adoc[]).
 It also has an *event* entity "IOHC Radio Log": every radio frame received or sent appears there (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, with the source address and the command).
 Handy to check that a remote press is heard, or to trigger an automation.
 The same information is published on the MQTT topic `havenio/log`.
@@ -102,8 +103,8 @@ In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
 | `havenio/<id>/travel_time` | from the board | Saved travel time, in seconds
 | `havenio/status` | from the board | `online` (sent every minute) or `offline` (if the board disappears)
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | from the board | IP address, Wi-Fi strength (dBm), free memory (bytes)
-| `havenio/info/version/latest` | from the board | Latest published firmware version
-| `havenio/info/version/update_available` | from the board | Is an update available?
+| `havenio/info/version` | from the board | Installed firmware version (for example `0.1.0`)
+| `havenio/info/version/update` | from the board | JSON of the *Firmware* update entity: `installed_version`, `latest_version`, `release_url`, and `release_summary` when the check failed
 |===
 
 NOTE: The start of the topics (`havenio`) and of the Home Assistant IDs (`havenio_`) is set in `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choose it *before* the first installation: changing it later creates new entities in Home Assistant.

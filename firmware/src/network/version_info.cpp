@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io: version check removed on boards without OTA (NO_UPDATE_CHECK). GitHub certificate moved to certs/. Note for cppcheck. Embedded certificate name follows its path from the root.
 // Modified by sqidram (2026) for Haven-io (audit, quality): helpers only built with the update check, user agent from DEVICE_HOSTNAME.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
+// Modified by sqidram (2026) for Haven-io: check back on every board (also the LilyGo, updated over USB) and for dev builds; versions compared by number.
 #include "network/version_info.h"
 #include "core/log_buffer.h"
 
@@ -10,12 +11,8 @@
 #include "network/wifi_connection.h"
 
 #include <ArduinoJson.h>
-// haven-io: on boards without Wi-Fi updates (LilyGo T3 and T3S3, NO_UPDATE_CHECK option),
-// the GitHub new-version check is removed: the HTTPS connection costs ~170 KB.
-#if !defined(NO_UPDATE_CHECK)
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
-#endif
 
 #include <algorithm>
 #include <functional>
@@ -32,20 +29,17 @@ extern "C" {
 
 namespace {
 
-#if !defined(NO_UPDATE_CHECK)
 constexpr uint32_t VERSION_CHECK_INTERVAL_MS = 24UL * 60UL * 60UL * 1000UL;
 constexpr uint32_t VERSION_CHECK_RETRY_MS = 30000UL;
 constexpr char GITHUB_RELEASE_URL_PREFIX[] =
     "https://api.github.com/repos/";
-
-#endif // !NO_UPDATE_CHECK
 
 struct VersionInfoState {
   std::string version = firmwareVersion();
   std::string latestVersion;
   std::string releaseUrl;
   std::string error;
-  bool currentIsDev = version == "DEV";
+  bool currentIsDev = isDevVersion(version.c_str());
   bool checkCompleted = false;
   bool checkOk = false;
   bool updateAvailable = false;
@@ -55,7 +49,6 @@ struct VersionInfoState {
 SemaphoreHandle_t s_versionInfoMutex = nullptr;
 TaskHandle_t s_versionInfoTask = nullptr;
 VersionInfoState s_versionInfoState;
-#if !defined(NO_UPDATE_CHECK)
 std::string s_globalCaPem;
 
 // See certs/github-ca.md for how to refresh and validate this pinned CA.
@@ -63,9 +56,6 @@ std::string s_globalCaPem;
 extern const uint8_t _binary_firmware_certs_github_ca_pem_start[] asm("_binary_firmware_certs_github_ca_pem_start");
 extern const uint8_t _binary_firmware_certs_github_ca_pem_end[] asm("_binary_firmware_certs_github_ca_pem_end");
 
-#endif // !NO_UPDATE_CHECK
-
-#if !defined(NO_UPDATE_CHECK)
 bool hasElapsed(uint32_t now, uint32_t since, uint32_t interval) {
   return static_cast<uint32_t>(now - since) >= interval;
 }
@@ -76,8 +66,6 @@ std::string normalizeVersion(const std::string &version) {
   }
   return version;
 }
-
-#endif // !NO_UPDATE_CHECK
 
 VersionInfoSnapshot snapshotLocked() {
   return {
@@ -94,7 +82,7 @@ VersionInfoSnapshot snapshotLocked() {
 
 VersionInfoSnapshot snapshot() {
   if (!s_versionInfoMutex) {
-    return {firmwareVersion(), {}, {}, {}, std::string(firmwareVersion()) == "DEV",
+    return {firmwareVersion(), {}, {}, {}, isDevVersion(firmwareVersion()),
             false, false, false};
   }
 
@@ -104,7 +92,6 @@ VersionInfoSnapshot snapshot() {
   return result;
 }
 
-#if !defined(NO_UPDATE_CHECK)
 std::string buildReleaseApiUrl() {
   if (github_release_owner.empty() || github_release_repo.empty()) {
     return {};
@@ -218,7 +205,10 @@ void checkLatestRelease() {
   http.addHeader("Accept", "application/vnd.github+json");
   const int code = http.GET();
   if (code != HTTP_CODE_OK) {
-    const std::string requestErrorText = code > 0
+    // 404: the repository has no published release yet.
+    const std::string requestErrorText = code == HTTP_CODE_NOT_FOUND
+        ? std::string("No release published yet on GitHub")
+        : code > 0
         ? std::string("GitHub API returned HTTP ") + std::to_string(code)
         : std::string("GitHub request failed: ") + http.errorToString(code).c_str();
     http.end();
@@ -271,18 +261,16 @@ void checkLatestRelease() {
     return;
   }
 
-  const std::string normalizedCurrent = normalizeVersion(firmwareVersion());
+  // Shown without the tag's "v", like the installed version (v0.1.0 -> 0.1.0).
   const std::string normalizedLatest = normalizeVersion(latestVersion);
-  const bool currentIsDev = std::string(firmwareVersion()) == "DEV";
-  const bool updateAvailable = !currentIsDev && !normalizedLatest.empty() &&
-                               normalizedCurrent != normalizedLatest;
+  const bool updateAvailable = isNewerVersion(normalizedLatest.c_str(), firmwareVersion());
 
   updateState([&](VersionInfoState &state) {
     state.version = firmwareVersion();
-    state.latestVersion = latestVersion;
+    state.latestVersion = normalizedLatest;
     state.releaseUrl = releaseUrl;
     state.error.clear();
-    state.currentIsDev = currentIsDev;
+    state.currentIsDev = isDevVersion(firmwareVersion());
     state.checkCompleted = true;
     state.checkOk = true;
     state.updateAvailable = updateAvailable;
@@ -290,7 +278,7 @@ void checkLatestRelease() {
   });
 
   logInfo("Version check: current=%s latest=%s update=%s",
-                firmwareVersion(), latestVersion.c_str(),
+                firmwareVersion(), normalizedLatest.c_str(),
                 updateAvailable ? "yes" : "no");
   publishVersionInfoUpdate();
 }
@@ -324,8 +312,6 @@ void versionInfoTask(void * /*arg*/) {
   }
 }
 
-#endif // !NO_UPDATE_CHECK
-
 } // namespace
 
 void initVersionInfo() {
@@ -333,29 +319,27 @@ void initVersionInfo() {
     return;
   }
 
-#if defined(NO_UPDATE_CHECK)
-  // No check on this board: it is updated over USB.
-  s_versionInfoState.error = "Update check disabled on this board (no OTA): update over USB";
-  logInfo("Version check disabled on this board (no OTA).");
-#else
-  if (std::string(firmwareVersion()) == "DEV") {
-    logInfo("Disabling automatic version check for DEV versions. Only officially released versions have automated version checking.");
-  } else {
-    s_versionInfoMutex = xSemaphoreCreateMutex();
-    if (!s_versionInfoMutex) {
-      logError("Failed to create version info mutex");
-      return;
-    }
-
-    if (xTaskCreatePinnedToCore(versionInfoTask, "versionInfo", 8192, nullptr, 1,
-                                &s_versionInfoTask, tskNO_AFFINITY) != pdPASS) {
-      logError("Failed to create version info task");
-      vSemaphoreDelete(s_versionInfoMutex);
-      s_versionInfoMutex = nullptr;
-      s_versionInfoTask = nullptr;
-    }
+  // Link shown until a check succeeds (then: the latest release's own page).
+  if (!github_release_owner.empty() && !github_release_repo.empty()) {
+    s_versionInfoState.releaseUrl = "https://github.com/" + github_release_owner + "/" +
+                                    github_release_repo + "/releases";
   }
-#endif
+
+  // haven-io: every board and every build checks (dev builds too, so that Home Assistant
+  // shows the latest release). The LilyGo boards have no OTA: they are updated over USB.
+  s_versionInfoMutex = xSemaphoreCreateMutex();
+  if (!s_versionInfoMutex) {
+    logError("Failed to create version info mutex");
+    return;
+  }
+
+  if (xTaskCreatePinnedToCore(versionInfoTask, "versionInfo", 8192, nullptr, 1,
+                              &s_versionInfoTask, tskNO_AFFINITY) != pdPASS) {
+    logError("Failed to create version info task");
+    vSemaphoreDelete(s_versionInfoMutex);
+    s_versionInfoMutex = nullptr;
+    s_versionInfoTask = nullptr;
+  }
 }
 
 VersionInfoSnapshot getVersionInfo() { return snapshot(); }

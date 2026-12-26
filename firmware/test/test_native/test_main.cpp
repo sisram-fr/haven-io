@@ -2,10 +2,11 @@
 // Run:  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate,
-// MQTT topic parsing.
+// MQTT topic parsing, firmware version comparison.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
+// Modified by sqidram (2026) for Haven-io: firmware version comparison tests.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -15,6 +16,7 @@
 #include "../../src/protocol/iohc_crypto.cpp"
 #include "../../src/devices/blind_position.cpp"
 #include "../../src/network/mqtt_topic.cpp"
+#include "../../src/core/firmware_version.h"
 
 // The log functions of the firmware (core/log_buffer.cpp needs the board): messages ignored.
 void logDebug(const char *, ...) {}
@@ -186,6 +188,22 @@ void test_topic_other_shapes_rejected() {
     TEST_ASSERT_FALSE(parseBlindTopic("havenio/a1b2c3/", "havenio/", id, action));    // empty action
     TEST_ASSERT_FALSE(parseBlindTopic("havenio/", "havenio/", id, action));
 }
+
+void test_dev_version_detected() {
+    TEST_ASSERT_TRUE(isDevVersion("0.1.0-dev"));
+    TEST_ASSERT_FALSE(isDevVersion("0.1.0"));
+    TEST_ASSERT_FALSE(isDevVersion("dev"));
+}
+
+void test_newer_version() {
+    TEST_ASSERT_TRUE(isNewerVersion("v0.2.0", "0.1.0"));
+    TEST_ASSERT_TRUE(isNewerVersion("0.1.10", "0.1.9"));      // numbers, not text
+    TEST_ASSERT_TRUE(isNewerVersion("1.0.0", "0.9.9"));
+    TEST_ASSERT_TRUE(isNewerVersion("0.1.0", "0.1.0-dev"));   // the release after its dev builds
+    TEST_ASSERT_FALSE(isNewerVersion("v0.1.0", "0.1.0"));     // same version
+    TEST_ASSERT_FALSE(isNewerVersion("0.1.0", "0.2.0-dev"));  // dev build of a later version
+    TEST_ASSERT_FALSE(isNewerVersion("0.1.0", "0.2.0"));
+}
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_aes_fips197);
@@ -204,5 +222,7 @@ int main(int, char **) {
     RUN_TEST(test_blind_position_is_clamped);
     RUN_TEST(test_topic_blind_command);
     RUN_TEST(test_topic_other_shapes_rejected);
+    RUN_TEST(test_dev_version_detected);
+    RUN_TEST(test_newer_version);
     return UNITY_END();
 }

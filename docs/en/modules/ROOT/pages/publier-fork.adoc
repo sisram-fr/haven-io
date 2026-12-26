@@ -11,7 +11,7 @@ flowchart LR
   A["1. Create the fork<br/>on GitHub"] --> B["2. Push<br/>the changed code"]
   B --> C["3. Enable<br/>GitHub Actions"]
   C --> D["4. Check<br/>the settings"]
-  D --> E["5. Publish<br/>v1.0.0"]
+  D --> E["5. Publish<br/>v0.1.0"]
   E --> F["Releases<br/>{repo-url}"]
 ----
 
@@ -175,8 +175,8 @@ A release is published *automatically* when you push a tag starting with `v`:
 
 [source,shell]
 ----
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.1.0
+git push origin v0.1.0
 ----
 
 The workflow then builds the three boards and publishes on the Releases page, for each board:
@@ -186,13 +186,13 @@ The workflow then builds the three boards and publishes on the Releases page, fo
 * the *filesystem* only (`…_filesystem.bin`);
 * the changelog.
 
-The tag number becomes the firmware version (shown in the interface and in Home Assistant).
+The tag number, without its `v`, becomes the firmware version (shown in the interface and in Home Assistant). Use the number written in `firmware/VERSION`.
 
 [cols="2,3",options="header"]
 |===
 | How it is started | Result
 
-| `v…` tag pushed (`git push origin v1.0.0`)
+| `v…` tag pushed (`git push origin v0.1.0`)
 | *Normal* release, offered as an update to boards.
 
 | Started by hand (*Actions* tab → *Build and Release* → *Run workflow*)
@@ -200,7 +200,7 @@ The tag number becomes the firmware version (shown in the interface and in Home 
 It is *not* offered as an update to boards: handy for testing.
 |===
 
-TIP: Pick numbering specific to the fork, for example starting again from `v1.0.0`.
+TIP: Pick numbering specific to the fork: {project-name} starts again from `v0.1.0`.
 The board reports an update as soon as its version *differs* from the latest published release: never reuse a number already published.
 
 [#syslog]

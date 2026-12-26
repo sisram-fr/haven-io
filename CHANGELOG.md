@@ -34,7 +34,9 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - MQTT topics `havenio/…` and Home Assistant IDs `havenio_…` (set in `firmware/include/user_config.h`).
 - Product name **Haven-io** and its logo (the sqidram symbol turned into a house), in the interface, the docs and on the board's screen; the sqidram brand stays in the footer.
 - Credits of the original authors: in the README, the documentation and *Settings → System* (no longer in the footer).
-- LilyGo T3 and T3S3: update check removed (no OTA), about 170 KB saved.
+- Firmware version: a real number kept in `firmware/VERSION` (first: `0.1.0`); local builds show it followed by `-dev`, release builds take the tag (`v0.1.0` gives `0.1.0`). Before, every build outside a release said `DEV`. The version is now set by a PlatformIO script (`firmware/scripts/firmware_version.py`), so it also works when building on Windows.
+- New-version check: on every board (the LilyGo T3 and T3S3 too, about 170 KB more; they are still updated over USB) and on dev builds; versions are compared by number (`0.1.10` is newer than `0.1.9`).
+- Home Assistant: one *Firmware* update entity (installed version, latest release, link, reason when the check fails) replaces the *Latest Firmware Version* sensor and the *Firmware Update Available* binary sensor, which the board removes from Home Assistant.
 - Code comments, file headers, commit messages and GitHub Actions in English.
 - Web interface: English is the reference and fallback language (before: French); the browser language is still used when it is one of the 5 languages.
 - Code quality (audit): duplicated code grouped (blind search by address, MQTT topic handling, 2W reply addresses, LED blink, fallback network defaults now in `user_config.h`), compiler warnings enabled (`-Wall -Wextra`) for the project code, `IRAM_ATTR` kept only on the radio interrupt, comments rewritten (no more pasted radio logs or descriptions of parameters that do not exist), 2 more unit tests (MQTT topics).
@@ -51,7 +53,7 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Home Assistant no longer warns at every start about the Wi-Fi signal sensor: its discovery now declares the `dBm` unit.
 - When the file system is missing (board flashed without it), the screen now shows "No file system" and the serial console says how to fix it (before: the board stopped silently).
 - USB console: a line ending with only `LF` or only `CR` lost its last characters (`help` became `hel` and was unknown); two spaces between words gave an empty argument.
-- Serial port: two tasks writing at the same time no longer mix their lines; no more false "does not exist" errors for temporary files and the web page.
+- Serial port: two tasks writing at the same time no longer mix their lines; no more false "does not exist" errors when the firmware checks its own files or serves the web page (the main page is opened by its `.gz` name and the font is now compressed too, like the other files).
 - Bugs found by the code audit:
   - `setTemp`: from 25.6 °C the temperature wrapped (28.0 was sent as 2.4); it is now sent on 2 bytes, and only 0 or 7.0 to 28.0 is accepted;
   - 2W frames published on MQTT: `from` and `to` were swapped;

@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): one parser for the blind topics (parseBlindTopic, descriptionOf), never-subscribed absolute/set topic removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 // Modified by sqidram (2026) for Haven-io: Wi-Fi RSSI discovery declares its dBm unit; unknown "native_value" key removed.
+// Modified by sqidram (2026) for Haven-io: firmware "update" entity (replaces the latest version sensor and the update binary sensor).
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -38,15 +39,11 @@ static const char IP_ADDRESS_TOPIC[] = MQTT_PREFIX "info/ip";
 static const char RADIO_LOG_TOPIC[] = MQTT_PREFIX "log";  // haven-io
 static const char VERSION_TOPIC[] = MQTT_PREFIX "info/version";
 static const char VERSION_ATTRIBUTES_TOPIC[] = MQTT_PREFIX "info/version/attributes";
-static const char VERSION_LATEST_TOPIC[] = MQTT_PREFIX "info/version/latest";
-static const char VERSION_CHECK_COMPLETED_TOPIC[] = MQTT_PREFIX "info/version/check_completed";
-static const char VERSION_CHECK_OK_TOPIC[] = MQTT_PREFIX "info/version/check_ok";
-static const char VERSION_UPDATE_AVAILABLE_TOPIC[] = MQTT_PREFIX "info/version/update_available";
+static const char FIRMWARE_UPDATE_TOPIC[] = MQTT_PREFIX "info/version/update";
 // haven-io: Home Assistant IDs prefixed with MQTT_ID_PREFIX ("havenio_") to avoid any clash.
 static const char GATEWAY_ID[] = MQTT_ID_PREFIX "gateway";
 static const char VERSION_ENTITY_ID[] = MQTT_ID_PREFIX "version";
-static const char VERSION_LATEST_ENTITY_ID[] = MQTT_ID_PREFIX "latest_version";
-static const char VERSION_UPDATE_ENTITY_ID[] = MQTT_ID_PREFIX "update_available";
+static const char FIRMWARE_UPDATE_ENTITY_ID[] = MQTT_ID_PREFIX "firmware_update";
 static TaskHandle_t s_mqttSchedulerTask = nullptr;
 static std::atomic<bool> s_heartbeatEnabled{false};
 static std::atomic<uint32_t> s_nextHeartbeatAtMs{0};
@@ -228,35 +225,32 @@ static void publishVersionDiscovery() {
     mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" + VERSION_ENTITY_ID + "/config").c_str(),
                        0, true, versionPayload.c_str(), versionLen);
 
-    JsonDocument latestDoc;
-    latestDoc["name"] = "Latest Firmware Version";
-    latestDoc["unique_id"] = VERSION_LATEST_ENTITY_ID;
-    latestDoc["state_topic"] = VERSION_LATEST_TOPIC;
-    latestDoc["availability_topic"] = AVAILABILITY_TOPIC;
-    latestDoc["entity_category"] = "diagnostic";
-    latestDoc["icon"] = "mdi:tag-outline";
-    latestDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
-
-    std::string latestPayload;
-    size_t latestLen = serializeJson(latestDoc, latestPayload);
-    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" + VERSION_LATEST_ENTITY_ID + "/config").c_str(),
-                       0, true, latestPayload.c_str(), latestLen);
-
+    // haven-io: one Home Assistant "update" entity: installed version, latest release, link.
+    // No command_topic: the board is updated from its web page or over USB, not from Home Assistant.
     JsonDocument updateDoc;
-    updateDoc["name"] = "Firmware Update Available";
-    updateDoc["unique_id"] = VERSION_UPDATE_ENTITY_ID;
-    updateDoc["state_topic"] = VERSION_UPDATE_AVAILABLE_TOPIC;
+    updateDoc["name"] = "Firmware";
+    updateDoc["unique_id"] = FIRMWARE_UPDATE_ENTITY_ID;
+    updateDoc["state_topic"] = FIRMWARE_UPDATE_TOPIC;
     updateDoc["availability_topic"] = AVAILABILITY_TOPIC;
-    updateDoc["payload_on"] = "true";
-    updateDoc["payload_off"] = "false";
-    updateDoc["entity_category"] = "diagnostic";
-    updateDoc["icon"] = "mdi:update";
+    updateDoc["device_class"] = "firmware";
+    updateDoc["entity_category"] = "config";
     updateDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string updatePayload;
     size_t updateLen = serializeJson(updateDoc, updatePayload);
-    mqttClient.publish((mqttDiscoveryTopic() + "/binary_sensor/" + VERSION_UPDATE_ENTITY_ID + "/config").c_str(),
+    mqttClient.publish((mqttDiscoveryTopic() + "/update/" + FIRMWARE_UPDATE_ENTITY_ID + "/config").c_str(),
                        0, true, updatePayload.c_str(), updateLen);
+
+    // The 2 entities and 4 topics of the builds before 0.1.0, replaced by the update entity:
+    // an empty retained message removes them from the broker and from Home Assistant.
+    for (const char *oldConfig : {"/sensor/" MQTT_ID_PREFIX "latest_version/config",
+                                  "/binary_sensor/" MQTT_ID_PREFIX "update_available/config"}) {
+        mqttClient.publish((mqttDiscoveryTopic() + oldConfig).c_str(), 0, true, "");
+    }
+    for (const char *oldTopic : {MQTT_PREFIX "info/version/latest", MQTT_PREFIX "info/version/check_completed",
+                                 MQTT_PREFIX "info/version/check_ok", MQTT_PREFIX "info/version/update_available"}) {
+        mqttClient.publish(oldTopic, 0, true, "");
+    }
 }
 
 static void publishButtonDiscovery(const std::string &id, const std::string &name,
@@ -388,13 +382,18 @@ void publishVersionInfo() {
     mqttClient.publish(VERSION_TOPIC, 0, true, info.version.c_str());
     mqttClient.publish(VERSION_ATTRIBUTES_TOPIC, 0, true,
                        attributesPayload.c_str(), attributesLen);
-    mqttClient.publish(VERSION_LATEST_TOPIC, 0, true, info.latestVersion.c_str());
-    mqttClient.publish(VERSION_CHECK_COMPLETED_TOPIC, 0, true,
-                       info.checkCompleted ? "true" : "false");
-    mqttClient.publish(VERSION_CHECK_OK_TOPIC, 0, true,
-                       info.checkOk ? "true" : "false");
-    mqttClient.publish(VERSION_UPDATE_AVAILABLE_TOPIC, 0, true,
-                       info.updateAvailable ? "true" : "false");
+
+    // State of the update entity. Without a successful check there is no latest_version, and
+    // release_summary says why (for example: no release published yet).
+    JsonDocument updateDoc;
+    updateDoc["installed_version"] = info.version;
+    if (!info.latestVersion.empty()) updateDoc["latest_version"] = info.latestVersion;
+    updateDoc["title"] = GATEWAY_NAME " firmware";
+    if (!info.releaseUrl.empty()) updateDoc["release_url"] = info.releaseUrl;
+    if (!info.error.empty()) updateDoc["release_summary"] = info.error;
+    std::string updatePayload;
+    size_t updateLen = serializeJson(updateDoc, updatePayload);
+    mqttClient.publish(FIRMWARE_UPDATE_TOPIC, 0, true, updatePayload.c_str(), updateLen);
 }
 
 void publishCoverState(const std::string &id, const char *state) {

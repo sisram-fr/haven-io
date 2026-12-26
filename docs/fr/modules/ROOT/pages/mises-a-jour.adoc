@@ -7,8 +7,8 @@ Chaque version liste ses changements.
 == Savoir si une mise à jour existe
 
 * Sur la page {releases-url}[Releases] : la version tout en haut est la plus récente.
-* Dans Home Assistant : l'appareil *{gateway-name}* indique la *dernière version* publiée et si une *mise à jour est disponible*.
-  Seulement avec la carte *Heltec* : sur les LilyGo T3 et T3S3, cette vérification est retirée pour gagner de la place (elles se mettent à jour par câble USB). Consultez alors la page Releases.
+* Dans Home Assistant : l'entité *Firmware* de l'appareil *{gateway-name}* indique la version installée et la *dernière version* publiée, et se signale quand une *mise à jour est disponible*.
+  La carte vérifie GitHub une fois par jour, sur toutes les cartes (les LilyGo T3 et T3S3 se mettent ensuite à jour par câble USB).
 * La version installée s'affiche dans *Réglages → Système* et en bas de chaque page de l'interface web.
 
 NOTE: Les versions marquées *Pre-release* sont des versions de test.

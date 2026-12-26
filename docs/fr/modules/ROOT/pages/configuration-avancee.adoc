@@ -112,6 +112,8 @@ Cette partie est instable ; voir xref:commandes.adoc#commandes-2w[les commandes 
 
 * La vérification de nouvelle version interroge l'API GitHub en HTTPS, avec un certificat racine figé dans `firmware/certs/github-ca.pem`.
 Ne le changez que si la connexion à `api.github.com` échoue : la procédure est décrite dans `firmware/certs/github-ca.md`.
+* Le numéro de version est dans `firmware/VERSION` (par exemple `0.1.0`). Une construction sur votre PC l'affiche suivi de `-dev` (`0.1.0-dev`) ; une version publiée prend le numéro du tag, sans son `v`.
+Augmentez `firmware/VERSION` avant de créer le tag de la version suivante.
 * Les versions sont publiées automatiquement par GitHub Actions (`.github/workflows/build_and_release.yml`) à chaque tag `v*`.
 Les fichiers complets, firmware et système de fichiers des trois cartes sont joints à la release.
 * Le projet n'utilise *pas* RadioLib : le pilote SX1276 est écrit à la main, pour aller plus vite.

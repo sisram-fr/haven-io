@@ -11,7 +11,7 @@ flowchart LR
   A["1. Créer le fork<br/>sur GitHub"] --> B["2. Envoyer<br/>le code modifié"]
   B --> C["3. Activer<br/>GitHub Actions"]
   C --> D["4. Vérifier<br/>les réglages"]
-  D --> E["5. Publier<br/>v1.0.0"]
+  D --> E["5. Publier<br/>v0.1.0"]
   E --> F["Releases<br/>{repo-url}"]
 ----
 
@@ -175,8 +175,8 @@ Une version est publiée *automatiquement* quand vous poussez un tag qui commenc
 
 [source,shell]
 ----
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.1.0
+git push origin v0.1.0
 ----
 
 Le workflow construit alors les trois cartes et publie sur la page Releases, pour chaque carte :
@@ -186,13 +186,13 @@ Le workflow construit alors les trois cartes et publie sur la page Releases, pou
 * le *système de fichiers* seul (`…_filesystem.bin`) ;
 * la liste des changements.
 
-Le numéro du tag devient la version du firmware (affichée dans l'interface et dans Home Assistant).
+Le numéro du tag, sans son `v`, devient la version du firmware (affichée dans l'interface et dans Home Assistant). Utilisez le numéro écrit dans `firmware/VERSION`.
 
 [cols="2,3",options="header"]
 |===
 | Type de lancement | Résultat
 
-| Tag `v…` poussé (`git push origin v1.0.0`)
+| Tag `v…` poussé (`git push origin v0.1.0`)
 | Version *normale*, proposée comme mise à jour aux cartes.
 
 | Lancement à la main (onglet *Actions* → *Build and Release* → *Run workflow*)
@@ -200,7 +200,7 @@ Le numéro du tag devient la version du firmware (affichée dans l'interface et 
 Elle n'est *pas* proposée comme mise à jour aux cartes : pratique pour tester.
 |===
 
-TIP: Choisissez une numérotation propre au fork, par exemple en repartant de `v1.0.0`.
+TIP: Choisissez une numérotation propre au fork : {project-name} repart de `v0.1.0`.
 La carte annonce une mise à jour dès que sa version *diffère* de la dernière version publiée : ne réutilisez jamais un numéro déjà publié.
 
 [#syslog]

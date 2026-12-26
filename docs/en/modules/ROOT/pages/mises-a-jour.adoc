@@ -7,8 +7,8 @@ Each version lists its changes.
 == Knowing whether an update exists
 
 * On the {releases-url}[Releases] page: the version at the top is the most recent.
-* In Home Assistant: the *{gateway-name}* device shows the *latest published version* and whether an *update is available*.
-  Only with the *Heltec* board: on the LilyGo T3 and T3S3, this check is removed to save space (they are updated over USB). Check the Releases page instead.
+* In Home Assistant: the *Firmware* entity of the *{gateway-name}* device shows the installed version and the *latest published version*, and is marked when an *update is available*.
+  The board checks GitHub once a day, on every board (the LilyGo T3 and T3S3 are then updated over USB).
 * The installed version is shown in *Settings → System* and at the bottom of every page of the web interface.
 
 NOTE: Versions marked *Pre-release* are test versions.
