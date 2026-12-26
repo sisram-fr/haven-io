@@ -99,7 +99,7 @@ The repository has three workflows, in `.github/workflows/`:
 
 | `ci.yml` (*CI*)
 | Every push and every *pull request*
-| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 16 unit tests, build of the 3 boards, documentation build, SonarQube analysis (with the cppcheck and clang-tidy reports).
+| Lint of the web interface (ESLint) and of the C++ (cppcheck), web interface build, 21 unit tests, build of the 3 boards, documentation build, SonarQube analysis (with the cppcheck and clang-tidy reports).
 Nothing is published.
 
 | `pages.yml` (*Documentation (GitHub Pages)*)
@@ -107,8 +107,8 @@ Nothing is published.
 | Builds the documentation and publishes it at `https://sisram-fr.github.io/haven-io/`.
 
 | `build_and_release.yml` (*Build and Release*)
-| `v…` tag, or manual run
-| Builds the 3 boards and publishes a release (see <<publier-version,step 5>>).
+| `v…` tag
+| Runs the whole CI first, then builds the 3 boards and publishes a release (see <<publier-version,step 5>>).
 |===
 
 cppcheck only fails on *real errors* (invalid pointer, overflow…).
@@ -147,7 +147,7 @@ In *Settings → Actions → General*:
 
 | *Actions permissions*
 | *Allow all actions and reusable workflows*
-| The workflow uses external actions (`n-vr/setup-platformio-action`, `alexvingg/next-release-tag`, `janheinrichmerker/action-github-changelog-generator`, `softprops/action-gh-release`).
+| The workflow uses external actions (`n-vr/setup-platformio-action`, `softprops/action-gh-release`).
 If the organisation only allows GitHub's own actions, the build fails.
 
 | *Workflow permissions*
@@ -171,7 +171,12 @@ Optional but recommended, in *Settings → General* (or the gear next to *About*
 [#publier-version]
 == 5. Publish the first release
 
-A release is published *automatically* when you push a tag starting with `v`:
+A release is published *automatically* when you push a tag starting with `v`.
+Before tagging:
+
+. `firmware/VERSION` holds the number of the release (`0.1.0`).
+. In `CHANGELOG.md`, the `## [Unreleased]` heading becomes `## [0.1.0] - <date>` (add a new empty `## [Unreleased]` above it): this section becomes the text of the release.
+. Commit these two changes, then push the tag:
 
 [source,shell]
 ----
@@ -179,24 +184,25 @@ git tag v0.1.0
 git push origin v0.1.0
 ----
 
-The workflow then builds the three boards and publishes on the Releases page, for each board:
+The workflow first runs the whole CI (lint, tests, 3 boards, documentation, SonarQube).
+It then checks that the tag matches `firmware/VERSION` and that `CHANGELOG.md` has the section of this version: otherwise it stops, and nothing is published.
+Finally it builds the three boards and publishes on the Releases page, for each board:
 
 * the *full* file (`HeltecLoraV2ESP32.bin`…);
 * the *firmware* only (`…_firmware.bin`);
-* the *filesystem* only (`…_filesystem.bin`);
-* the changelog.
+* the *filesystem* only (`…_filesystem.bin`).
 
-The tag number, without its `v`, becomes the firmware version (shown in the interface and in Home Assistant). Use the number written in `firmware/VERSION`.
+The tag number, without its `v`, becomes the firmware version (shown in the interface and in Home Assistant).
 
 [cols="2,3",options="header"]
 |===
-| How it is started | Result
+| Tag | Result
 
-| `v…` tag pushed (`git push origin v0.1.0`)
+| `v0.1.0`
 | *Normal* release, offered as an update to boards.
 
-| Started by hand (*Actions* tab → *Build and Release* → *Run workflow*)
-| *Pre-release* with an automatically computed number.
+| `v0.1.0-rc.1` (a dash after the number)
+| *Pre-release*, with the text of the `## [0.1.0]` section.
 It is *not* offered as an update to boards: handy for testing.
 |===
 

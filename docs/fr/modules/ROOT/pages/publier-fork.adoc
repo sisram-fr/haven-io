@@ -99,7 +99,7 @@ Le dépôt contient trois workflows, dans `.github/workflows/` :
 
 | `ci.yml` (*CI*)
 | Chaque envoi de code et chaque *pull request*
-| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 16 tests unitaires, compilation des 3 cartes, construction de la documentation, analyse SonarQube (avec les rapports cppcheck et clang-tidy).
+| Lint de l'interface web (ESLint) et du C++ (cppcheck), construction de l'interface, 21 tests unitaires, compilation des 3 cartes, construction de la documentation, analyse SonarQube (avec les rapports cppcheck et clang-tidy).
 Rien n'est publié.
 
 | `pages.yml` (*Documentation (GitHub Pages)*)
@@ -107,8 +107,8 @@ Rien n'est publié.
 | Construit la documentation et la publie sur `https://sisram-fr.github.io/haven-io/`.
 
 | `build_and_release.yml` (*Build and Release*)
-| Tag `v…`, ou lancement à la main
-| Construit les 3 cartes et publie une version (voir <<publier-version,étape 5>>).
+| Tag `v…`
+| Lance d'abord toute la CI, puis construit les 3 cartes et publie une version (voir <<publier-version,étape 5>>).
 |===
 
 cppcheck ne bloque que sur les *vraies erreurs* (pointeur invalide, dépassement…).
@@ -147,7 +147,7 @@ Dans *Settings → Actions → General* :
 
 | *Actions permissions*
 | *Allow all actions and reusable workflows*
-| Le workflow utilise des actions externes (`n-vr/setup-platformio-action`, `alexvingg/next-release-tag`, `janheinrichmerker/action-github-changelog-generator`, `softprops/action-gh-release`).
+| Le workflow utilise des actions externes (`n-vr/setup-platformio-action`, `softprops/action-gh-release`).
 Si l'organisation n'autorise que les actions de GitHub, la construction échoue.
 
 | *Workflow permissions*
@@ -171,7 +171,12 @@ Facultatif mais conseillé, dans *Settings → General* (ou la roue dentée à c
 [#publier-version]
 == 5. Publier la première version
 
-Une version est publiée *automatiquement* quand vous poussez un tag qui commence par `v` :
+Une version est publiée *automatiquement* quand vous poussez un tag qui commence par `v`.
+Avant de poser le tag :
+
+. `firmware/VERSION` contient le numéro de la version (`0.1.0`).
+. Dans `CHANGELOG.md`, le titre `## [Unreleased]` devient `## [0.1.0] - <date>` (ajoutez au-dessus un nouveau `## [Unreleased]` vide) : cette section devient le texte de la version.
+. Faites un commit de ces deux changements, puis poussez le tag :
 
 [source,shell]
 ----
@@ -179,24 +184,25 @@ git tag v0.1.0
 git push origin v0.1.0
 ----
 
-Le workflow construit alors les trois cartes et publie sur la page Releases, pour chaque carte :
+Le workflow lance d'abord toute la CI (lint, tests, 3 cartes, documentation, SonarQube).
+Il vérifie ensuite que le tag correspond à `firmware/VERSION` et que `CHANGELOG.md` a la section de cette version : sinon il s'arrête, et rien n'est publié.
+Enfin il construit les trois cartes et publie sur la page Releases, pour chaque carte :
 
 * le fichier *complet* (`HeltecLoraV2ESP32.bin`…) ;
 * le *firmware* seul (`…_firmware.bin`) ;
-* le *système de fichiers* seul (`…_filesystem.bin`) ;
-* la liste des changements.
+* le *système de fichiers* seul (`…_filesystem.bin`).
 
-Le numéro du tag, sans son `v`, devient la version du firmware (affichée dans l'interface et dans Home Assistant). Utilisez le numéro écrit dans `firmware/VERSION`.
+Le numéro du tag, sans son `v`, devient la version du firmware (affichée dans l'interface et dans Home Assistant).
 
 [cols="2,3",options="header"]
 |===
-| Type de lancement | Résultat
+| Tag | Résultat
 
-| Tag `v…` poussé (`git push origin v0.1.0`)
+| `v0.1.0`
 | Version *normale*, proposée comme mise à jour aux cartes.
 
-| Lancement à la main (onglet *Actions* → *Build and Release* → *Run workflow*)
-| *Pre-release* avec un numéro calculé automatiquement.
+| `v0.1.0-rc.1` (un tiret après le numéro)
+| *Pre-release*, avec le texte de la section `## [0.1.0]`.
 Elle n'est *pas* proposée comme mise à jour aux cartes : pratique pour tester.
 |===
 

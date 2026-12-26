@@ -1,6 +1,6 @@
 # haven-io: checks every code push and every pull request.
 # Lint (web + C++), unit tests, web interface, firmware for the 3 boards, documentation, SonarQube.
-# Nothing is published here (see build_and_release.yml and pages.yml).
+# Nothing is published here (see build_and_release.yml, which runs it first, and pages.yml).
 name: CI
 
 on:
@@ -9,6 +9,7 @@ on:
     tags-ignore: ['v*']
   pull_request:
   workflow_dispatch:
+  workflow_call:   # run by build_and_release.yml before a release
 
 permissions:
   contents: read

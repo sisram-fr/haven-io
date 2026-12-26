@@ -35,7 +35,7 @@ firmware/          code du firmware
   scripts/         firmware_version.py (numéro de version : firmware/VERSION, -dev en local, tag pour une version publiée)
 web/               interface web (Preact + Tailwind 4 + Vite)
 docs/              documentation Antora FR + EN
-.github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc, SonarQube via Cloudflare Access, action .github/actions/sonarqube) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : publication)
+.github/workflows/ ci.yml (chaque envoi : lint web + C++, tests, web, 3 cartes, doc, SonarQube via Cloudflare Access, action .github/actions/sonarqube) ; pages.yml (doc → GitHub Pages) ; build_and_release.yml (tag v* : toute la CI d'abord, tag = `firmware/VERSION`, texte = section `## [x.y.z]` du CHANGELOG ; `-rc.N` = pre-release)
 ```
 - Noms de fichiers en `snake_case`, rangés par thème ; les **classes gardent leur nom d'origine** (`iohcRadio`…).
 - `#include` du projet : chemin depuis `src/`, entre guillemets : `#include "radio/iohc_radio.h"`, `#include "user_config.h"` (`-I firmware/src` et `-I firmware/include` dans `platformio.ini`).
