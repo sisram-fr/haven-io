@@ -40,17 +40,19 @@ NOTE: Check the Mosquitto logs if something goes wrong: they show whether the us
 
 Each blind becomes a separate *device*, with:
 
-* a *cover* entity: open, close, stop, choose a position from 0 to 100%;
-* a "travel time" *number* entity: to set the opening time from Home Assistant;
-* three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
+* a *cover* entity, named like the blind: open, close, stop, choose a position from 0 to 100%;
+* in the *Configuration* section of the device: a *Travel time* number (the opening time, in seconds) and three *buttons*: *Pair* (start pairing), *Add* (pair the board), *Remove* (unpair).
+
+The entities of a blind are named without the blind's name (Home Assistant adds it in front): "Volet Salon Pair", not "Volet Salon Volet Salon pair".
 
 The gateway itself appears as the *{gateway-name}* device.
 Its *Firmware* entity (an *update* entity) shows the installed version, the latest published release and a link to it; Home Assistant marks it when a newer version exists.
 The board is not updated from Home Assistant: use the web interface or USB (see xref:mises-a-jour.adoc[]).
 It also has an *event* entity "IOHC Radio Log": every radio frame received or sent appears there (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, with the source address and the command).
 Handy to check that a remote press is heard, or to trigger an automation.
-The *IOHC Frame* sensor holds the last frame, with `rssi`: the signal level of a received frame, in dBm (see xref:ecran.adoc#_reading_the_radio_signal[reading the radio signal]).
 The same information is published on the MQTT topic `havenio/log`.
+The *IOHC Frame* sensor shows the last button pressed (`close`…) or the command number; the whole frame is in its attributes, with `rssi`: the signal level of a received frame, in dBm (see xref:ecran.adoc#_reading_the_radio_signal[reading the radio signal]).
+These two entities, the IP address, the Wi-Fi signal, the free memory and the firmware version are in the *Diagnostic* section of the device. The Wi-Fi signal and the free memory keep long-term statistics (graphs).
 
 If the board turns off or loses the network, all blinds become *unavailable* in Home Assistant.
 
@@ -116,11 +118,12 @@ NOTE: The start of the topics (`havenio`) and of the Home Assistant IDs (`haveni
 ====
 [source,json]
 ----
-{"name":"IZY1","command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
+{"name":null,"command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
  "position_topic":"havenio/B60D1A/position","set_position_topic":"havenio/B60D1A/position/set",
  "unique_id":"havenio_B60D1A","payload_open":"OPEN","payload_close":"CLOSE","payload_stop":"STOP",
  "device_class":"blind","availability_topic":"havenio/status"}
 ----
 
-Buttons are announced on `homeassistant/button/<id>_pair/config`, `<id>_add/config` and `<id>_remove/config`.
+`"name": null`: the cover takes the name of its device (the blind).
+Buttons are announced on `homeassistant/button/<id>_pair/config`, `<id>_add/config` and `<id>_remove/config`, with `"name":"Pair"` (`Add`, `Remove`) and `"entity_category":"config"`.
 ====

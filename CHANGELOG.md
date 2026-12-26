@@ -52,6 +52,7 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - Unused macros (`BOARD_MODEL`, `IOHC_*_MAX_PACKETS`, `wifi_ssid`, `PORTAL_TIMEOUT`…), the ESP8266 serial speed branch, commented-out code, and the `havenio/<id>/absolute/set` MQTT topic: it was documented but never subscribed, so it never worked (`position/set` does the same, with 100 = open).
 
 ### Fixed
+- Home Assistant: no more doubled names ("Volet Salon Volet Salon"): the cover has no name of its own (`null`) and the other entities of a blind are named "Pair", "Add", "Remove", "Travel time"; the buttons and the travel time are in the *Configuration* section, the radio log and frame sensor in *Diagnostic*; the Wi-Fi signal and free memory keep long-term statistics (`state_class`); the frame sensor state is the button or command only (a state is limited to 255 characters). The entity IDs do not change.
 - Home Assistant no longer warns at every start about the Wi-Fi signal sensor: its discovery now declares the `dBm` unit.
 - When the file system is missing (board flashed without it), the screen now shows "No file system" and the serial console says how to fix it (before: the board stopped silently).
 - USB console: a line ending with only `LF` or only `CR` lost its last characters (`help` became `hel` and was unknown); two spaces between words gave an empty argument.

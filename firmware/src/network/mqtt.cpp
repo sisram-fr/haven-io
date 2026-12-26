@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): one parser for the blind topics (parseBlindTopic, descriptionOf), never-subscribed absolute/set topic removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 // Modified by sqidram (2026) for Haven-io: Wi-Fi RSSI discovery declares its dBm unit; unknown "native_value" key removed.
+// Modified by sqidram (2026) for Haven-io: entities named without the device name (no doubled names), config/diagnostic categories, state_class on the measurements, short state for the frame sensor.
 // Modified by sqidram (2026) for Haven-io: firmware "update" entity (replaces the latest version sensor and the update binary sensor).
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
@@ -253,10 +254,14 @@ static void publishVersionDiscovery() {
     }
 }
 
+// haven-io: Home Assistant puts the device name (the blind) in front of the entity name: the
+// entities of a blind are named without it ("Pair", not "Volet Salon pair"), and the blind
+// itself has no name of its own (null). Their unique_id, so their entity_id, do not change.
 static void publishButtonDiscovery(const std::string &id, const std::string &name,
-                                   const std::string &action) {
+                                   const std::string &action, const char *label) {
     JsonDocument doc;
-    doc["name"] = name + " " + action;
+    doc["name"] = label;
+    doc["entity_category"] = "config";  // a setting, not an everyday control of the blind
     doc["unique_id"] = haId(id) + "_" + action;
     doc["command_topic"] = MQTT_PREFIX + id + "/" + action;
     doc["device"] = createDeviceObject(id, name);
@@ -271,7 +276,9 @@ static void publishButtonDiscovery(const std::string &id, const std::string &nam
 void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
                                 uint32_t travelTime) {
     JsonDocument doc;
-    doc["name"] = name + " travel time";
+    doc["name"] = "Travel time";
+    doc["entity_category"] = "config";
+    doc["device_class"] = "duration";
     doc["unique_id"] = haId(id) + "_travel_time";
     doc["command_topic"] = MQTT_PREFIX + id + "/travel_time/set";
     doc["state_topic"] = MQTT_PREFIX + id + "/travel_time";
@@ -295,7 +302,7 @@ void publishTravelTimeDiscovery(const std::string &id, const std::string &name,
 
 void publishDiscovery(const std::string &id, const std::string &name) {
     JsonDocument doc;
-    doc["name"] = name;
+    doc["name"] = nullptr;  // main entity of the device: shown with the blind's name only
     doc["unique_id"] = haId(id);
     doc["command_topic"] = MQTT_PREFIX + id + "/set";
     doc["state_topic"] = MQTT_PREFIX + id + "/state";
@@ -324,9 +331,9 @@ void publishDiscovery(const std::string &id, const std::string &name) {
     std::string topic = mqttDiscoveryTopic() + "/cover/" + haId(id) + "/config";
     mqttClient.publish(topic.c_str(), 0, true, payload.c_str(), len);
 
-    publishButtonDiscovery(id, name, "pair");
-    publishButtonDiscovery(id, name, "add");
-    publishButtonDiscovery(id, name, "remove");
+    publishButtonDiscovery(id, name, "pair", "Pair");
+    publishButtonDiscovery(id, name, "add", "Add");
+    publishButtonDiscovery(id, name, "remove", "Remove");
 }
 
 void removeDiscovery(const std::string &id) {
@@ -576,6 +583,11 @@ static void publishIohcFrameDiscovery() {
     configDoc["state_topic"] = mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/state";
     configDoc["unique_id"] = MQTT_ID_PREFIX "frame";
     configDoc["json_attributes_topic"] = mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/state";
+    // haven-io: the state is the button or the command only (a state is limited to 255
+    // characters, the whole frame could be longer); the frame stays in the attributes.
+    configDoc["value_template"] = "{{ value_json.action | default(value_json.cmd) }}";
+    configDoc["entity_category"] = "diagnostic";
+    configDoc["icon"] = "mdi:radio";
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string cfg;
@@ -627,6 +639,7 @@ static void publishRadioLogDiscovery() {
     doc["payload_available"] = "online";
     doc["payload_not_available"] = "offline";
     doc["icon"] = "mdi:radio-tower";
+    doc["entity_category"] = "diagnostic";
     doc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
 
     std::string payload;
@@ -642,6 +655,7 @@ static void publishFreeMemDiscovery() {
     configDoc["unique_id"] = MQTT_ID_PREFIX "free_mem";
     configDoc["unit_of_measurement"] = "B";
     configDoc["device_class"] = "data_size";
+    configDoc["state_class"] = "measurement";  // haven-io: long-term statistics (graphs)
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:memory";
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
@@ -674,6 +688,7 @@ static void publishWifiStrengthDiscovery() {
     configDoc["unique_id"] = MQTT_ID_PREFIX "wifi_rssi";
     configDoc["unit_of_measurement"] = "dBm"; // required by the signal_strength device class
     configDoc["device_class"] = "signal_strength";
+    configDoc["state_class"] = "measurement";  // haven-io: long-term statistics (graphs)
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:wifi";
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);

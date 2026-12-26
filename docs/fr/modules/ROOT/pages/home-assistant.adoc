@@ -40,17 +40,19 @@ NOTE: Vérifiez les journaux de Mosquitto en cas de problème : ils indiquent si
 
 Chaque volet devient un *appareil* séparé, avec :
 
-* une entité *volet* (`cover`) : ouvrir, fermer, arrêter, choisir une position de 0 à 100 % ;
-* une entité *nombre* « temps de course » : pour régler le temps d'ouverture depuis Home Assistant ;
-* trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
+* une entité *volet* (`cover`), qui porte le nom du volet : ouvrir, fermer, arrêter, choisir une position de 0 à 100 % ;
+* dans la partie *Configuration* de l'appareil : un *nombre* *Travel time* (le temps d'ouverture, en secondes) et trois *boutons* : *Pair* (mettre en appairage), *Add* (associer la carte), *Remove* (dissocier).
+
+Les entités d'un volet sont nommées sans le nom du volet (Home Assistant l'ajoute devant) : « Volet Salon Pair », et non « Volet Salon Volet Salon pair ».
 
 La passerelle elle-même apparaît comme l'appareil *{gateway-name}*.
 Son entité *Firmware* (une entité de *mise à jour*) indique la version installée, la dernière version publiée et un lien vers elle ; Home Assistant la signale quand une version plus récente existe.
 La carte ne se met pas à jour depuis Home Assistant : passez par l'interface web ou le câble USB (voir xref:mises-a-jour.adoc[]).
 Elle a aussi une entité *événement* « IOHC Radio Log » : chaque trame radio reçue ou envoyée y apparaît (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, avec l'adresse d'origine et la commande).
 Utile pour vérifier qu'un appui sur une télécommande est bien entendu, ou pour déclencher une automatisation.
-Le capteur *IOHC Frame* garde la dernière trame, avec `rssi` : le niveau du signal d'une trame reçue, en dBm (voir xref:ecran.adoc#_lire_le_signal_radio[lire le signal radio]).
 Les mêmes informations sont publiées sur le topic MQTT `havenio/log`.
+Le capteur *IOHC Frame* affiche le dernier bouton appuyé (`close`…) ou le numéro de la commande ; la trame complète est dans ses attributs, avec `rssi` : le niveau du signal d'une trame reçue, en dBm (voir xref:ecran.adoc#_lire_le_signal_radio[lire le signal radio]).
+Ces deux entités, l'adresse IP, le signal Wi-Fi, la mémoire libre et la version du firmware sont dans la partie *Diagnostic* de l'appareil. Le signal Wi-Fi et la mémoire libre gardent un historique long (courbes).
 
 Si la carte s'éteint ou perd le réseau, tous les volets passent en *indisponible* dans Home Assistant.
 
@@ -116,11 +118,12 @@ NOTE: Le début des topics (`havenio`) et des identifiants Home Assistant (`have
 ====
 [source,json]
 ----
-{"name":"IZY1","command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
+{"name":null,"command_topic":"havenio/B60D1A/set","state_topic":"havenio/B60D1A/state",
  "position_topic":"havenio/B60D1A/position","set_position_topic":"havenio/B60D1A/position/set",
  "unique_id":"havenio_B60D1A","payload_open":"OPEN","payload_close":"CLOSE","payload_stop":"STOP",
  "device_class":"blind","availability_topic":"havenio/status"}
 ----
 
-Les boutons sont déclarés sur `homeassistant/button/<id>_pair/config`, `<id>_add/config` et `<id>_remove/config`.
+`"name": null` : le volet prend le nom de son appareil.
+Les boutons sont déclarés sur `homeassistant/button/<id>_pair/config`, `<id>_add/config` et `<id>_remove/config`, avec `"name":"Pair"` (`Add`, `Remove`) et `"entity_category":"config"`.
 ====
