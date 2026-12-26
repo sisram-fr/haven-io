@@ -5,6 +5,7 @@
 ** xref:premier-demarrage.adoc[First boot and Wi-Fi]
 * Using {project-name}
 ** xref:interface-web.adoc[The web interface]
+** xref:ecran.adoc[The board's screen]
 ** xref:appairage-volets.adoc[Pairing a blind]
 ** xref:telecommandes.adoc[Linking a remote]
 ** xref:home-assistant.adoc[Home Assistant and MQTT]

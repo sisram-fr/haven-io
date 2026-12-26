@@ -1,0 +1,70 @@
+= The board's screen
+:description: What the OLED screen of {project-name} shows: blinds, signals, battery, one page per blind and per remote.
+
+If the board has an OLED screen, it shows the state of the gateway, without a phone or a computer.
+
+== The top line
+
+Always visible, from left to right:
+
+* the {project-name} logo;
+* the *battery* (LilyGo T3 and T3S3 only, when a battery is plugged in): filled according to its level, with a lightning bolt when the board thinks it is charging;
+* the *MQTT* link: a closed chain when connected to Home Assistant, a broken chain when not;
+* the *Wi-Fi* bars.
+
+The bottom line alternates the board's address (`{mdns-host}`) and its IP address, with the page number on the right (for example `3/9`).
+
+== The pages
+
+The pages change every *5 seconds*, in this order:
+
+[cols="1,3",options="header"]
+|===
+| Page | Content
+
+| Blinds
+| Every blind with its estimated position: `100% open`, `0% closed`, or an arrow while it moves (↑ opening, ↓ closing). More than 4 blinds take several pages.
+
+| Status
+| Wi-Fi signal (dBm and %), MQTT connection, battery level and voltage, and whether it is charging.
+
+| Radio signal
+| Every remote or device heard on the radio, with the level of its last frame (in dBm) and how long ago (`12s`, `5m`, `3h`, `2d`).
+
+| One page per blind
+| Address, position, travel time and the remotes linked to it.
+
+| One page per remote
+| Address, radio signal, last button pressed and when, and the blinds it is linked to.
+|===
+
+When a frame is received or sent (a remote is pressed, a blind moves), the screen shows it for *8 seconds*, then goes back to the pages.
+
+TIP: To hide the screen, turn it off in *Settings → System → OLED screen* of the web interface.
+
+== Reading the radio signal
+
+The level is measured at the start of each frame, in dBm (always negative):
+
+[cols="1,3",options="header"]
+|===
+| Level | Meaning
+
+| -30 to -70 dBm | Very good: the remote is close.
+| -70 to -90 dBm | Good.
+| -90 to -100 dBm | Weak: some presses may be missed. Move the board closer.
+|===
+
+A blind controlled in 1W never answers: only remotes and 2W devices have a signal level.
+
+== Battery and charging
+
+The LilyGo T3 and T3S3 measure the battery voltage (pin in xref:brochage.adoc[]) and turn it into a level (4.2 V = 100 %, 3.3 V = 0 %).
+Their charger chip is not wired to the processor: *"charging" is an estimate*.
+The board says it is charging when the voltage stays above 4.15 V (USB plugged in, battery full or nearly) or rises over the last 2 minutes.
+The Heltec V2 does not measure its battery: the page says "not measured".
+
+== Avoiding burn-in
+
+An OLED pixel that stays lit for months fades.
+The picture moves by 1 or 2 pixels at every page change, so that no pixel always stays on.

@@ -49,6 +49,7 @@ Son entité *Firmware* (une entité de *mise à jour*) indique la version instal
 La carte ne se met pas à jour depuis Home Assistant : passez par l'interface web ou le câble USB (voir xref:mises-a-jour.adoc[]).
 Elle a aussi une entité *événement* « IOHC Radio Log » : chaque trame radio reçue ou envoyée y apparaît (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, avec l'adresse d'origine et la commande).
 Utile pour vérifier qu'un appui sur une télécommande est bien entendu, ou pour déclencher une automatisation.
+Le capteur *IOHC Frame* garde la dernière trame, avec `rssi` : le niveau du signal d'une trame reçue, en dBm (voir xref:ecran.adoc#_lire_le_signal_radio[lire le signal radio]).
 Les mêmes informations sont publiées sur le topic MQTT `havenio/log`.
 
 Si la carte s'éteint ou perd le réseau, tous les volets passent en *indisponible* dans Home Assistant.

@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
 // Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed(), Arduino.h included, unused macro removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
+// Modified by sqidram (2026) for Haven-io: signal level read at the preamble (preambleRssi).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -91,6 +92,7 @@ namespace IOHC {
 
             volatile uint32_t tickCounter = 0;
             volatile uint32_t preCounter = 0;
+            uint8_t preambleRssi = 0;  // haven-io: RegRssiValue read at the start of the frame (0 = not read)
             volatile uint8_t txCounter = 0;
             static void onTxTicker(void *arg);
 

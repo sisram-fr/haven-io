@@ -28,6 +28,8 @@ First version of **Haven-io** (a sqidram product), reworked from [rspaargaren/io
 - clang-tidy configuration (`.clang-tidy`): bugs, security, performance and static-analyzer checks only.
 - `NOTICE.md` (credits and changes) and `THIRD-PARTY-LICENSES.md` (licences of the libraries used), also attached to each release.
 - Automatic publication of the documentation on GitHub Pages (https://sisram-fr.github.io/haven-io/).
+- OLED screen: information pages shown in turn every 5 seconds: all blinds (position, moving arrow), status (Wi-Fi, MQTT, battery level and an estimate of charging on the LilyGo T3 and T3S3), radio signal of each remote heard (dBm, how long ago), then one page per blind (address, position, travel time, remotes) and per remote (address, signal, last button, linked blinds). Radio events still show for 8 seconds. Accented names are shown correctly. The moving-logo screensaver is replaced by a 1-2 pixel shift of the picture (burn-in).
+- Battery measurement on the LilyGo T3 (GPIO 35) and T3S3 (GPIO 1); signal level (`rssi`, dBm) of every received frame, also in the MQTT frame message.
 
 ### Changed
 - Project reorganised: `firmware/` (code sorted by theme), `web/`, `docs/`; `platformio.ini` at the root, to open the project directly in VS Code or CLion.

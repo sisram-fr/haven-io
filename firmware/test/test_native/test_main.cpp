@@ -2,11 +2,12 @@
 // Run:  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate,
-// MQTT topic parsing, firmware version comparison.
+// MQTT topic parsing, firmware version comparison, battery level.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
 // Modified by sqidram (2026) for Haven-io: firmware version comparison tests.
+// Modified by sqidram (2026) for Haven-io: battery level tests.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -17,6 +18,7 @@
 #include "../../src/devices/blind_position.cpp"
 #include "../../src/network/mqtt_topic.cpp"
 #include "../../src/core/firmware_version.h"
+#include "../../src/core/battery.h"
 
 // The log functions of the firmware (core/log_buffer.cpp needs the board): messages ignored.
 void logDebug(const char *, ...) {}
@@ -189,6 +191,15 @@ void test_topic_other_shapes_rejected() {
     TEST_ASSERT_FALSE(parseBlindTopic("havenio/", "havenio/", id, action));
 }
 
+void test_battery_percent() {
+    TEST_ASSERT_EQUAL_UINT8(100, batteryPercent(4250));  // above full
+    TEST_ASSERT_EQUAL_UINT8(100, batteryPercent(4200));
+    TEST_ASSERT_EQUAL_UINT8(50, batteryPercent(3800));
+    TEST_ASSERT_EQUAL_UINT8(57, batteryPercent(3850));   // between two points of the curve
+    TEST_ASSERT_EQUAL_UINT8(0, batteryPercent(3300));
+    TEST_ASSERT_EQUAL_UINT8(0, batteryPercent(2000));    // empty, or no battery
+}
+
 void test_dev_version_detected() {
     TEST_ASSERT_TRUE(isDevVersion("0.1.0-dev"));
     TEST_ASSERT_FALSE(isDevVersion("0.1.0"));
@@ -222,6 +233,7 @@ int main(int, char **) {
     RUN_TEST(test_blind_position_is_clamped);
     RUN_TEST(test_topic_blind_command);
     RUN_TEST(test_topic_other_shapes_rejected);
+    RUN_TEST(test_battery_percent);
     RUN_TEST(test_dev_version_detected);
     RUN_TEST(test_newer_version);
     return UNITY_END();

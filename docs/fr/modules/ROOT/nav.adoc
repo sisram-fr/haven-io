@@ -5,6 +5,7 @@
 ** xref:premier-demarrage.adoc[Premier démarrage et Wi-Fi]
 * Utilisation
 ** xref:interface-web.adoc[L'interface web]
+** xref:ecran.adoc[L'écran de la carte]
 ** xref:appairage-volets.adoc[Appairer un volet]
 ** xref:telecommandes.adoc[Lier une télécommande]
 ** xref:home-assistant.adoc[Home Assistant et MQTT]

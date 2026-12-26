@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: never-read fields removed (lock, delayed, afc, snr, rssi, lna, source_originator).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused macros removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): decode() returns the text.
+// Modified by sqidram (2026) for Haven-io: received signal level (rssi).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -228,6 +229,7 @@ namespace IOHC {
         uint32_t frequency = CHANNEL2; // Both 1W & 2W
         unsigned long repeatTime = 0L;
         uint8_t repeat = 0;
+        int16_t rssi = 0;  // haven-io: received signal level in dBm (0: not measured, or a sent frame)
 
 
         std::string decode(bool verbosity = false);  // the frame as one line of text

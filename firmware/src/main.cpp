@@ -8,6 +8,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): addressReply() for 2W replies, toggleRxLed(), message on the screen when LittleFS is missing, comments translated, IRAM_ATTR removed from task code.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (key material on the serial port only), ESP-IDF messages kept with their level.
+// Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen, radio signal level in the MQTT frame, 1W button decoded in one place.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -40,6 +41,7 @@
 #include "devices/cozy_2w.h"
 #include "devices/other_2w.h"
 #include "devices/remote_map.h"
+#include "devices/heard_devices.h"
 #include "core/console.h"
 #include "network/version_info.h"
 #if defined(MQTT)
@@ -145,7 +147,7 @@ void setup() {
     // screen. The usual cause is a board flashed without its file system (web pages).
     if (!LittleFS.begin()) {
         logError("LittleFS: mount failed. Flash the file system too (pio run -t uploadfs), then restart.");
-        displayCustomMessage("No file system", "Flash it, then restart");
+        displayAlert("No file system", "Flash it, restart");
         return;
     }
     logInfo("LittleFS mounted successfully");
@@ -439,49 +441,48 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
     }
 }
 
+// 1W command frame (protocol 1, command 0x00): the name of the button pressed ("open"…),
+// or nullptr for any other frame.
+static const char *oneWayButtonName(const IOHC::iohcPacket *iohc) {
+    if (iohc->payload.packet.header.CtrlByte1.asStruct.Protocol != 1 || iohc->payload.packet.header.cmd != 0x00) {
+        return nullptr;
+    }
+    const uint16_t main = (iohc->payload.packet.msg.p0x00_14.main[0] << 8) | iohc->payload.packet.msg.p0x00_14.main[1];
+    switch (main) {
+        case 0x0000: return "open";
+        case 0xC800: return "close";
+        case 0xD200: return "stop";
+        case 0xD803: return "vent";
+        case 0x6400: return "force";
+        default:     return "unknown";
+    }
+}
+
 // Commands 0x00/0x01/0x03/0x19: linked 1W remote (RemoteMap) or other 2W device
 static void handleActuatorCommand(IOHC::iohcPacket *iohc) {
-    switch (iohc->payload.packet.header.cmd) {
-        case 0X00:
-        case 0x01:
-        case 0x03:
-        case 0x19: {
-            if (iohc->payload.packet.header.CtrlByte1.asStruct.Protocol == 1 && iohc->payload.packet.header.cmd == 0x00) {
-                uint16_t main = (iohc->payload.packet.msg.p0x00_14.main[0] << 8) | iohc->payload.packet.msg.p0x00_14.main[1];
-                const char *action = "unknown";
-                switch (main) {
-                    case 0x0000: action = "OPEN"; break;
-                    case 0xC800: action = "CLOSE"; break;
-                    case 0xD200: action = "STOP"; break;
-                    case 0xD803: action = "VENT"; break;
-                    case 0x6400: action = "FORCE"; break;
-                    default: break;
-                }
-                display1WAction(iohc->payload.packet.header.source, action, "RX");
-                if (const auto *map = remoteMap ? remoteMap->find(iohc->payload.packet.header.source) : nullptr) {
-                    IOHC::RemoteButton btn;
-                    bool recognized = true;
-                    if (!strcmp(action, "OPEN")) btn = IOHC::RemoteButton::Open;
-                    else if (!strcmp(action, "CLOSE")) btn = IOHC::RemoteButton::Close;
-                    else if (!strcmp(action, "STOP")) btn = IOHC::RemoteButton::Stop;
-                    else if (!strcmp(action, "VENT")) btn = IOHC::RemoteButton::Vent;
-                    else if (!strcmp(action, "FORCE")) btn = IOHC::RemoteButton::ForceOpen;
-                    else recognized = false; // unsupported 1W command - ignore, don't dispatch as a phantom Stop
+    if (const char *action = oneWayButtonName(iohc)) {
+        std::string shown(action);
+        std::transform(shown.begin(), shown.end(), shown.begin(), ::toupper);
+        display1WAction(iohc->payload.packet.header.source, shown.c_str(), "RX");
+        if (const auto *map = remoteMap ? remoteMap->find(iohc->payload.packet.header.source) : nullptr) {
+            IOHC::RemoteButton btn;
+            bool recognized = true;
+            if (!strcmp(action, "open")) btn = IOHC::RemoteButton::Open;
+            else if (!strcmp(action, "close")) btn = IOHC::RemoteButton::Close;
+            else if (!strcmp(action, "stop")) btn = IOHC::RemoteButton::Stop;
+            else if (!strcmp(action, "vent")) btn = IOHC::RemoteButton::Vent;
+            else if (!strcmp(action, "force")) btn = IOHC::RemoteButton::ForceOpen;
+            else recognized = false; // unsupported 1W command - ignore, don't dispatch as a phantom Stop
 
-                    if (recognized) {
-                        for (const auto &desc : map->devices) {
-                            iohcRemote1W::getInstance()->handleRemoteAction(btn, desc);
-                        }
-                    }
+            if (recognized) {
+                for (const auto &desc : map->devices) {
+                    iohcRemote1W::getInstance()->handleRemoteAction(btn, desc);
                 }
-            } else {
-                otherDevice2W->memorizeOther2W.memorizedCmd = iohc->payload.packet.header.cmd;
-                cozyDevice2W->memorizeSend.memorizedCmd = iohc->payload.packet.header.cmd;
             }
-            break;
         }
-        default:
-            break;
+    } else {
+        otherDevice2W->memorizeOther2W.memorizedCmd = iohc->payload.packet.header.cmd;
+        cozyDevice2W->memorizeSend.memorizedCmd = iohc->payload.packet.header.cmd;
     }
 }
 
@@ -587,6 +588,14 @@ bool msgRcvd(IOHC::iohcPacket *iohc) {
 #endif
     logIncomingFrame(iohc);
 
+    // haven-io: remembered for the screen (signal level, last button, when).
+    {
+        const char *button = oneWayButtonName(iohc);
+        char command[8];
+        snprintf(command, sizeof(command), "cmd %02X", iohc->payload.packet.header.cmd);
+        IOHC::recordHeard(iohc->payload.packet.header.source, iohc->rssi, button ? button : command);
+    }
+
     switch (iohc->payload.packet.header.cmd) {
         case iohcDevice::RECEIVED_DISCOVER_0x28:
         case iohcDevice::RECEIVED_DISCOVER_ANSWER_0x29:
@@ -655,23 +664,11 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
         }
     }
 
-    if (iohc->payload.packet.header.CtrlByte1.asStruct.Protocol == 1 &&
-        iohc->payload.packet.header.cmd == 0x00) {
-        uint16_t main =
-                (iohc->payload.packet.msg.p0x00_14.main[0] << 8) |
-                iohc->payload.packet.msg.p0x00_14.main[1];
-        const char *action = "unknown";
-        switch (main) {
-            case 0x0000: action = "open"; break;
-            case 0xC800: action = "close"; break;
-            case 0xD200: action = "stop"; break;
-            case 0xD803: action = "vent"; break;
-            case 0x6400: action = "force"; break;
-            default: break;
-        }
+    if (const char *action = oneWayButtonName(iohc)) {
         doc["type"] = "1W";
         doc["action"] = action;
     }
+    if (iohc->rssi != 0) doc["rssi"] = iohc->rssi;  // haven-io: signal level of a received frame (dBm)
 
     std::string message;
     size_t messageSize = serializeJson(doc, message);

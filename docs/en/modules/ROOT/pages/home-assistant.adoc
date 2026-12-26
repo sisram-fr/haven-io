@@ -49,6 +49,7 @@ Its *Firmware* entity (an *update* entity) shows the installed version, the late
 The board is not updated from Home Assistant: use the web interface or USB (see xref:mises-a-jour.adoc[]).
 It also has an *event* entity "IOHC Radio Log": every radio frame received or sent appears there (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, with the source address and the command).
 Handy to check that a remote press is heard, or to trigger an automation.
+The *IOHC Frame* sensor holds the last frame, with `rssi`: the signal level of a received frame, in dBm (see xref:ecran.adoc#_reading_the_radio_signal[reading the radio signal]).
 The same information is published on the MQTT topic `havenio/log`.
 
 If the board turns off or loses the network, all blinds become *unavailable* in Home Assistant.

@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io: displayAlert() for a message that must stay.
 #ifndef OLED_DISPLAY_H
 #define OLED_DISPLAY_H
 
@@ -28,6 +29,7 @@ bool initDisplay();
 void display1WAction(const uint8_t *remote, const char *action, const char *dir, const char *name = nullptr);
 void display1WPosition(const uint8_t *remote, float position, const char *name = nullptr);
 void displayCustomMessage(const char* message, const char* status = nullptr);
+void displayAlert(const char *message, const char *detail = nullptr);  // stays on screen until restart
 void clearDisplayMessages();
 void updateDisplayStatus();
 bool isDisplayEnabled();
@@ -39,6 +41,7 @@ inline void display1WPosition(const uint8_t *, float, const char * = nullptr) {}
 
 inline void updateDisplayStatus() {}
 inline void displayCustomMessage(const char*, const char* = nullptr) {}
+inline void displayAlert(const char *, const char * = nullptr) {}
 inline void clearDisplayMessages() {}
 inline bool isDisplayEnabled() { return false; }
 inline void setDisplayEnabled(bool) {}

@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused macros and commented-out pins removed.
+// Modified by sqidram (2026) for Haven-io: battery measurement pins (LilyGo T3 and T3S3).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -63,6 +64,16 @@
 #define RADIO_DIO0_PIN      26
 #define RADIO_RST_PIN       14
 #define BOARD_LED_PIN       25
+#endif
+
+// haven-io: battery voltage, through a divider by 2 on the board (LiPo on the JST connector).
+// Not defined on the Heltec V2: no battery measurement there.
+#if defined(LILYGO_T3S3)
+#define BATTERY_ADC_PIN      1
+#define BATTERY_DIVIDER      2
+#elif defined(LILYGO)
+#define BATTERY_ADC_PIN     35
+#define BATTERY_DIVIDER      2
 #endif
 
 // I2C pin definitions for OLED or peripherals
