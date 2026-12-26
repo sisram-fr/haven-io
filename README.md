@@ -22,6 +22,7 @@ Everything stays at home: no cloud, no account, the interface works without Inte
 ## Contributing
 
 Contributions are welcome: bug reports, ideas, code, translations.
+The rules and the checks to run are in [CONTRIBUTING.md](CONTRIBUTING.md) (in English). The `develop` branch only accepts changes through a pull request, once the CI passes.
 
 1. Report a bug or suggest an idea in the [issues](https://github.com/sisram-fr/haven-io/issues).
 2. For a change: fork the repository, create a branch, then open a pull request.

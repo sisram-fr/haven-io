@@ -22,6 +22,7 @@ Tutto resta a casa tua: niente cloud, niente account, l'interfaccia funziona sen
 ## Contribuire
 
 Ogni aiuto è benvenuto: segnalazioni di bug, idee, codice, traduzioni.
+Le regole e i controlli da eseguire sono in [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese). Il branch `develop` accetta modifiche solo tramite una pull request, una volta superata la CI.
 
 1. Segnala un bug o proponi un'idea nelle [issue](https://github.com/sisram-fr/haven-io/issues).
 2. Per una modifica: fai un fork del repository, crea un branch, poi apri una pull request.

@@ -22,6 +22,7 @@ Alles bleibt bei Ihnen zu Hause: keine Cloud, kein Konto, die Oberfläche funkti
 ## Mitwirken
 
 Beiträge sind willkommen: Fehlermeldungen, Ideen, Code, Übersetzungen.
+Die Regeln und die auszuführenden Prüfungen stehen in [CONTRIBUTING.md](CONTRIBUTING.md) (auf Englisch). Der Branch `develop` nimmt Änderungen nur über einen Pull Request an, sobald die CI erfolgreich ist.
 
 1. Melden Sie einen Fehler oder schlagen Sie eine Idee in den [Issues](https://github.com/sisram-fr/haven-io/issues) vor.
 2. Für eine Änderung: Forken Sie das Repository, erstellen Sie einen Branch und öffnen Sie dann einen Pull Request.

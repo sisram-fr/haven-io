@@ -1,0 +1,16 @@
+name: Idea or improvement
+description: Suggest a new feature or a change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The need, in your own words. Why is it useful?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Optional. An idea of the solution, in the interface, Home Assistant or the console.

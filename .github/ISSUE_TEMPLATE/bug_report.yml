@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Issues are public: never paste the content of `1W.json`, a device key, a password or a token.
+  - type: dropdown
+    id: board
+    attributes:
+      label: Board
+      options:
+        - Heltec WiFi LoRa 32 V2
+        - LilyGo T3 V1.6.1
+        - LilyGo T3-S3
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+      description: Shown in Settings → System of the web interface.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: The lines of the Log page (or the USB console) around the problem.
+      render: text
+  - type: input
+    id: devices
+    attributes:
+      label: Devices involved
+      description: Brand and model of the blind, window or remote, if any.

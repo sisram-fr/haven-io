@@ -22,6 +22,7 @@ Alles blijft thuis: geen cloud, geen account, de interface werkt zonder internet
 ## Bijdragen
 
 Bijdragen zijn welkom: foutmeldingen, ideeën, code, vertalingen.
+De regels en de uit te voeren controles staan in [CONTRIBUTING.md](CONTRIBUTING.md) (in het Engels). De branch `develop` aanvaardt wijzigingen alleen via een pull request, zodra de CI geslaagd is.
 
 1. Meld een fout of stel een idee voor in de [issues](https://github.com/sisram-fr/haven-io/issues).
 2. Voor een wijziging: fork de repository, maak een branch en open daarna een pull request.

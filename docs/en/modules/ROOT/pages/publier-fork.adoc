@@ -168,6 +168,33 @@ Optional but recommended, in *Settings → General* (or the gear next to *About*
 * *Website*: `https://sisram-fr.github.io/haven-io/`;
 * *Issues*: ticked, so that the "Report a bug" link works.
 
+[#regles-branches]
+=== Branch rules and contributions
+
+Anyone can fork the repository and open a pull request: no setting is needed for that.
+Two *rulesets* (*Settings → Rules → Rulesets*) protect the branches:
+
+[cols="1,3",options="header"]
+|===
+| Branch | Rules
+
+| `develop`
+| No deletion, no force push.
+Changes only through a pull request, once these CI jobs pass: *Web interface (lint + build)*, *Firmware (C++ lint)*, *Firmware (unit tests + 3 boards)*, *Documentation (Antora)*.
+No approval is required (a maintainer cannot approve their own pull request); open comments must be resolved.
+
+| `master`
+| Read-only: no push, no deletion (upstream code only).
+|===
+
+Repository administrators (and organisation owners) *bypass* these rules: they can still push straight to `develop`, or force-push in an emergency.
+SonarQube is not required: it needs the organisation's secrets, which GitHub never gives to pull requests from a fork.
+The first pull request of a new contributor waits for a maintainer to start the CI (GitHub's default for public repositories).
+
+The contribution rules are in `CONTRIBUTING.md` (shown by GitHub when a pull request is opened), with forms for issues (`.github/ISSUE_TEMPLATE/`) and a checklist for pull requests (`.github/PULL_REQUEST_TEMPLATE.md`).
+
+NOTE: If you rename a CI job in `ci.yml`, update the list of required checks of the `develop` ruleset too, otherwise every pull request stays blocked.
+
 [#publier-version]
 == 5. Publish the first release
 
