@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): settings under a lock; the client is reconfigured and connected only by the MQTT task.
 // Modified by sqidram (2026) for Haven-io (audit, quality): one parser for the blind topics (parseBlindTopic, descriptionOf), never-subscribed absolute/set topic removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
+// Modified by sqidram (2026) for Haven-io: Wi-Fi RSSI discovery declares its dBm unit; unknown "native_value" key removed.
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -657,7 +658,6 @@ static void publishIpAddressDiscovery() {
     configDoc["name"] = "IP Address";
     configDoc["state_topic"] = IP_ADDRESS_TOPIC;
     configDoc["unique_id"] = MQTT_ID_PREFIX "ip";
-    configDoc["native_value"] = "str";
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:ip-network";
     configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
@@ -673,7 +673,7 @@ static void publishWifiStrengthDiscovery() {
     configDoc["name"] = "WiFi RSSI";
     configDoc["state_topic"] = WIFI_STRENGTH_TOPIC;
     configDoc["unique_id"] = MQTT_ID_PREFIX "wifi_rssi";
-    configDoc["native_value"] = "int";
+    configDoc["unit_of_measurement"] = "dBm"; // required by the signal_strength device class
     configDoc["device_class"] = "signal_strength";
     configDoc["entity_category"] = "diagnostic";
     configDoc["icon"] = "mdi:wifi";
