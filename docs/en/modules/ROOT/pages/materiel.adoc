@@ -36,9 +36,37 @@ This is the frequency io-homecontrol uses in Europe.
 TIP: The easiest way to start: a *Heltec WiFi LoRa 32 V2* or a *LilyGo T3 V1.6.1*.
 These are the boards most tested by the community.
 
+== Where to buy
+
+Shop listings change often, and their titles are sometimes wrong.
+Before you pay, check the radio chip (*SX1276*) and the frequency (*868 MHz*) on the photos or in the spec table, not only in the title.
+
+[cols="2,1,3",options="header"]
+|===
+| Board | USB port | Where to buy
+
+| LilyGo T3 *V1.6.1*
+| micro-USB
+| https://lilygo.cc/en-de/products/lora3[LilyGo store] (choose 868 MHz),
+https://www.amazon.fr/dp/B09FXHSS6P[Amazon.fr] (choose 868 MHz),
+https://www.tinytronics.nl/shop/en/development-boards/microcontroller-boards/with-lora/lilygo-ttgo-t3-lora32-868mhz-v1.6.1-esp32[Tinytronics]
+
+| LilyGo *T3S3*
+| USB-C
+| https://www.lilygo.cc/en-pl/products/t3-s3-us[LilyGo store] (choose the *SX1276* radio, 868 MHz; not SX1262)
+
+| Heltec WiFi LoRa 32 *V2*
+| micro-USB
+| https://heltec.org/?p=87723[Heltec store] (being phased out by Heltec, often out of stock)
+|===
+
+TIP: Want USB-C? Take the *LilyGo T3S3* with the *SX1276* radio.
+Most other USB-C LoRa boards have an SX1262 chip and do not work.
+
 == Boards that do not work
 
-* Boards with an *SX1262* chip, for example the *Heltec V3*.
+* Boards with an *SX1262* chip, for example the *Heltec V3*, the *Heltec V4*, the *Heltec Wireless Tracker*
+and the *LilyGo T3S3* SX1262 variant.
 * *RFXcom* modules and all *433 MHz* modules.
 
 == What else you need

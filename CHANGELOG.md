@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+### Documentation
+- Hardware page: new "Where to buy" section (shop links and USB port of each supported board), and more boards listed as not working (SX1262: Heltec V4, Heltec Wireless Tracker, LilyGo T3S3 SX1262 variant).
+
 ## [0.1.0] - 2026-12-26
 
 First release of **Haven-io** (a sqidram product), an io-homecontrol gateway (Somfy, Velux… shutters, windows and blinds)
