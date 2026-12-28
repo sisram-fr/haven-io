@@ -13,7 +13,7 @@ For a bug, give the board, the firmware version (*Settings → System*) and the 
 
 ## Propose a change
 
-1. Fork the repository and create a branch from **`develop`** (the default branch; `master` only keeps the upstream code and is read-only).
+1. Fork the repository and create a branch from **`develop`** (the default branch; `main` is the stable branch: it only receives the releases, from `develop`).
 2. Make your change (see the rules below).
 3. Run the checks (next section).
 4. Open a pull request towards `develop` and fill in the checklist.
