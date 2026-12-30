@@ -6,6 +6,9 @@ import { useI18n } from "../i18n/index.js";
 import { formatUptime, useApp } from "../store.jsx";
 import { Button, Card, Field, FilePicker, Modal, Notice, PasswordInput, Spinner, TextInput, Toggle } from "../components/ui.jsx";
 
+// Examples shown in empty fields (a typical home network): never used to connect.
+const EXAMPLE = { server: "192.168.1.10", ip: "192.168.1.50", mask: "255.255.255.0", gateway: "192.168.1.1", dns2: "1.1.1.1" };  // NOSONAR: S1313, placeholders only
+
 // Loads a setting from the board; null until it has arrived.
 function useConfig(url, read) {
   const [value, setValue] = useState(null);
@@ -46,7 +49,7 @@ function MqttCard() {
       {!c ? <Loading /> : (
         <>
           <Row>
-            <Field label={t("mqtt.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder="192.168.1.10" /></Field>
+            <Field label={t("mqtt.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder={EXAMPLE.server} /></Field>
             <Field label={t("mqtt.port")}><TextInput type="number" value={c.port} onValue={(v) => set({ port: v })} placeholder="1883" /></Field>
             <Field label={t("mqtt.user")}><TextInput value={c.user} onValue={(v) => set({ user: v })} autoComplete="off" /></Field>
             <Field label={t("mqtt.password")} hint={c.passwordSet ? t("wifi.passwordKeep") : undefined}><PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" /></Field>
@@ -187,7 +190,7 @@ function SyslogCard() {
         <>
           <Toggle label={t("syslog.enable")} checked={c.enabled} onChange={(v) => set({ enabled: v })} />
           <Row>
-            <Field label={t("syslog.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder="192.168.1.10" /></Field>
+            <Field label={t("syslog.server")}><TextInput value={c.server} onValue={(v) => set({ server: v })} placeholder={EXAMPLE.server} /></Field>
             <Field label={t("syslog.port")}><TextInput type="number" value={c.port} onValue={(v) => set({ port: v })} placeholder="514" /></Field>
           </Row>
           <Field label={t("syslog.tag")}><TextInput value={c.tag} onValue={(v) => set({ tag: v })} placeholder={t("syslog.tagHint")} /></Field>
@@ -209,6 +212,9 @@ export function cleanNetworks(result) {
   list.forEach((n) => { if (n && n.ssid && (!best.has(n.ssid) || best.get(n.ssid).rssi < n.rssi)) best.set(n.ssid, n); });
   return [...best.values()].sort((a, b) => b.rssi - a.rssi);
 }
+
+// The board's address on the home network: it serves only HTTP (no certificate for a local name).
+const localAddress = (hostname) => (hostname ? "http://" + hostname + ".local" : "");  // NOSONAR: S5332, the board has no HTTPS
 
 // Wi-Fi signal in 4 steps (dBm).
 function signalLevel(rssi) {
@@ -339,17 +345,17 @@ function NetworkCard() {
     <Card title={t("net.title")} icon={Network}>
       {!c ? <Loading /> : (
         <>
-          <Field label={t("net.hostname")} hint={c.hostname ? "http://" + c.hostname + ".local" : ""}>
+          <Field label={t("net.hostname")} hint={localAddress(c.hostname)}>
             <TextInput value={c.hostname} onValue={(v) => set({ hostname: v })} autoCapitalize="off" maxLength={32} />
           </Field>
           <div class="mt-2"><Toggle label={t("net.dhcp")} checked={c.dhcp} onChange={(v) => set({ dhcp: v })} /></div>
           {!c.dhcp && (
             <Row>
-              {ipField("ip", t("net.ip"), "192.168.1.50")}
-              {ipField("mask", t("net.mask"), "255.255.255.0")}
-              {ipField("gateway", t("net.gateway"), "192.168.1.1")}
-              {ipField("dns1", t("net.dns1"), "192.168.1.1")}
-              {ipField("dns2", t("net.dns2"), "1.1.1.1")}
+              {ipField("ip", t("net.ip"), EXAMPLE.ip)}
+              {ipField("mask", t("net.mask"), EXAMPLE.mask)}
+              {ipField("gateway", t("net.gateway"), EXAMPLE.gateway)}
+              {ipField("dns1", t("net.dns1"), EXAMPLE.gateway)}
+              {ipField("dns2", t("net.dns2"), EXAMPLE.dns2)}
             </Row>
           )}
           <Field label={t("net.sntp")}><TextInput value={c.sntp} onValue={(v) => set({ sntp: v })} placeholder="pool.ntp.org" /></Field>
