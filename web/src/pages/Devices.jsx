@@ -281,7 +281,8 @@ function RemoteEditModal({ remote }) {
   };
   const save = () => {
     if (!name.trim() || name.trim() === current.name) return closeModal();
-    run("save", () => api.command("editRemote " + name.trim(), { RemoteId: current.id }), true);
+    // The board reads "editRemote <address> <name>": the address comes first, in the command itself.
+    void run("save", () => api.command("editRemote " + current.id + " " + name.trim()), true);
   };
 
   return (
