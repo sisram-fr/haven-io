@@ -87,13 +87,9 @@ function Setup() {
                 <span class="label m-0">{t("wifi.networks")}</span>
                 <button type="button" class="icon-btn size-8" title={t("wifi.scan")} aria-label={t("wifi.scan")} onClick={scan}><RefreshCw size={16} /></button>
               </div>
-              {!networks ? (
-                <div class="flex items-center justify-center gap-3 py-6 text-sm text-slate-500"><Spinner size={18} />{t("wifi.scanning")}</div>
-              ) : networks.length === 0 ? (
-                <Notice tone="warn">{t("wifi.noNetworks")}</Notice>
-              ) : (
-                <NetworkList networks={networks} selected={ssid} onPick={setSsid} />
-              )}
+              {!networks && <div class="flex items-center justify-center gap-3 py-6 text-sm text-slate-500"><Spinner size={18} />{t("wifi.scanning")}</div>}
+              {networks && networks.length === 0 && <Notice tone="warn">{t("wifi.noNetworks")}</Notice>}
+              {networks && networks.length > 0 && <NetworkList networks={networks} selected={ssid} onPick={setSsid} />}
               <Field label={t("wifi.ssid")}><TextInput value={ssid} onValue={setSsid} autoCapitalize="off" maxLength={32} /></Field>
               <Field label={t("wifi.password")}><PasswordInput value={password} onValue={setPassword} autoComplete="new-password" maxLength={64} /></Field>
               <div class="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">

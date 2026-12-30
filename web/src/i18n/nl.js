@@ -128,7 +128,7 @@ export default {
   "mqtt.server": "Server",
   "mqtt.port": "Poort",
   "mqtt.user": "Gebruiker",
-  "mqtt.password": "Wachtwoord",
+  "mqtt.password": "Wachtwoord", // NOSONAR: field label ("password" in Dutch), not a password
   "mqtt.discovery": "Discovery-prefix",
   "mqtt.clearPassword": "Wachtwoord verwijderen",
 
@@ -136,6 +136,12 @@ export default {
   "display.enable": "Scherm van het bord aanzetten",
   "display.on": "Het scherm staat aan",
   "display.off": "Het scherm staat uit",
+  "display.page": "Pagina {index}/{count} · {title}",
+  "display.held": "vastgezet",
+  "display.previous": "Vorige pagina",
+  "display.next": "Volgende pagina",
+  "display.hold": "Op deze pagina vastzetten",
+  "display.loop": "Pagina's weer laten wisselen",
   "power.title": "Batterij",
   "power.enable": "Batterij sparen als het bord niet is aangesloten",
   "power.hint": "Op batterij: scherm uit na 30 s, diepere Wi-Fi-slaap (antwoorden tot 0,3 s trager) en lager Wi-Fi-vermogen. Weer normaal zodra het weer is aangesloten. Opdrachten aan de rolluiken veranderen niet.",
@@ -159,7 +165,7 @@ export default {
   "wifi.connected": "Verbonden met „{ssid}“",
   "wifi.disconnected": "Wi-Fi niet verbonden",
   "wifi.ssid": "Netwerknaam (SSID)",
-  "wifi.password": "Wachtwoord",
+  "wifi.password": "Wachtwoord", // NOSONAR: field label ("password" in Dutch), not a password
   "wifi.passwordKeep": "Leeg laten om het huidige wachtwoord te houden",
   "wifi.show": "Wachtwoord tonen",
   "wifi.scan": "Netwerken zoeken",

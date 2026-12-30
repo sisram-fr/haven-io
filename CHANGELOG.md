@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- Screen page control from the web interface (*Settings → Integration → OLED screen*): previous page, next page, hold on a page, loop the pages again, and the page shown ("Page 2/5 · Status"). New `/api/display/page` route; `/api/display` also gives the page shown. Not saved: after a restart, the pages loop again.
+
+### Changed
+- Web interface code cleaned up for SonarQube (no change for the user): "busy" states start empty instead of `null`, no nested `? :`, simpler blind settings save and demo server, `Number.parseInt`. Dutch password labels marked as labels (false "hard-coded password").
+- CI: the SonarQube summary lists every open issue (bugs, vulnerabilities, code smells), not only the new ones.
+- READMEs: SonarQube quality gate badge of `develop`. SonarQube is not reachable from GitHub (Cloudflare Access): the CI downloads the badge with `SONAR_TOKEN` and pushes it to the `badges` branch.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

@@ -9,13 +9,13 @@ import { Button, Card, Field, InfoList, Modal, Notice, ShutterGauge, TextInput, 
 function DeviceTile({ device }) {
   const { t } = useI18n();
   const { act, openModal } = useApp();
-  const [busy, setBusy] = useState(null);
+  const [busy, setBusy] = useState("");  // the action running ("save"…), "" when none
   const pos = clampPos(device.position);
 
   const move = async (action, label) => {
     setBusy(action);
     await act(() => api.post("/api/action", { deviceId: device.id, action }), t("devices.sent", { action: label, name: device.name }));
-    setBusy(null);
+    setBusy("");
   };
   const buttons = [
     ["open", t("devices.open"), ChevronUp],
@@ -116,7 +116,7 @@ function DeviceEditModal({ device: initial }) {
   const [room, setRoom] = useState(initial.area || "");
   const [locked, setLocked] = useState(!!initial.active);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState(null);
+  const [busy, setBusy] = useState("");  // the action running ("save"…), "" when none
 
   // Re-read the blind: the displayed list may be a bit old.
   useEffect(() => {
@@ -134,16 +134,22 @@ function DeviceEditModal({ device: initial }) {
 
   const save = async () => {
     setBusy("save");
+    const up = Number.parseInt(travel, 10);
+    const down = Number.parseInt(travelDown, 10);
+    const travelChanged = up > 0 && down > 0 && (up !== device.travel_time || down !== (device.travel_time_down ?? device.travel_time));
+    // Only what changed, in this order; stops at the first refusal.
+    const changes = [
+      [name.trim() && name.trim() !== device.name, "edit1W " + name.trim()],
+      [travelChanged, "time1W " + up + " " + down],
+      [repeat !== !!device.repeatOnNoResponse, "repeat1W " + (repeat ? "1" : "0")],
+      [type !== (device.device_class || "shutter"), "type1W " + type],
+      [room.trim() !== (device.area || ""), ("room1W " + room.trim()).trim()],
+    ];
     let ok = true;
-    if (name.trim() && name.trim() !== device.name) ok = !!(await act(() => run("edit1W " + name.trim()))) && ok;
-    const up = parseInt(travel, 10);
-    const down = parseInt(travelDown, 10);
-    if (ok && up > 0 && down > 0 && (up !== device.travel_time || down !== (device.travel_time_down ?? device.travel_time)))
-      ok = !!(await act(() => run("time1W " + up + " " + down))) && ok;
-    if (ok && repeat !== !!device.repeatOnNoResponse) ok = !!(await act(() => run("repeat1W " + (repeat ? "1" : "0")))) && ok;
-    if (ok && type !== (device.device_class || "shutter")) ok = !!(await act(() => run("type1W " + type))) && ok;
-    if (ok && room.trim() !== (device.area || "")) ok = !!(await act(() => run(("room1W " + room.trim()).trim()))) && ok;
-    setBusy(null);
+    for (const [changed, command] of changes) {
+      if (ok && changed) ok = !!(await act(() => run(command)));
+    }
+    setBusy("");
     await refreshDevices();
     if (ok) closeModal();
   };
@@ -151,7 +157,7 @@ function DeviceEditModal({ device: initial }) {
   const simple = async (key, command, close) => {
     setBusy(key);
     const ok = await act(() => run(command));
-    setBusy(null);
+    setBusy("");
     await refreshDevices();
     if (ok && close) closeModal();
   };
@@ -262,14 +268,14 @@ function RemoteEditModal({ remote }) {
   const free = devices.filter((d) => !linked.some((l) => l.id === d.id));
   const [name, setName] = useState(remote.name || "");
   const [choice, setChoice] = useState("");
-  const [busy, setBusy] = useState(null);
+  const [busy, setBusy] = useState("");  // the action running ("save"…), "" when none
   const [confirmDelete, setConfirmDelete] = useState(false);
   const selected = choice || (free[0] && free[0].id) || "";
 
   const run = async (key, fn, close) => {
     setBusy(key);
     const ok = await act(fn);
-    setBusy(null);
+    setBusy("");
     await refreshRemotes();
     if (ok && close) closeModal();
   };

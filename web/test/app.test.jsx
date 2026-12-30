@@ -116,6 +116,22 @@ describe("settings", () => {
     expect(screen.queryByText("Battery")).toBeNull();
   });
 
+  it("Integration: screen page control (previous, next, hold, loop)", async () => {
+    await start(undefined, "#settings");
+    expect(await screen.findByText("Page 2/5 · Status")).toBeTruthy();
+    expect(screen.getByLabelText("Loop the pages again").disabled).toBe(true);  // already looping
+    fireEvent.click(screen.getByLabelText("Next page"));
+    expect(await screen.findByText("Page 3/5 · Board")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Hold on this page"));
+    expect(await screen.findByText("Page 3/5 · Board · held")).toBeTruthy();
+    expect(screen.getByLabelText("Hold on this page").disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Previous page"));
+    expect(await screen.findByText("Page 1/5 · Blinds")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Loop the pages again"));
+    await waitFor(() => expect(board.posts.filter((p) => p.path === "/api/display/page").map((p) => p.body.action))
+      .toEqual(["next", "hold", "previous", "loop"]));
+  });
+
   it("System: memory line, firmware field hidden without Wi-Fi update", async () => {
     await start(undefined, "#settings");
     await openTab("System");
