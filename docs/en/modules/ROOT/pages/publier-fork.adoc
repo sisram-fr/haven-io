@@ -183,12 +183,17 @@ Three *rulesets* (*Settings → Rules → Rulesets*) protect the branches and th
 Changes only through a pull request, once these CI jobs pass: *Web interface (lint + build)*, *Firmware (C++ lint)*, *Firmware (unit tests + 3 boards)*, *Documentation (Antora)*.
 No approval is required (a maintainer cannot approve their own pull request); open comments must be resolved.
 
-| `master`
-| Read-only: no push, no deletion (upstream code only).
+| `main`
+| *Stable* branch: the latest published release.
+No deletion, no force push.
+Changes only through a pull request from `develop` (plain *merge*), with the same CI jobs as `develop`.
 
 | `v*` tags
 | Only maintainers can create a release tag; a published tag can never be moved or deleted.
 |===
+
+Branches of merged pull requests are deleted automatically (*Settings → General → Automatically delete head branches*).
+The old rspaargaren code stays marked by the `upstream-rspaargaren` tag.
 
 Repository administrators (and organisation owners) *bypass* these rules: they can still push straight to `develop`, or force-push in an emergency.
 SonarQube is not required: it needs the organisation's secrets, which GitHub never gives to pull requests from a fork.
@@ -196,7 +201,7 @@ The first pull request of a new contributor waits for a maintainer to start the 
 
 The contribution rules are in `CONTRIBUTING.md` (shown by GitHub when a pull request is opened), with forms for issues (`.github/ISSUE_TEMPLATE/`) and a checklist for pull requests (`.github/PULL_REQUEST_TEMPLATE.md`).
 
-NOTE: If you rename a CI job in `ci.yml`, update the list of required checks of the `develop` ruleset too, otherwise every pull request stays blocked.
+NOTE: If you rename a CI job in `ci.yml`, update the list of required checks of the `develop` and `main` rulesets too, otherwise every pull request stays blocked.
 
 [#publier-version]
 == 5. Publish the first release
@@ -206,10 +211,14 @@ Before tagging:
 
 . `firmware/VERSION` holds the number of the release (`0.1.0`), and so does `info.version` in `docs/openapi.yaml` (the CI checks it).
 . In `CHANGELOG.md`, the `## [Unreleased]` heading becomes `## [0.1.0] - <date>` (add a new empty `## [Unreleased]` above it): this section becomes the text of the release.
-. Commit these two changes, then push the tag:
+. Commit these two changes on `develop`.
+. Open a pull request from `develop` to `main` and merge it once the CI passes.
+. Tag `main`, then push the tag:
 
 [source,shell]
 ----
+git switch main
+git pull
 git tag v0.1.0
 git push origin v0.1.0
 ----

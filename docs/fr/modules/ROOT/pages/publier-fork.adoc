@@ -183,12 +183,17 @@ Trois *rulesets* (*Settings → Rules → Rulesets*) protègent les branches et 
 Changements seulement par une pull request, une fois ces étapes de la CI réussies : *Web interface (lint + build)*, *Firmware (C++ lint)*, *Firmware (unit tests + 3 boards)*, *Documentation (Antora)*.
 Aucune approbation n'est exigée (un mainteneur ne peut pas approuver sa propre pull request) ; les commentaires ouverts doivent être résolus.
 
-| `master`
-| Lecture seule : aucun envoi, aucune suppression (code d'origine seulement).
+| `main`
+| Branche *stable* : la dernière version publiée.
+Pas de suppression, pas de force push.
+Changements seulement par une pull request depuis `develop` (fusion simple, *merge*), avec les mêmes étapes de la CI que `develop`.
 
 | Tags `v*`
 | Seuls les mainteneurs peuvent créer un tag de version ; un tag publié ne peut jamais être déplacé ni supprimé.
 |===
+
+Les branches des pull requests fusionnées sont supprimées automatiquement (*Settings → General → Automatically delete head branches*).
+L'ancien code de rspaargaren reste repéré par le tag `upstream-rspaargaren`.
 
 Les administrateurs du dépôt (et les propriétaires de l'organisation) *contournent* ces règles : ils peuvent toujours pousser directement sur `develop`, ou faire un force push en cas d'urgence.
 SonarQube n'est pas obligatoire : il a besoin des secrets de l'organisation, que GitHub ne donne jamais aux pull requests venant d'un fork.
@@ -196,7 +201,7 @@ La première pull request d'un nouveau contributeur attend qu'un mainteneur lanc
 
 Les règles de contribution sont dans `CONTRIBUTING.md` (affiché par GitHub à l'ouverture d'une pull request), avec des formulaires pour les tickets (`.github/ISSUE_TEMPLATE/`) et une liste de vérifications pour les pull requests (`.github/PULL_REQUEST_TEMPLATE.md`).
 
-NOTE: Si vous renommez une étape de la CI dans `ci.yml`, mettez aussi à jour la liste des vérifications obligatoires du ruleset de `develop`, sinon toutes les pull requests restent bloquées.
+NOTE: Si vous renommez une étape de la CI dans `ci.yml`, mettez aussi à jour la liste des vérifications obligatoires des rulesets de `develop` et de `main`, sinon toutes les pull requests restent bloquées.
 
 [#publier-version]
 == 5. Publier la première version
@@ -206,10 +211,14 @@ Avant de poser le tag :
 
 . `firmware/VERSION` contient le numéro de la version (`0.1.0`), de même que `info.version` dans `docs/openapi.yaml` (la CI le vérifie).
 . Dans `CHANGELOG.md`, le titre `## [Unreleased]` devient `## [0.1.0] - <date>` (ajoutez au-dessus un nouveau `## [Unreleased]` vide) : cette section devient le texte de la version.
-. Faites un commit de ces deux changements, puis poussez le tag :
+. Faites un commit de ces deux changements sur `develop`.
+. Ouvrez une pull request de `develop` vers `main` et fusionnez-la une fois la CI réussie.
+. Posez le tag sur `main`, puis poussez-le :
 
 [source,shell]
 ----
+git switch main
+git pull
 git tag v0.1.0
 git push origin v0.1.0
 ----
