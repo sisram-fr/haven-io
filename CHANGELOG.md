@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ### Changed
 - Web interface code cleaned up for SonarQube (no change for the user): "busy" states start empty instead of `null`, no nested `? :`, simpler blind settings save and demo server, `Number.parseInt`. Dutch password labels marked as labels (false "hard-coded password").
+- Web tests: Devices page (blind orders and settings, remotes), screen switch, syslog, Wi-Fi signal bars and scan error (49 tests).
 - CI: the SonarQube summary lists every open issue (bugs, vulnerabilities, code smells), not only the new ones.
 - READMEs: SonarQube quality gate badge of `develop`. SonarQube is not reachable from GitHub (Cloudflare Access): the CI downloads the badge with `SONAR_TOKEN` and pushes it to the `badges` branch.
 
