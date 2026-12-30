@@ -8,7 +8,7 @@ import "./styles.css";
 import { api } from "./api.js";
 import { useI18n } from "./i18n/index.js";
 import { Brand } from "./components/Logo.jsx";
-import { Notice, ShutterGauge, Spinner, clampPos } from "./components/ui.jsx";
+import { Notice, ShutterGauge, Spinner, clampPos, positionLabel } from "./components/ui.jsx";
 import { Footer, I18nRoot, LanguageSelect, ThemeButton } from "./App.jsx";
 
 const REFRESH_MS = 3000;
@@ -34,7 +34,7 @@ function GuestTile({ device, onSent }) {
         <ShutterGauge pos={pos} />
         <div class="min-w-0 flex-1">
           <div class="truncate font-bold">{device.name}</div>
-          <span class="chip mt-1.5">{t("devices.position", { value: pos })}</span>
+          <span class="chip mt-1.5">{positionLabel(t, pos)}</span>
         </div>
       </div>
       <div class="mt-auto grid grid-cols-3 gap-2 pt-4">

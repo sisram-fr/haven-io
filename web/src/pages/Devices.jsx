@@ -4,7 +4,7 @@ import { Blinds, ChevronDown, ChevronUp, CircleHelp, Link, Pencil, Plus, Radio, 
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
 import { linkedDevices, useApp } from "../store.jsx";
-import { Button, Card, Field, InfoList, Modal, Notice, ShutterGauge, TextInput, Toggle, clampPos } from "../components/ui.jsx";
+import { Button, Card, Field, InfoList, Modal, Notice, ShutterGauge, TextInput, Toggle, clampPos, positionLabel } from "../components/ui.jsx";
 
 function DeviceTile({ device }) {
   const { t } = useI18n();
@@ -31,7 +31,7 @@ function DeviceTile({ device }) {
           <div class="truncate font-bold">{device.name}</div>
           {device.description && <div class="truncate text-xs text-slate-500">{device.description}</div>}
           <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <span class="chip">{t("devices.position", { value: pos })}</span>
+            <span class="chip">{positionLabel(t, pos)}</span>
             {!device.paired && <span class="chip border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">{t("devices.notPaired")}</span>}
           </div>
         </div>

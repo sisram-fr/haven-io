@@ -34,8 +34,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 ### Security
 - Any web address containing `..` is refused, also on the setup network: such a path could have read a file of the board, such as the device keys.
 
+### Fixed (found while testing 0.2.0-rc.1)
+- A board plugged in (USB) with its battery near full was taken as running on battery: power saving turned the screen off and lowered the Wi-Fi power, and Home Assistant showed "External power" off. The board now takes itself as plugged in until the battery voltage clearly drops (`core/power_source`, tested on the PC). The screen line "Charging" is now "Plugged in".
+- Screen: a closed blind showed `0% closed`, which read as "not closed at all". It now shows `closed`, `open`, or how much it is open (`45% open`, as in Home Assistant).
+- Web interface and guest page: a closed blind shows "Closed" instead of "0 % open", an open one "Open" (in the 7 languages).
+
 ### Tests
-- Unit tests on the PC for the power saving decisions, the background Wi-Fi scan and the "one backup upload at a time" rule (31 firmware tests). This logic now lives in small files without hardware (`core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`).
+- Unit tests on the PC for the power saving decisions, the background Wi-Fi scan and the "one backup upload at a time" rule (35 firmware tests, with the "plugged in or on battery" estimate). This logic now lives in small files without hardware (`core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`, `core/power_source`).
 - Web interface tests with Vitest against a fake board (`npm test` in `web/`): API access, background Wi-Fi scan, translations of the 7 languages, live link reconnection, Settings cards, guest and setup pages. They run in the CI.
 - Test coverage (firmware and web interface) is measured in the CI and sent to SonarQube; code that only drives the hardware is left out of the measure (`sonar-project.properties`).
 
@@ -101,6 +106,6 @@ See the [installation guide](https://sisram-fr.github.io/haven-io/haven-io/en/in
 - `CONTRIBUTING.md`, issue forms and a pull request checklist; `develop` accepts changes through pull requests once the CI passes.
 - `NOTICE.md` (credits and changes) and `THIRD-PARTY-LICENSES.md` are attached to each release.
 
-[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.2.0-rc.1...develop
-[0.2.0]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...v0.2.0-rc.1
+[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.2.0-rc.2...develop
+[0.2.0]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...v0.2.0-rc.2
 [0.1.0]: https://github.com/sisram-fr/haven-io/releases/tag/v0.1.0

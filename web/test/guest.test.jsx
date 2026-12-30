@@ -23,6 +23,7 @@ describe("guest page", () => {
     const headings = [...document.querySelectorAll("h2")].map((h) => h.textContent);
     expect(headings).toEqual(["Salon"]);  // the device without a room comes last, without heading
     expect(screen.getByText("Store")).toBeTruthy();
+    expect(screen.getByText("Open")).toBeTruthy();  // the Store, at 100 %
     expect(document.title).toBe("Haven-io — Your shutters");
   });
 

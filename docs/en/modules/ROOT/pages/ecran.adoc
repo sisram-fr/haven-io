@@ -8,7 +8,7 @@ If the board has an OLED screen, it shows the state of the gateway, without a ph
 Always visible, from left to right:
 
 * the {project-name} logo;
-* the *battery* (LilyGo T3 and T3S3 only, when a battery is plugged in): filled according to its level, with a lightning bolt when the board thinks it is charging;
+* the *battery* (LilyGo T3 and T3S3 only, when a battery is plugged in): filled according to its level, with a lightning bolt when the board thinks it is plugged in (USB);
 * the *MQTT* link: a closed chain when connected to Home Assistant, a broken chain when not;
 * the *Wi-Fi* bars.
 
@@ -23,10 +23,10 @@ The pages change every *5 seconds*, in this order:
 | Page | Content
 
 | Blinds
-| Every blind with its estimated position: `100% open`, `0% closed`, or an arrow while it moves (↑ opening, ↓ closing). More than 4 blinds take several pages.
+| Every blind with its estimated position: `closed`, `open`, or how much it is open (`45% open`, as in Home Assistant), with an arrow while it moves (↑ opening, ↓ closing). More than 4 blinds take several pages.
 
 | Status
-| Wi-Fi signal (dBm and %), MQTT connection, battery level and voltage, and whether it is charging.
+| Wi-Fi signal (dBm and %), MQTT connection, battery level and voltage, and whether the board is plugged in (`Plugged in`).
 
 | Radio signal
 | Every remote or device heard on the radio, with the level of its last frame (in dBm) and how long ago (`12s`, `5m`, `3h`, `2d`).
@@ -57,11 +57,18 @@ The level is measured at the start of each frame, in dBm (always negative):
 
 A blind controlled in 1W never answers: only remotes and 2W devices have a signal level.
 
-== Battery and charging
+== Battery and power
 
 The LilyGo T3 and T3S3 measure the battery voltage (pin in xref:brochage.adoc[]) and turn it into a level (4.2 V = 100 %, 3.3 V = 0 %).
-Their charger chip is not wired to the processor: *"charging" is an estimate*.
-The board says it is charging when the voltage stays above 4.15 V (USB plugged in, battery full or nearly) or rises over the last 2 minutes.
+Their charger chip is not wired to the processor: *"plugged in" is an estimate*, made from the voltage.
+
+* At start-up, the board takes itself as plugged in.
+* The voltage rises, or is above 4.15 V: it is plugged in (the battery charges).
+* The voltage drops by 20 mV or more: it runs on battery. Above 4.05 V a drop does not count: a full battery left on USB settles by itself towards 4.1 V.
+* The voltage stays flat: nothing changes (a full battery on USB no longer moves).
+* The voltage stays below 3.7 V without rising for 10 minutes: it runs on battery.
+
+Unplugged with a well charged battery, the board may take a while (until the voltage goes below 4.05 V) before saving power.
 The Heltec V2 does not measure its battery: the page says "not measured".
 
 == Avoiding burn-in

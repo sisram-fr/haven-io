@@ -32,6 +32,8 @@ export default {
   "devices.stop": "Parar",
   "devices.close": "Cerrar",
   "devices.position": "{value} % abierto",
+  "devices.isClosed": "Cerrado",
+  "devices.isOpen": "Abierto",
   "devices.notPaired": "No emparejado",
   "devices.sent": "{action}: {name}",
 

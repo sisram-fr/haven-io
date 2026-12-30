@@ -3,7 +3,7 @@
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate,
 // MQTT topic parsing, firmware version comparison, battery level and power source, radio send time, guest page rules,
-// power saving decisions, Wi-Fi scan steps, one backup upload at a time.
+// power saving decisions, Wi-Fi scan steps, one backup upload at a time, plugged in or on battery.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
@@ -11,6 +11,7 @@
 // Modified by sqidram (2026) for Haven-io: battery level tests.
 // Modified by sqidram (2026) for Haven-io: guest page tests (device list, home network, allowed URLs).
 // Modified by sqidram (2026) for Haven-io: power saving, Wi-Fi scan and backup upload tests.
+// Modified by sqidram (2026) for Haven-io: power source (USB or battery) estimate tests.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -24,6 +25,7 @@
 #include "../../src/network/wifi_scan_logic.cpp"
 #include "../../src/network/backup_upload_guard.cpp"
 #include "../../src/core/power_save_logic.cpp"
+#include "../../src/core/power_source.cpp"
 #include "../../src/core/firmware_version.h"
 #include "../../src/core/battery.h"
 #include "../../src/radio/tx_airtime.h"
@@ -240,9 +242,9 @@ void test_battery_power_source() {
     TEST_ASSERT_TRUE(runsOnBattery(status));
     TEST_ASSERT_TRUE(batteryLow(status, 20));
     TEST_ASSERT_FALSE(batteryLow(status, 15));           // threshold not reached
-    status.charging = true;
+    status.externalPower = true;
     TEST_ASSERT_FALSE(runsOnBattery(status));            // USB plugged in
-    TEST_ASSERT_FALSE(batteryLow(status, 20));           // charging: not "low"
+    TEST_ASSERT_FALSE(batteryLow(status, 20));           // plugged in: not "low"
 }
 
 static BatteryStatus onBattery(uint8_t percent) {
@@ -256,7 +258,7 @@ static BatteryStatus onBattery(uint8_t percent) {
 void test_power_save_on_battery() {
     PowerSaveLogic logic;
     BatteryStatus usb = onBattery(90);
-    usb.charging = true;
+    usb.externalPower = true;
 
     PowerSaveDecision d = logic.update(true, usb, true, 1000, 20);
     TEST_ASSERT_FALSE(d.active);
@@ -307,7 +309,7 @@ void test_power_save_low_battery_warned_once() {
     TEST_ASSERT_TRUE(logic.update(true, onBattery(19), true, 5000, 20).batteryBecameLow);
     TEST_ASSERT_FALSE(logic.update(true, onBattery(18), true, 10000, 20).batteryBecameLow);  // once
     BatteryStatus charging = onBattery(18);
-    charging.charging = true;
+    charging.externalPower = true;
     TEST_ASSERT_FALSE(logic.update(true, charging, true, 15000, 20).batteryBecameLow);
     TEST_ASSERT_TRUE(logic.update(true, onBattery(17), true, 20000, 20).batteryBecameLow);  // low again
 }
@@ -358,6 +360,44 @@ void test_backup_upload_dropped_or_stalled() {
     TEST_ASSERT_TRUE(guard.begin(&second, 12000));      // ...forgotten after 10 s
     guard.finish(&second, true);
     TEST_ASSERT_TRUE(guard.take(&second) == BackupUploadGuard::Result::Ok);
+}
+
+// Feeds the same voltage for some minutes (one measurement every 10 s); returns the last answer.
+static bool feedMinutes(PowerSourceEstimator &source, uint16_t millivolts, int minutes) {
+    bool external = false;
+    for (int i = 0; i < minutes * 6; ++i) external = source.add(millivolts);
+    return external;
+}
+
+void test_power_source_full_battery_on_usb() {
+    PowerSourceEstimator source;  // board on the bench: cable and battery, battery at ~92 %
+    TEST_ASSERT_TRUE(feedMinutes(source, 4120, 60));
+    TEST_ASSERT_TRUE(source.add(4190));                 // charging again (above 4.15 V)
+    TEST_ASSERT_TRUE(feedMinutes(source, 4180, 10));
+    TEST_ASSERT_TRUE(feedMinutes(source, 4110, 20));    // charger stopped: settles, still plugged in
+}
+
+void test_power_source_unplugged() {
+    PowerSourceEstimator source;
+    TEST_ASSERT_TRUE(feedMinutes(source, 3950, 10));    // half charged, plugged in
+    TEST_ASSERT_TRUE(feedMinutes(source, 3940, 2));     // small move: noise
+    TEST_ASSERT_FALSE(feedMinutes(source, 3925, 2));    // dropped by 25 mV: on battery
+    TEST_ASSERT_FALSE(feedMinutes(source, 3925, 40));   // flat afterwards: still on battery
+    TEST_ASSERT_TRUE(feedMinutes(source, 3960, 3));     // plugged in again: rises
+}
+
+void test_power_source_unplugged_when_full() {
+    PowerSourceEstimator source;
+    TEST_ASSERT_TRUE(feedMinutes(source, 4180, 5));
+    TEST_ASSERT_TRUE(feedMinutes(source, 4100, 10));    // above 4.05 V: a drop proves nothing
+    TEST_ASSERT_FALSE(feedMinutes(source, 4040, 2));    // below: discharging
+}
+
+void test_power_source_low_battery() {
+    PowerSourceEstimator source;  // started on an almost empty battery, voltage flat
+    TEST_ASSERT_TRUE(feedMinutes(source, 3650, 5));     // not sure yet
+    TEST_ASSERT_FALSE(feedMinutes(source, 3650, 10));   // low and not rising: on battery
+    TEST_ASSERT_TRUE(feedMinutes(source, 3690, 5));     // charging: rises
 }
 
 void test_dev_version_detected() {
@@ -440,6 +480,10 @@ int main(int, char **) {
     RUN_TEST(test_wifi_scan_steps);
     RUN_TEST(test_backup_upload_one_at_a_time);
     RUN_TEST(test_backup_upload_dropped_or_stalled);
+    RUN_TEST(test_power_source_full_battery_on_usb);
+    RUN_TEST(test_power_source_unplugged);
+    RUN_TEST(test_power_source_unplugged_when_full);
+    RUN_TEST(test_power_source_low_battery);
     RUN_TEST(test_dev_version_detected);
     RUN_TEST(test_newer_version);
     RUN_TEST(test_frame_airtime);

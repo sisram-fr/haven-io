@@ -47,6 +47,7 @@ describe("frame", () => {
   it("follows live positions sent by the board", async () => {
     await start();
     await screen.findByText("35 % open");
+    expect(screen.getByText("Closed")).toBeTruthy();  // Velux chambre, at 0 %
     FakeSocket.last().open();
     FakeSocket.last().receive({ type: "position", id: "d4e5f6", position: 80 });
     expect(await screen.findByText("80 % open")).toBeTruthy();
