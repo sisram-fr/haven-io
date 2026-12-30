@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+Fix release for 0.1.0. Only the web interface changes: update the **filesystem** (`<board>_filesystem.bin`,
+*Settings → System*); the firmware is the same as 0.1.0 apart from its version number.
+
+### Fixed
+- Renaming a remote from the web interface did nothing ([#10](https://github.com/sisram-fr/haven-io/issues/10)):
+  the interface sent the name without the remote's address, which the board expects first
+  (`editRemote <address> <name>`). Inherited from the original project.
+
 ## [0.1.0] - 2026-12-26
 
 First release of **Haven-io** (a sqidram product), an io-homecontrol gateway (Somfy, Velux… shutters, windows and blinds)
@@ -64,5 +74,6 @@ See the [installation guide](https://sisram-fr.github.io/haven-io/haven-io/en/in
 - `CONTRIBUTING.md`, issue forms and a pull request checklist; `develop` accepts changes through pull requests once the CI passes.
 - `NOTICE.md` (credits and changes) and `THIRD-PARTY-LICENSES.md` are attached to each release.
 
-[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...develop
+[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.1.1...develop
+[0.1.1]: https://github.com/sisram-fr/haven-io/releases/tag/v0.1.1
 [0.1.0]: https://github.com/sisram-fr/haven-io/releases/tag/v0.1.0
