@@ -17,7 +17,7 @@ const pageFromHash = () => (location.hash.slice(1) in PAGES ? location.hash.slic
 export function I18nRoot({ children }) {
   const [lang, setLang] = useState(initialLanguage);
   const [texts, setTexts] = useState(null);
-  useEffect(() => { loadLanguage(lang).then(setTexts); }, [lang]);
+  useEffect(() => { void loadLanguage(lang).then(setTexts); }, [lang]);
   const value = useMemo(() => ({ t: makeTranslator(texts || {}), lang, setLang }), [texts, lang]);
   if (!texts) return null;
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

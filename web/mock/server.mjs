@@ -42,9 +42,11 @@ const gets = {
   "/api/remotes": () => remotes,
   "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false, webPasswordSet: false, heapFree: 187392, heapMinFree: 151552, heapLargestBlock: 110580 }),
   "/api/lastaddr": () => ({ address: "B60D1A" }),
-  "/api/mqtt": () => ({ server: "192.168.1.10", port: 1883, user: "mqtt", passwordSet: true, discovery: "homeassistant" }),
+  "/api/mqtt": () => ({ server: "192.168.1.10",  // NOSONAR: S1313, invented demo data
+    port: 1883, user: "mqtt", passwordSet: true, discovery: "homeassistant" }),
   "/api/wifi": () => ({ ssid: "MonWiFi", currentSsid: "MonWiFi", connected: true, webPasswordSet: false }),
-  "/api/network": () => ({ dhcp: true, ip: "192.168.1.50", mask: "255.255.255.0", gateway: "192.168.1.1", dns1: "192.168.1.1", dns2: "", hostname: "haven-io", sntp: "pool.ntp.org" }),
+  "/api/network": () => ({ dhcp: true, ip: "192.168.1.50", mask: "255.255.255.0", gateway: "192.168.1.1", dns1: "192.168.1.1",  // NOSONAR: S1313, invented demo data
+    dns2: "", hostname: "haven-io", sntp: "pool.ntp.org" }),
   // Like the board: "scanning" on the first call, then the list.
   "/api/wifi-scan": () => (wifiScanCalls++ % 2 === 0 ? { scanning: true } : { scanning: false, networks: [
     { ssid: "MonWiFi", rssi: -48, secure: true }, { ssid: "Livebox-1234", rssi: -67, secure: true },
@@ -101,7 +103,7 @@ function get(url) {
 }
 
 http.createServer((req, res) => {
-  const url = new URL(req.url, "http://x").pathname;
+  const url = new URL(req.url, "http://x").pathname;  // NOSONAR: S5332, base only to read the path
   if (url.startsWith("/api/")) {
     let raw = "";
     req.on("data", (c) => (raw += c));

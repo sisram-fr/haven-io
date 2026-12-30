@@ -96,12 +96,12 @@ describe("remotes", () => {
     await waitFor(() => expect(commands()).toContain("delRemote fd316f"));
   });
 
-  it("saves a new remote name", async () => {
+  it("saves a new remote name: address first, as the board expects (issue #10)", async () => {
     await start();
     fireEvent.click(await screen.findByLabelText("Edit Living room remote"));
     type("Name", "Salon remote");
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(board.posts.find((p) => p.path === "/api/command").body)
-      .toEqual({ command: "editRemote Salon remote", RemoteId: "fd316f" }));
+      .toEqual({ command: "editRemote fd316f Salon remote" }));
   });
 });

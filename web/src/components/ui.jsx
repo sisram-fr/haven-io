@@ -133,7 +133,8 @@ export function Modal({ title, onClose, children, footer, wide = false }) {
     return () => removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    // Click on the dark background closes the window; the keyboard has Escape and the close button.
+    <div /* NOSONAR: S6848, mouse shortcut only */ class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" class={"glass max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-slate-900/95 " + (wide ? "sm:max-w-3xl sm:p-6" : "sm:max-w-lg")}>
         <div class="mb-2 flex items-center justify-between gap-3">
           <h2 class="text-lg font-extrabold tracking-tight">{title}</h2>
