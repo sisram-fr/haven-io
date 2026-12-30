@@ -108,7 +108,7 @@ export function AppProvider({ children }) {
   onMessage.current = (m) => {
     if (m.type === "log") log(m.message, LEVELS.includes(m.level) ? m.level : "info", m.time);
     else if (m.type === "position") setDevices((ds) => ds.map((d) => (d.id === m.id ? { ...d, position: m.position } : d)));
-    else if (m.type === "init") refreshDevices();
+    else if (m.type === "init") void refreshDevices();
     else if (m.type === "lastaddr") setLastAddr(m.address || "");
   };
 
@@ -157,9 +157,9 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     log(t("log.started"));
-    refreshDevices();
-    refreshRemotes();
-    refreshInfo();
+    void refreshDevices();
+    void refreshRemotes();
+    void refreshInfo();
     api.get("/api/lastaddr").then((d) => setLastAddr(d.address || "")).catch(() => {});
     const timer = setInterval(refreshInfo, 60000);
     return () => clearInterval(timer);

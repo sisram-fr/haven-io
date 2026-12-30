@@ -39,6 +39,20 @@ case "$gate" in OK) icon="✅ Passed" ;; ERROR) icon="❌ Failed" ;; *) icon="�
     echo "|---|---|---|---|"
     echo "$issues"
   fi
+  # Every open issue (old code too, at most 100): bugs and vulnerabilities first.
+  open=$(curl "${auth[@]}" "$api/issues/search?componentKeys=haven-io&${scope}&resolved=false&ps=100&s=SEVERITY&asc=false" \
+    | jq -r '.issues // [] | sort_by({"VULNERABILITY":0,"BUG":1,"CODE_SMELL":2}[.type] // 3) | .[]
+      | "| \(.type) | \(.rule) | `\(.component | sub("^haven-io:"; ""))`:\(.line // "-") | \(.message | gsub("\\|"; "\\|")) |"')
+  if [ -n "$open" ]; then
+    echo
+    echo "<details><summary><b>All open issues</b></summary>"
+    echo
+    echo "| Type | Rule | Where | Message |"
+    echo "|---|---|---|---|"
+    echo "$open"
+    echo
+    echo "</details>"
+  fi
   dashboard=$(grep '^dashboardUrl=' "$report" | cut -d= -f2-)
   if [ -n "$dashboard" ]; then
     echo

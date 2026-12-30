@@ -496,6 +496,36 @@ paths:
                   - $ref: '#/components/schemas/Display'
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /api/display/page:
+    post:
+      tags: [Settings]
+      operationId: setDisplayPage
+      summary: Choose the screen page
+      description: >-
+        Previous or next page (held, the screen stays there; looping, the loop goes on from it),
+        hold the screen on the page shown, or loop the pages again.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [previous, next, hold, loop] }
+      responses:
+        '200':
+          description: Done; the page shown.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - $ref: '#/components/schemas/Display'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/power:
     get:
       tags: [Settings]
@@ -983,3 +1013,14 @@ components:
       required: [enabled]
       properties:
         enabled: { type: boolean }
+        page:
+          readOnly: true
+          $ref: '#/components/schemas/DisplayPage'
+    DisplayPage:
+      type: object
+      description: Information page shown on the screen (the pages loop, one every 5 seconds, unless held).
+      properties:
+        index: { type: integer, minimum: 0, description: "Page shown, from 0." }
+        count: { type: integer, minimum: 0, description: "Pages shown now (0 before the first display)." }
+        held: { type: boolean, description: "The screen stays on this page (the pages do not loop)." }
+        title: { type: string, example: Status }

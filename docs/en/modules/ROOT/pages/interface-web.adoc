@@ -84,7 +84,7 @@ Settings are grouped in four tabs.
 
 | MQTT (Home Assistant) | Connection to your MQTT server. See xref:home-assistant.adoc[]. The saved password is never shown: leave the field empty to keep it, or use *Remove the password*. An empty user removes it.
 | Battery | Boards with a battery (LilyGo) only. Shows whether the board runs on its battery, and its level. *Save the battery when the board is unplugged* (on by default): on battery, the screen turns off after 30 s, the Wi-Fi sleeps deeper (answers up to 0.3 s slower) and transmits with less power. Everything is back to normal once the board is plugged in again; the CPU and the 868 MHz radio are not changed, so orders to the blinds keep their range. The board detects the battery from its voltage: switching can take a few minutes after unplugging.
-| OLED screen | Turns the board's screen on or off. The change is saved right away.
+| OLED screen | Turns the board's screen on or off. The change is saved right away. Below, the page shown on the screen ("Page 2/5 · Status") and four buttons: *previous page*, *next page*, *hold on this page* (the pages stop changing) and *loop the pages again*. Previous and next work in both modes: held, the screen stays on the chosen page; looping, the loop goes on from it. These choices are not saved: after a restart, the pages loop again.
 | Remote log (syslog) | Sends the board's events to a syslog server, for troubleshooting. See xref:depannage.adoc#syslog[Syslog].
 |===
 

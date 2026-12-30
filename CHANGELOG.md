@@ -39,6 +39,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 - Screen: a closed blind showed `0% closed`, which read as "not closed at all". It now shows `closed`, `open`, or how much it is open (`45% open`, as in Home Assistant).
 - Web interface and guest page: a closed blind shows "Closed" instead of "0 % open", an open one "Open" (in the 7 languages).
 
+### New in 0.2.0-rc.3
+- Screen page control from the web interface (*Settings → Integration → OLED screen*): previous page, next page, hold on a page, loop the pages again, and the page shown ("Page 2/5 · Status"). New `/api/display/page` route; `/api/display` also gives the page shown. Not saved: after a restart, the pages loop again.
+- Renaming a remote from the web interface did nothing ([#10](https://github.com/sisram-fr/haven-io/issues/10)), as in 0.1.1.
+- Web interface code cleaned up for SonarQube (no change for the user): "busy" states start empty instead of `null`, no nested `? :`, simpler blind settings save and demo server, `Number.parseInt`. Dutch password labels marked as labels (false "hard-coded password").
+- Web tests: Devices page (blind orders and settings, remotes), screen switch, syslog, Wi-Fi signal bars and scan error (49 tests).
+- CI: the SonarQube summary lists every open issue (bugs, vulnerabilities, code smells), not only the new ones.
+- READMEs: SonarQube quality gate badge of `develop`. SonarQube is not reachable from GitHub (Cloudflare Access): the CI downloads the badge with `SONAR_TOKEN` and pushes it to the `badges` branch.
+- SonarQube issues left on `develop` closed: un-awaited promises marked `void` (6 bugs); the board's `http://` address, example addresses in empty fields and demo data marked as accepted, with the reason (2 vulnerabilities, 13 code smells).
+- Badge: the CI asks SonarQube for the project's badge token (the badge route ignores `SONAR_TOKEN`, which gave "Project has not been found"), and never publishes an error badge.
+
 ### Tests
 - Unit tests on the PC for the power saving decisions, the background Wi-Fi scan and the "one backup upload at a time" rule (35 firmware tests, with the "plugged in or on battery" estimate). This logic now lives in small files without hardware (`core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`, `core/power_source`).
 - Web interface tests with Vitest against a fake board (`npm test` in `web/`): API access, background Wi-Fi scan, translations of the 7 languages, live link reconnection, Settings cards, guest and setup pages. They run in the CI.
@@ -46,6 +56,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ### Documentation
 - Hardware page: new "Where to buy" section (shop links and USB port of each supported board), and more boards listed as not working (SX1262: Heltec V4, Heltec Wireless Tracker, LilyGo T3S3 SX1262 variant).
+
+## [0.1.1] - 2026-12-30
+
+Fix release for 0.1.0, from the `release/0.1.x` branch. Only the web interface changes: update the **filesystem**
+(`<board>_filesystem.bin`, *Settings → System*); the firmware is the same as 0.1.0 apart from its version number.
+
+### Fixed
+- Renaming a remote from the web interface did nothing ([#10](https://github.com/sisram-fr/haven-io/issues/10)):
+  the interface sent the name without the remote's address, which the board expects first
+  (`editRemote <address> <name>`). Inherited from the original project.
 
 ## [0.1.0] - 2026-12-26
 
@@ -106,6 +126,7 @@ See the [installation guide](https://sisram-fr.github.io/haven-io/haven-io/en/in
 - `CONTRIBUTING.md`, issue forms and a pull request checklist; `develop` accepts changes through pull requests once the CI passes.
 - `NOTICE.md` (credits and changes) and `THIRD-PARTY-LICENSES.md` are attached to each release.
 
-[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.2.0-rc.2...develop
-[0.2.0]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...v0.2.0-rc.2
+[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.2.0-rc.3...develop
+[0.2.0]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...v0.2.0-rc.3
+[0.1.1]: https://github.com/sisram-fr/haven-io/releases/tag/v0.1.1
 [0.1.0]: https://github.com/sisram-fr/haven-io/releases/tag/v0.1.0

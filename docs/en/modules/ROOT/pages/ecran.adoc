@@ -16,7 +16,7 @@ The bottom line alternates the board's address (`{mdns-host}`) and its IP addres
 
 == The pages
 
-The pages change every *5 seconds*, in this order:
+The pages change every *5 seconds* (the web interface can also go to the previous or next page, or hold the screen on one: xref:interface-web.adoc[]), in this order:
 
 [cols="1,3",options="header"]
 |===

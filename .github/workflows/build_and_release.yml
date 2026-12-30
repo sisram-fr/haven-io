@@ -15,6 +15,8 @@ jobs:
     name: CI checks
     uses: ./.github/workflows/ci.yml
     secrets: inherit
+    permissions:
+      contents: write   # asked by the SonarQube job of ci.yml (badge, develop only: not used here)
 
   build-and-release:
     needs: checks

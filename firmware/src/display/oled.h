@@ -1,11 +1,22 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: displayAlert() for a message that must stay.
 // Modified by sqidram (2026) for Haven-io: setDisplayAsleep() for power saving on battery.
+// Modified by sqidram (2026) for Haven-io: page control from the web interface (displayPageAction).
 #ifndef OLED_DISPLAY_H
 #define OLED_DISPLAY_H
 
 #include "board_config.h"
 #include "user_config.h"
+#include <string>
+
+// Page control from the web interface: previous or next page, hold on a page, loop again.
+enum class DisplayPageAction { Previous, Next, Hold, Loop };
+struct DisplayPageState {
+    int index = 0;      // page shown (from 0)
+    int count = 0;      // pages shown now (0: not drawn yet, or no screen)
+    bool held = false;  // the pages do not loop
+    std::string title;
+};
 
 #if defined(SSD1306_DISPLAY)
 #include <Adafruit_GFX.h>
@@ -37,6 +48,8 @@ void updateDisplayStatus();
 bool isDisplayEnabled();
 void setDisplayEnabled(bool enabled);
 void setDisplayAsleep(bool asleep);  // power saving: screen off without changing the setting
+void displayPageAction(DisplayPageAction action);
+DisplayPageState getDisplayPage();
 #else
 inline bool initDisplay() { return true; }
 inline void display1WAction(const uint8_t *, const char *, const char *, const char * = nullptr) {}
@@ -50,6 +63,8 @@ inline void setDisplayDevicesReady() {}
 inline bool isDisplayEnabled() { return false; }
 inline void setDisplayEnabled(bool) {}
 inline void setDisplayAsleep(bool) {}
+inline void displayPageAction(DisplayPageAction) {}
+inline DisplayPageState getDisplayPage() { return {}; }
 #endif
 
 

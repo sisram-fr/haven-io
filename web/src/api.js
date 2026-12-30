@@ -15,7 +15,8 @@ const HAVEN_HEADER = { "X-Haven-Request": "1" };
 async function request(url, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   options = { ...options, headers: { ...HAVEN_HEADER, ...(options.headers || {}) } };
-  const finalUrl = method === "GET" ? url + (url.includes("?") ? "&" : "?") + "_=" + Date.now() : url;
+  const separator = url.includes("?") ? "&" : "?";
+  const finalUrl = method === "GET" ? url + separator + "_=" + Date.now() : url;  // GET: never from the cache
   let response;
   try {
     response = await fetch(finalUrl, method === "GET" ? { ...options, cache: "no-store" } : options);
