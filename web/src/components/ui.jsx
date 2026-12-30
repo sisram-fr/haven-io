@@ -5,6 +5,14 @@ import { useI18n } from "../i18n/index.js";
 
 export const clampPos = (p) => Math.round(Math.min(100, Math.max(0, Number(p) || 0)));
 
+// Position in words: "Closed", "Open", or how much it is open ("45 % open"). Before, a closed
+// blind showed "0 % open", which is right but harder to read.
+export const positionLabel = (t, pos) => {
+  if (pos <= 0) return t("devices.isClosed");
+  if (pos >= 100) return t("devices.isOpen");
+  return t("devices.position", { value: pos });
+};
+
 // Small blind drawing: the striped part is closed.
 export function ShutterGauge({ pos }) {
   return (

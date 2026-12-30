@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io: information pages (blinds, status with battery, radio signals, one page per blind and per remote) shown in turn; accents converted for the screen; screensaver replaced by a small shift of the picture.
 // Modified by sqidram (2026) for Haven-io: opening and closing times on the blind page.
 // Modified by sqidram (2026) for Haven-io: screen asleep while the board saves its battery (setDisplayAsleep).
+// Modified by sqidram (2026) for Haven-io: unambiguous blind position ("closed", "45% open"), "Plugged in" line.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -161,7 +162,7 @@ int mqttStatusToIconIndex() {
     return 2;
 }
 
-// haven-io: charging bolt (5x7), drawn next to the battery outline.
+// haven-io: bolt (5x7), drawn next to the battery outline while the board is plugged in.
 const uint8_t PROGMEM boltIcon[] = {
     B00010000,
     B00100000,
@@ -355,13 +356,13 @@ void drawLogo(int x, int y) {
     display.print(OLED_TITLE);
 }
 
-// Battery outline 10x7 with a 1-pixel tip, filled by level; the bolt on its left when charging.
+// Battery outline 10x7 with a 1-pixel tip, filled by level; the bolt on its left when plugged in.
 void drawBattery(int x, int y, const BatteryStatus &battery) {
     display.drawRect(x, y, 10, 7, SSD1306_WHITE);
     display.drawFastVLine(x + 10, y + 2, 3, SSD1306_WHITE);
     const int fill = (battery.percent * 8 + 50) / 100;  // 0..8 pixels inside
     if (fill > 0) display.fillRect(x + 1, y + 1, fill, 5, SSD1306_WHITE);
-    if (battery.charging) display.drawBitmap(x - 7, y, boltIcon, 8, 7, SSD1306_WHITE);
+    if (battery.externalPower) display.drawBitmap(x - 7, y, boltIcon, 8, 7, SSD1306_WHITE);
 }
 
 void drawHeader(const BatteryStatus &battery) {
@@ -419,15 +420,17 @@ std::string ageText(int64_t sinceUs) {
     return text;
 }
 
-// "45% \x18" (opening), "45% \x19" (closing), "100% open", "0% closed", "45%".
+// The number is how much the blind is open (as in Home Assistant): "closed", "open", "45% open",
+// "45% open\x18" (opening), "45% open\x19" (closing). Before, "0% closed" read as "open".
 std::string blindStateText(const IOHC::iohcRemote1W::remote &r) {
     const float position = r.positionTracker.getPosition();
-    std::string text = format("%d%%", static_cast<int>(position + 0.5f));
     using Movement = IOHC::iohcRemote1W::remote::Movement;
-    if (r.movement == Movement::Opening) return text + " \x18";
-    if (r.movement == Movement::Closing) return text + " \x19";
-    if (position >= 99.5f) return text + " open";
-    if (position <= 0.5f) return text + " closed";
+    const bool moving = r.movement == Movement::Opening || r.movement == Movement::Closing;
+    if (!moving && position >= 99.5f) return "open";
+    if (!moving && position <= 0.5f) return "closed";
+    std::string text = format("%d%% open", static_cast<int>(position + 0.5f));
+    if (r.movement == Movement::Opening) text += '\x18';
+    if (r.movement == Movement::Closing) text += '\x19';
     return text;
 }
 
@@ -478,7 +481,7 @@ std::vector<Page> buildPages(const BatteryStatus &battery) {
     } else {
         rows.emplace_back("Battery", format("%d%% %d.%02d V", battery.percent, battery.millivolts / 1000,
                                             battery.millivolts % 1000 / 10));
-        rows.emplace_back("Charging", battery.charging ? "yes (estimate)" : "no");
+        rows.emplace_back("Plugged in", battery.externalPower ? "yes (estimate)" : "no");
     }
     addPaged(pages, "Status", rows);
 

@@ -1,6 +1,6 @@
 // haven-io: battery level of the boards that measure it (BATTERY_ADC_PIN in board_config.h).
-// The charger chip of the LilyGo boards is not wired to the ESP32: "charging" is an estimate
-// from the voltage (it rises, or stays near 4.2 V while USB powers the board).
+// The charger chip of the LilyGo boards is not wired to the ESP32: "plugged in" is an estimate
+// from the voltage (core/power_source).
 #ifndef BATTERY_H
 #define BATTERY_H
 
@@ -12,7 +12,7 @@ struct BatteryStatus {
     bool present = false;    // a voltage that looks like a LiPo battery
     uint16_t millivolts = 0;
     uint8_t percent = 0;
-    bool charging = false;   // estimate, see above
+    bool externalPower = false;  // plugged in (USB), estimate, see above
 };
 
 // Charge level of a LiPo cell at rest, from its voltage (piecewise linear curve).
@@ -36,12 +36,12 @@ inline uint8_t batteryPercent(uint16_t millivolts) {
 }
 
 // Latest measurement (taken again every 10 seconds at most). Safe to call from any task.
-// The board runs on its battery: a battery is measured and it is not charging (no USB).
+// The board runs on its battery: a battery is measured and the board is not plugged in.
 inline bool runsOnBattery(const BatteryStatus &status) {
-    return status.measured && status.present && !status.charging;
+    return status.measured && status.present && !status.externalPower;
 }
 
-// Low battery, on battery only (a battery that charges is not "low").
+// Low battery, on battery only (a battery on USB is not "low").
 inline bool batteryLow(const BatteryStatus &status, uint8_t thresholdPercent) {
     return runsOnBattery(status) && status.percent < thresholdPercent;
 }
