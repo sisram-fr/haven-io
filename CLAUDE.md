@@ -27,7 +27,7 @@ firmware/          code du firmware
   src/devices/     remote_1w (volets 1W), cozy_2w, other_2w, iohc_device, iohc_object, remote_map, system_table, blind_position
   src/network/     wifi_connection (Wi-Fi, mDNS, portail maison), web_server (API /api/*, setupPortalGuard), mqtt (+ découverte HA), syslog_client, version_info
   src/display/     oled, text_scroller
-  src/core/        console (commandes), log_buffer, nvs, file_system, utils, delegate, tokens, firmware_version
+  src/core/        console (commandes), log_buffer, nvs, file_system, utils, delegate, tokens, firmware_version, battery, power_saver (économie sur batterie)
   include/         SEULEMENT les réglages : user_config.h, board_config.h
   data/            copié tel quel dans la mémoire LittleFS de la carte (data_dir par défaut de PlatformIO)
   test/            tests unitaires (test_native/, faux en-têtes dans stubs/)
@@ -50,14 +50,15 @@ docs/              documentation Antora FR + EN
 - **Rien en dur, rien de mort** : aucune adresse d'appareil, clé ou nom écrit dans le code (adresse 2W de la carte : `iohcDevice::gatewayAddress()`, tirée de la MAC ; appareils visés : argument de la commande ou fichier JSON ; noms : `user_config.h`). Seules les constantes de la norme io-homecontrol (codes de commande, adresses de diffusion, clé de transfert publique) restent dans le code, nommées. Pas de code en commentaire, pas de fonction ni de variable jamais utilisée, pas de branche pour du matériel absent (ESP8266, CC1101). Vérifier avec `cppcheck --enable=unusedFunction,style`.
 
 ## Interface web (`web/`)
-- Écrans dans `web/src/pages/`, état partagé `web/src/store.jsx`, traductions `web/src/i18n/*.js` : en, fr, de, nl, it (l'anglais est la référence et la langue par défaut), portail Wi-Fi `web/src/setup.jsx`, icônes `lucide-preact`, police Plus Jakarta Sans embarquée.
+- Écrans dans `web/src/pages/`, état partagé `web/src/store.jsx`, traductions `web/src/i18n/*.js` : en, fr, de, nl, it, es, pt (l'anglais est la référence et la langue par défaut), portail Wi-Fi `web/src/setup.jsx`, page invité `web/src/guest.jsx` (`/guest.html`), icônes `lucide-preact`, police Plus Jakarta Sans embarquée.
 - `npm run build` → écrit `firmware/data/web_interface_data/` (fichiers `.gz` seulement, dossier `/a/`). **Ne jamais modifier ce dossier à la main** : il est effacé à chaque construction.
+- `npm test` : tests Vitest (`web/test/`, faux tableau de bord de la carte dans `test/fake_board.js`), aussi dans la CI ; `npm run coverage` pour la couverture (SonarQube). Ajouter un test quand on change un écran ou `api.js`.
 - `npm run lint` : ESLint (`web/eslint.config.js`), doit finir sans erreur (la CI bloque sur les erreurs, pas sur les avertissements).
 - `npm run mock` : faux serveur de la carte (`web/mock/server.mjs`, données inventées, port 8080). `npm run dev` : développement (proxy vers le mock ou `HAVEN_DEVICE=http://<ip>`).
 - Tout doit marcher **hors ligne** (portail sans Internet) : pas de CDN.
 - Tailwind ne voit que les classes écrites en entier : pas de `btn-${x}`.
 - Le portail (`setupPortalGuard`) n'autorise que `/setup.html` et `/a/*` : garder les fichiers construits sous `/a/`.
-- Sécurité de l'API (`securityGuard` dans `web_server.cpp`) : toute requête non GET vers `/api/` doit porter l'en-tête `X-Haven-Request` (ajouté par `web/src/api.js` : passer toujours par `api`) ; `/api/` et `/ws` ne répondent qu'à une IP ou un nom local ; mot de passe web (Digest, NVS `web_password`, commande `webPass`) choisi sur `setup.html` à la première installation, jamais remplaçable depuis le portail. Ne jamais renvoyer un mot de passe ou une clé dans une réponse ou sur MQTT.
+- Sécurité de l'API (`securityGuard` dans `web_server.cpp`) : toute requête non GET vers `/api/` doit porter l'en-tête `X-Haven-Request` (ajouté par `web/src/api.js` : passer toujours par `api`) ; `/api/` et `/ws` ne répondent qu'à une IP ou un nom local ; mot de passe web (Digest, NVS `web_password`, commande `webPass`) choisi sur `setup.html` à la première installation, jamais remplaçable depuis le portail. Page invité : seules `isGuestUrl()` (`network/guest_access`) passent sans mot de passe, et seulement si elle est active et que la demande vient du réseau de la maison (`isHomeNetworkRequest`) ; toute adresse avec `..` est refusée. Ne jamais renvoyer un mot de passe ou une clé dans une réponse ou sur MQTT.
 
 ## Compiler le firmware
 - Cartes : `HeltecLoraV2ESP32`, `LilyGoLoraESP32`, `LilyGoT3S3`. Toutes les commandes `pio` se lancent **depuis la racine** (là où est `platformio.ini`). Le certificat intégré s'appelle `_binary_firmware_certs_github_ca_pem_*` (le nom suit son chemin).
@@ -70,7 +71,7 @@ docs/              documentation Antora FR + EN
 - Système de fichiers : `pio run -e <carte> -t buildfs` (après `npm run build` dans `web/` si l'interface a changé).
 - clang-tidy : `pio check -e HeltecLoraV2ESP32 --skip-packages` (règles dans `.clang-tidy`, seulement bugs, sécurité, performance). Rapports pour Sonar (plugin sonar-cxx) : `.github/scripts/`.
 - Lint C++ (comme la CI, dans `firmware/`) : `cppcheck --quiet --inline-suppr --std=c++17 --language=c++ -I src -I include -D ARDUINO -D ESP32 --suppress=missingIncludeSystem --error-exitcode=1 src` ; un faux positif se masque avec `// cppcheck-suppress <id>` juste au-dessus de la ligne, avec un commentaire qui explique.
-- Tests unitaires : `pio test -e native` (sans carte, aussi dans la CI) (il faut `g++`). 21 tests (AES, hexadécimal, signature 1W, position des volets, sujets MQTT, version, batterie, temps d'émission radio). Ajouter un test quand on touche à ces calculs.
+- Tests unitaires : `pio test -e native` (sans carte, aussi dans la CI) (il faut `g++`). 31 tests (AES, hexadécimal, signature 1W, position des volets, sujets MQTT, version, batterie et alimentation, temps d'émission radio, page invité, économie de batterie, scan Wi-Fi, envoi de sauvegarde). Ajouter un test quand on touche à ces calculs. Les décisions se mettent dans un petit fichier sans matériel (ex. `core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`), testé sur PC ; le fichier qui pilote le matériel ne fait qu'appliquer. Couverture : `pio test -e native_coverage` + gcovr (CI, SonarQube ; fichiers matériel exclus dans `sonar-project.properties`, avec la raison).
 - **Versions figées** : `espressif32@7.0.1` + `framework-arduinoespressif32@~3.20017.0` (Arduino 2.0.17), bibliothèques avec `@ ~x.y.z`. Ne pas monter à 7.1.0+ (Arduino 3.x) sans porter le code (`mbedtls/aes.h` introuvable).
 - Place utilisée : Heltec ~56 %, LilyGo T3 ~90 %, T3S3 ~87 % (vérifié le 2026-12-26). Les deux LilyGo n'ont pas d'OTA (`no_ota.csv`) mais vérifient quand même les nouvelles versions (HTTPS, ~170 Ko).
 - Code en `-O3` ; `-O2` gagnerait ~70 Ko (pas testé sur carte). Ne pas mettre `-Os` : il est retiré par `build_unflags` (code sans optimisation, 124 %).
@@ -87,8 +88,8 @@ docs/              documentation Antora FR + EN
 ## Règles de travail
 - Ne jamais mettre de mot de passe, clé ou jeton dans le code, `firmware/data/` ou `web/` (tout est public, y compris dans les `.bin`).
 - Identifiants techniques fixés **avant la première installation** : topics `havenio/…`, identifiants `havenio_…`, format de `1W.json`. Ne plus les changer une fois des cartes installées (Home Assistant créerait de nouvelles entités).
-- README court en 5 langues (`README.md` en anglais + `README.fr/de/nl/it.md`) : description, prérequis, contribuer ; le détail est dans la doc (https://sisram-fr.github.io/haven-io/, publiée par `pages.yml`). Toute modification se fait dans les 5.
-- Crédits des auteurs d'origine : README, `NOTICE.md`, page `fork.adoc` de la doc, *Réglages → Système* de l'interface (`system.credits`).
+- README court en 7 langues (`README.md` en anglais + `README.fr/de/nl/it/es/pt.md`) : description, prérequis, contribuer ; le détail est dans la doc (https://sisram-fr.github.io/haven-io/, publiée par `pages.yml`). Toute modification se fait dans les 7.
+- Crédits des auteurs d'origine : README, `NOTICE.md`, page `fork.adoc` de la doc (pas dans l'interface web).
 - Ajout, retrait ou mise à jour d'une bibliothèque (`firmware/platformio.ini`, `web/package.json`, `docs/`) : mettre à jour `THIRD-PARTY-LICENSES.md` (version, licence).
 - Après une modification visible : mettre à jour la doc (FR + EN), `fork.adoc` (tableau des différences) et `CHANGELOG.md`.
 - Règles GitHub (rulesets) : `develop` = pull request + CI (4 étapes : web, lint C++, tests + 3 cartes, doc), pas de force push ni de suppression ; `main` = branche stable (pull request depuis `develop` + mêmes 4 étapes, fusion *merge* seulement), pas de force push ni de suppression ; tags `v*` créés par les mainteneurs seulement, jamais déplacés ni supprimés ; l'administrateur contourne (push direct possible). Branches fusionnées supprimées automatiquement. Renommer une étape de `ci.yml` = mettre à jour les rulesets de `develop` et `main`. Règles de contribution : `CONTRIBUTING.md` (anglais).

@@ -28,6 +28,17 @@ case "$gate" in OK) icon="✅ Passed" ;; ERROR) icon="❌ Failed" ;; *) icon="�
   echo "| Bugs | Vulnerabilities | Security hotspots | Code smells | Coverage | Duplications | Lines of code |"
   echo "|---|---|---|---|---|---|---|"
   echo "| $(value bugs) | $(value vulnerabilities) | $(value security_hotspots) | $(value code_smells) | $(value coverage)% | $(value duplicated_lines_density)% | $(value ncloc) |"
+  # New issues (the first 20): what makes the quality gate fail, without opening the server.
+  issues=$(curl "${auth[@]}" "$api/issues/search?componentKeys=haven-io&${scope}&resolved=false&inNewCodePeriod=true&ps=20" \
+    | jq -r '.issues[]? | "| \(.type) | \(.rule) | `\(.component | sub("^haven-io:"; ""))`:\(.line // "-") | \(.message | gsub("\\|"; "\\|")) |"')
+  if [ -n "$issues" ]; then
+    echo
+    echo "**New issues:**"
+    echo
+    echo "| Type | Rule | Where | Message |"
+    echo "|---|---|---|---|"
+    echo "$issues"
+  fi
   dashboard=$(grep '^dashboardUrl=' "$report" | cut -d= -f2-)
   if [ -n "$dashboard" ]; then
     echo

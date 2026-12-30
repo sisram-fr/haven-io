@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io: displayAlert() for a message that must stay.
+// Modified by sqidram (2026) for Haven-io: setDisplayAsleep() for power saving on battery.
 #ifndef OLED_DISPLAY_H
 #define OLED_DISPLAY_H
 
@@ -35,6 +36,7 @@ void setDisplayDevicesReady();  // blinds and remotes loaded: the pages can read
 void updateDisplayStatus();
 bool isDisplayEnabled();
 void setDisplayEnabled(bool enabled);
+void setDisplayAsleep(bool asleep);  // power saving: screen off without changing the setting
 #else
 inline bool initDisplay() { return true; }
 inline void display1WAction(const uint8_t *, const char *, const char *, const char * = nullptr) {}
@@ -47,6 +49,7 @@ inline void clearDisplayMessages() {}
 inline void setDisplayDevicesReady() {}
 inline bool isDisplayEnabled() { return false; }
 inline void setDisplayEnabled(bool) {}
+inline void setDisplayAsleep(bool) {}
 #endif
 
 

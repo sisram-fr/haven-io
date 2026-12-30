@@ -12,6 +12,8 @@ const LogContext = createContext(null);
 export const useLogs = () => useContext(LogContext);
 
 let nextId = 1;
+// Waits before reconnecting the WebSocket, after 1, 2, 3 and more failures (milliseconds).
+const WS_RETRY_MS = [1000, 2000, 5000, 10000];
 
 // Every message has a level: the board sends it (m.level), the interface gives it (log(text, "error")).
 const LEVELS = ["info", "warning", "error"];
@@ -36,6 +38,14 @@ export function AppProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const [modal, setModal] = useState(null);
   const lastLog = useRef({ text: null, at: 0 });
+  // Open tab of the Settings page, kept for the browser tab (sessionStorage).
+  const [settingsTab, setSettingsTabState] = useState(() => {
+    try { return sessionStorage.getItem("tab") || "integration"; } catch { return "integration"; }
+  });
+  const setSettingsTab = useCallback((name) => {
+    setSettingsTabState(name);
+    try { sessionStorage.setItem("tab", name); } catch { /* ignore */ }
+  }, []);
 
   const errText = useCallback((e) => (e && e.message === "unreachable" ? t("err.unreachable") : (e && e.message) || "?"), [t]);
 
@@ -102,15 +112,24 @@ export function AppProvider({ children }) {
     else if (m.type === "lastaddr") setLastAddr(m.address || "");
   };
 
+  // Reconnection waits longer after each failure (1, 2, 5 then 10 s), back to 1 s once
+  // connected; coming back to the tab tries again at once.
   useEffect(() => {
     let ws = null;
     let timer = null;
     let alive = true;
+    let failures = 0;
     const connect = () => {
-      if (!alive) return;
+      if (!alive || ws) return;
+      clearTimeout(timer);
+      timer = null;
       const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
       ws = socket;
-      socket.onopen = () => ws === socket && setWsOk(true);
+      socket.onopen = () => {
+        if (ws !== socket) return;
+        failures = 0;
+        setWsOk(true);
+      };
       socket.onmessage = (ev) => {
         if (ws !== socket) return;
         let m;
@@ -121,9 +140,10 @@ export function AppProvider({ children }) {
         if (ws !== socket) return;
         setWsOk(false);
         ws = null;
-        if (alive) timer = setTimeout(connect, 2000);
+        if (alive) timer = setTimeout(connect, WS_RETRY_MS[Math.min(failures++, WS_RETRY_MS.length - 1)]);
       };
     };
+    const retryNow = () => { if (document.visibilityState === "visible" && !ws) connect(); };
     const stop = () => {
       alive = false;
       clearTimeout(timer);
@@ -131,7 +151,8 @@ export function AppProvider({ children }) {
     };
     connect();
     addEventListener("pagehide", stop);
-    return () => { removeEventListener("pagehide", stop); stop(); };
+    document.addEventListener("visibilitychange", retryNow);
+    return () => { removeEventListener("pagehide", stop); document.removeEventListener("visibilitychange", retryNow); stop(); };
   }, []);
 
   useEffect(() => {
@@ -154,8 +175,8 @@ export function AppProvider({ children }) {
     devices, remotes, lastAddr, info, wsOk,
     refreshDevices, refreshRemotes, refreshInfo,
     log, toast, act, errText,
-    openModal, closeModal,
-  }), [devices, remotes, lastAddr, info, wsOk, refreshDevices, refreshRemotes, refreshInfo, log, toast, act, errText, openModal, closeModal]);
+    openModal, closeModal, settingsTab, setSettingsTab,
+  }), [devices, remotes, lastAddr, info, wsOk, refreshDevices, refreshRemotes, refreshInfo, log, toast, act, errText, openModal, closeModal, settingsTab, setSettingsTab]);
 
   return (
     <AppContext.Provider value={value}>

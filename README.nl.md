@@ -1,6 +1,6 @@
 # Haven-io
 
-[English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Nederlands** · [Italiano](README.it.md)
+[English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Nederlands** · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md)
 
 Haven-io is een gateway voor thuis, op een ESP32-bord met een SX1276-radio. Het bedient uw **io-homecontrol**-apparaten
 (rolluiken en dakramen van Somfy, Velux…) via een webinterface en via **Home Assistant**, waar ze vanzelf verschijnen (MQTT-discovery).
@@ -26,7 +26,7 @@ De regels en de uit te voeren controles staan in [CONTRIBUTING.md](CONTRIBUTING.
 
 1. Meld een fout of stel een idee voor in de [issues](https://github.com/sisram-fr/haven-io/issues).
 2. Voor een wijziging: fork de repository, maak een branch en open daarna een pull request.
-3. Controleer voor het insturen of alles bouwt: `pio test -e native && pio run` (vanuit de hoofdmap), en `cd web && npm run lint && npm run build`. Dezelfde controles draaien automatisch bij elke pull request.
+3. Controleer voor het insturen of alles bouwt: `pio test -e native && pio run` (vanuit de hoofdmap), en `cd web && npm run lint && npm test && npm run build`. Dezelfde controles draaien automatisch bij elke pull request.
 4. Een zichtbare wijziging? Werk de documentatie bij (Frans **en** Engels) en voeg een regel toe aan [`CHANGELOG.md`](CHANGELOG.md).
 5. Zet nooit een wachtwoord, sleutel of token in de code: alles is openbaar.
 

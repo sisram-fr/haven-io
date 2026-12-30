@@ -4,7 +4,7 @@ import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import en from "./en.js";
 
-export const LANGUAGES = ["en", "fr", "de", "nl", "it"];
+export const LANGUAGES = ["en", "fr", "de", "nl", "it", "es", "pt"];
 
 const loaders = {
   en: () => Promise.resolve(en),
@@ -12,6 +12,8 @@ const loaders = {
   de: () => import("./de.js").then((m) => m.default),
   nl: () => import("./nl.js").then((m) => m.default),
   it: () => import("./it.js").then((m) => m.default),
+  es: () => import("./es.js").then((m) => m.default),
+  pt: () => import("./pt.js").then((m) => m.default),
 };
 
 export function initialLanguage() {

@@ -81,7 +81,7 @@ Remplacez leur contenu par `{}`.
 Mettez la vôtre ou supprimez le fichier.
 
 | ✅ *README*
-| `README.md` (anglais) et `README.fr.md`, `README.de.md`, `README.nl.md`, `README.it.md`
+| `README.md` (anglais) et `README.fr.md`, `README.de.md`, `README.nl.md`, `README.it.md`, `README.es.md`, `README.pt.md`
 | Indiquez dès le début que c'est un fork, avec un lien vers {upstream-url}[{upstream-name}], puis vos propres liens (bugs, communauté).
 
 | ⏳ *GitHub Actions*
@@ -198,7 +198,7 @@ Pour *Haven-io*, il a été remplacé partout par le logo Haven-io (le symbole s
 === Les crédits des auteurs
 
 La licence Apache 2.0 n'oblige *pas* à créditer les auteurs dans l'interface : elle demande de garder le fichier `LICENSE`, les mentions de copyright dans le code, et de signaler les fichiers modifiés.
-Pour *haven-io*, le crédit (« Basé sur le travail de cridp, Velocet, rspaargaren et djbenbe ») est dans *Réglages → Système* (texte `system.credits` dans `web/src/i18n/`), dans le README et dans la page xref:fork.adoc[].
+Pour *haven-io*, le crédit (« Basé sur le travail de cridp, Velocet, rspaargaren et djbenbe ») est dans le README, dans `NOTICE.md` et dans la page xref:fork.adoc[], pas dans l'interface web.
 
 [#a-eviter]
 == 4. Ce qu'il vaut mieux ne pas changer

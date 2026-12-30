@@ -21,6 +21,8 @@ A board installed before this version has none until you set one: the interface 
   The browser then asks for the user `admin` and this password (Digest authentication: the password never travels in clear).
   Scripts give it with `--digest -u admin:<password>`.
   Forgotten: type `webPass` alone on the USB console to remove it.
+* *Guest page*: `/guest.html`, the interface files (`/a/…`), `/api/guest/devices` and `/api/guest/action` need no password, but only while the guest page is on and only from the home network (see xref:interface-web.adoc#guest-page[the guest page]). `/api/guest/action` only moves the devices chosen for the page.
+* *No parent folder*: an address containing `..` is refused (`400`).
 
 == Controlling a blind
 

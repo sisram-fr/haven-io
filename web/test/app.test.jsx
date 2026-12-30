@@ -1,0 +1,163 @@
+// haven-io: the main interface (App.jsx, store.jsx, pages/Settings.jsx) against a fake board.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { App } from "../src/App.jsx";
+import { FakeSocket, installFakeBoard, installFakeSocket } from "./fake_board.js";
+
+let board;
+
+beforeEach(() => {
+  localStorage.setItem("lang", "en");
+  sessionStorage.clear();
+  location.hash = "";
+  installFakeSocket();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const start = async (overrides, hash = "#devices") => {
+  board = installFakeBoard(overrides);
+  location.hash = hash;
+  render(<App />);
+  await waitFor(() => expect(board.calls["/api/info"]).toBe(1));
+};
+
+const openTab = async (name) => {
+  fireEvent.click(await screen.findByRole("tab", { name }));
+};
+
+describe("frame", () => {
+  it("shows the Ko-fi link in the header and the footer line", async () => {
+    await start();
+    expect(screen.getByTitle("Support Haven-io on Ko-fi").getAttribute("href")).toContain("ko-fi.com");
+    expect(screen.getByText("A solution developed by")).toBeTruthy();
+    expect(await screen.findByText(/firmware 0\.2\.0/)).toBeTruthy();
+  });
+
+  it("shows Offline, then Live once the board's live link is open", async () => {
+    await start();
+    expect(screen.getByRole("status").textContent).toContain("Offline");
+    FakeSocket.last().open();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Live"));
+  });
+
+  it("follows live positions sent by the board", async () => {
+    await start();
+    await screen.findByText("35 % open");
+    FakeSocket.last().open();
+    FakeSocket.last().receive({ type: "position", id: "d4e5f6", position: 80 });
+    expect(await screen.findByText("80 % open")).toBeTruthy();
+  });
+
+  it("reminds to set a password, except on Settings > System", async () => {
+    await start(undefined, "#settings");
+    expect(await screen.findByText(/No password protects this interface/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Set a password"));
+    await waitFor(() => expect(screen.queryByText(/No password protects this interface/)).toBeNull());
+    expect(sessionStorage.getItem("tab")).toBe("system");
+  });
+});
+
+describe("live link", () => {
+  it("reconnects after 1, 2, 5 then 10 seconds, and again from 1 s once connected", async () => {
+    await start();
+    vi.useFakeTimers();
+    const waits = [];
+    for (let i = 0; i < 5; i++) {
+      const before = FakeSocket.all.length;
+      FakeSocket.last().close();
+      let waited = 0;
+      while (FakeSocket.all.length === before) { await vi.advanceTimersByTimeAsync(500); waited += 500; }
+      waits.push(waited);
+    }
+    expect(waits).toEqual([1000, 2000, 5000, 10000, 10000]);
+    FakeSocket.last().open();
+    const before = FakeSocket.all.length;
+    FakeSocket.last().close();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(FakeSocket.all).toHaveLength(before + 1);
+  });
+
+  it("tries again at once when the tab comes back", async () => {
+    await start();
+    vi.useFakeTimers();
+    FakeSocket.last().close();
+    const before = FakeSocket.all.length;
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(FakeSocket.all).toHaveLength(before + 1);
+  });
+});
+
+describe("settings", () => {
+  it("Integration: battery state and power saving switch", async () => {
+    await start(undefined, "#settings");
+    expect(await screen.findByText("On battery: 76 % (3.92 V) · saving power")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Save the battery when the board is unplugged"));
+    await waitFor(() => expect(board.posts.find((p) => p.path === "/api/power").body).toEqual({ enabled: false }));
+  });
+
+  it("Integration: plugged in, no battery, low battery, or no battery measurement", async () => {
+    const power = { available: true, enabled: true, active: false, batteryPresent: true, onBattery: false, percent: 98, millivolts: 4180, low: false };
+    await start({ "/api/power": power }, "#settings");
+    expect(await screen.findByText("Plugged in · battery 98 %")).toBeTruthy();
+    cleanup();
+    await start({ "/api/power": { ...power, batteryPresent: false } }, "#settings");
+    expect(await screen.findByText("No battery connected")).toBeTruthy();
+    cleanup();
+    await start({ "/api/power": { ...power, onBattery: true, low: true } }, "#settings");
+    expect(await screen.findByText("Low battery: plug the board in.")).toBeTruthy();
+    cleanup();
+    await start({ "/api/power": { available: false } }, "#settings");
+    await screen.findByText("MQTT (Home Assistant)");
+    expect(screen.queryByText("Battery")).toBeNull();
+  });
+
+  it("System: memory line, firmware field hidden without Wi-Fi update", async () => {
+    await start(undefined, "#settings");
+    await openTab("System");
+    expect(await screen.findByText("183 KB (lowest 148 KB) · largest block 108 KB")).toBeTruthy();
+    expect(screen.getByText(/cannot receive firmware over Wi-Fi/)).toBeTruthy();
+    expect(screen.queryByText("Firmware (.bin)")).toBeNull();
+    expect(screen.getByText("Web interface / filesystem (.bin)")).toBeTruthy();
+  });
+
+  it("System: firmware field shown when the board has Wi-Fi update", async () => {
+    await start({ "/api/info": { version: "0.2.0", otaAvailable: true, webPasswordSet: true } }, "#settings");
+    await openTab("System");
+    expect(await screen.findByText("Firmware (.bin)")).toBeTruthy();
+  });
+
+  it("Network: Wi-Fi scan in the background, then the list", async () => {
+    await start(undefined, "#settings");
+    await openTab("Network");
+    fireEvent.click(await screen.findByLabelText("Search networks"));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("FreeWifi", {}, { timeout: 3000 })).toBeTruthy();
+    fireEvent.click(within(dialog).getByText("FreeWifi"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByDisplayValue("FreeWifi")).toBeTruthy();
+  });
+
+  it("Guests: choose the devices and save", async () => {
+    await start(undefined, "#settings");
+    await openTab("Guests");
+    expect(await screen.findByText(/a guest on your Wi-Fi could also open the full interface/)).toBeTruthy();
+    expect(screen.getByDisplayValue(/\/guest\.html$/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Velux chambre · Chambre"));
+    fireEvent.click(screen.getByLabelText("Volet salon · Salon"));
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(board.posts.find((p) => p.path === "/api/guest").body)
+      .toEqual({ enabled: true, devices: ["a1b2c3"] }));
+    fireEvent.click(screen.getByLabelText("Guest page on"));
+    expect(screen.getByLabelText("Velux chambre · Chambre").disabled).toBe(true);
+  });
+
+  it("Guests: no paired device yet", async () => {
+    await start({ "/api/devices": [] }, "#settings");
+    await openTab("Guests");
+    expect(await screen.findByText("No paired device yet.")).toBeTruthy();
+  });
+});

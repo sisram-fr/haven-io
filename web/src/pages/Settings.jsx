@@ -1,6 +1,6 @@
-// haven-io: "Settings" screen: Integration (MQTT, screen, syslog), Network (Wi-Fi, address, fallback), System.
+// haven-io: "Settings" screen: Integration (MQTT, screen, syslog), Network (Wi-Fi, address, fallback), System, Guests.
 import { useEffect, useState } from "preact/hooks";
-import { Cpu, Download, FileJson, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
+import { BatteryMedium, Cpu, DoorOpen, Download, ExternalLink, FileJson, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
 import { formatUptime, useApp } from "../store.jsx";
@@ -55,6 +55,36 @@ function MqttCard() {
             <Button busy={busy} onClick={() => save()}>{t("common.save")}</Button>
             {c.passwordSet && <Button variant="ghost" busy={busy} onClick={() => save(true)}>{t("mqtt.clearPassword")}</Button>}
           </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+// Power saving on battery; hidden on boards that do not measure a battery (Heltec V2).
+function BatteryCard() {
+  const { t } = useI18n();
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/power", (d) => d);
+  const change = async (enabled) => {
+    set({ enabled });
+    setBusy(true);
+    const r = await act(() => api.post("/api/power", { enabled }));
+    setBusy(false);
+    set({ enabled: r ? r.enabled !== false : !enabled });
+  };
+  if (c && !c.available) return null;
+  const state = !c ? "" : !c.batteryPresent ? t("power.noBattery")
+    : c.onBattery ? t("power.onBattery", { percent: c.percent, volts: (c.millivolts / 1000).toFixed(2) })
+    : t("power.onUsb", { percent: c.percent });
+  return (
+    <Card title={t("power.title")} icon={BatteryMedium}>
+      {!c ? <Loading /> : (
+        <>
+          {c.low ? <Notice tone="warn">{t("power.low")}</Notice> : <Notice>{state}{c.active ? " · " + t("power.active") : ""}</Notice>}
+          <Toggle label={t("power.enable")} checked={c.enabled} disabled={busy} onChange={change} />
+          <p class="text-xs text-slate-500 dark:text-slate-400">{t("power.hint")}</p>
         </>
       )}
     </Card>
@@ -172,7 +202,7 @@ function ScanModal({ onPick }) {
   const [networks, setNetworks] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
-    api.get("/api/wifi-scan").then((r) => setNetworks(cleanNetworks(r))).catch((e) => { setError(errText(e)); setNetworks([]); });
+    api.scanWifi().then((r) => setNetworks(cleanNetworks(r))).catch((e) => { setError(errText(e)); setNetworks([]); });
   }, []);
   return (
     <Modal title={t("wifi.networks")} onClose={closeModal}>
@@ -219,15 +249,18 @@ function WifiCard() {
       {!c ? <Loading /> : (
         <>
           <Notice tone={c.connected ? "ok" : "warn"}>{c.connected ? t("wifi.connected", { ssid: c.current }) : t("wifi.disconnected")}</Notice>
-          <Field label={t("wifi.ssid")}>
-            <div class="flex gap-2">
-              <TextInput value={c.ssid} onValue={(v) => set({ ssid: v })} autoCapitalize="off" maxLength={32} />
-              <Button variant="ghost" icon={Search} title={t("wifi.scan")} aria-label={t("wifi.scan")} onClick={() => openModal(<ScanModal onPick={(ssid) => set({ ssid })} />)} />
-            </div>
-          </Field>
-          <Field label={t("wifi.password")} hint={t("wifi.passwordKeep")}>
-            <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
-          </Field>
+          <Row>
+            <Field label={t("wifi.ssid")}>
+              <div class="flex gap-2">
+                <TextInput value={c.ssid} onValue={(v) => set({ ssid: v })} autoCapitalize="off" maxLength={32} />
+                <Button variant="ghost" icon={Search} title={t("wifi.scan")} aria-label={t("wifi.scan")} onClick={() => openModal(<ScanModal onPick={(ssid) => set({ ssid })} />)} />
+              </div>
+            </Field>
+            <Field label={t("wifi.password")}>
+              <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
+            </Field>
+          </Row>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{t("wifi.passwordKeep")}</p>
           <Button class="mt-5" icon={Power} busy={busy} disabled={done} onClick={save}>{t("common.saveReboot")}</Button>
         </>
       )}
@@ -350,12 +383,15 @@ function SecurityCard() {
       {!c ? <Loading /> : (
         <>
           <Notice tone={c.passwordSet ? undefined : "warn"}>{c.passwordSet ? t("security.on", { user: c.user }) : t("security.off")}</Notice>
-          <Field label={t("security.password")} hint={t("security.hint")}>
-            <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
-          </Field>
-          <Field label={t("security.confirm")}>
-            <PasswordInput value={c.confirm} onValue={(v) => set({ confirm: v })} autoComplete="new-password" maxLength={64} />
-          </Field>
+          <Row>
+            <Field label={t("security.password")}>
+              <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
+            </Field>
+            <Field label={t("security.confirm")}>
+              <PasswordInput value={c.confirm} onValue={(v) => set({ confirm: v })} autoComplete="new-password" maxLength={64} />
+            </Field>
+          </Row>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{t("security.hint")}</p>
           <div class="mt-5 flex flex-wrap gap-2">
             <Button busy={busy} disabled={!c.password} onClick={() => save(c.password)}>{t("common.save")}</Button>
             {c.passwordSet && <Button variant="ghost" busy={busy} onClick={() => save("")}>{t("security.remove")}</Button>}
@@ -365,6 +401,54 @@ function SecurityCard() {
     </Card>
   );
 }
+
+// Guest page: the devices a guest can open / stop / close, without the web password,
+// only from the home network (the board checks it).
+function GuestCard() {
+  const { t } = useI18n();
+  const { act, devices, info } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [c, set] = useConfig("/api/guest", (d) => ({ enabled: !!d.enabled, devices: Array.isArray(d.devices) ? d.devices : [] }));
+  const link = location.origin + "/guest.html";
+  const paired = devices.filter((d) => d.paired);
+  const toggleDevice = (id, on) => set({ devices: on ? [...c.devices, id] : c.devices.filter((x) => x !== id) });
+  const save = async () => {
+    setBusy(true);
+    const r = await act(() => api.post("/api/guest", { enabled: c.enabled, devices: c.devices }), t("common.saved"));
+    if (r) set({ enabled: !!r.enabled, devices: r.devices || [] });
+    setBusy(false);
+  };
+  return (
+    <Card title={t("guestAccess.title")} icon={DoorOpen}>
+      {!c ? <Loading /> : (
+        <>
+          <p class="text-sm text-slate-600 dark:text-slate-400">{t("guestAccess.intro")}</p>
+          {c.enabled && info.webPasswordSet === false && <Notice tone="warn">{t("guestAccess.noPassword")}</Notice>}
+          <Toggle label={t("guestAccess.enable")} checked={c.enabled} onChange={(v) => set({ enabled: v })} />
+          <span class="label mt-3">{t("guestAccess.devices")}</span>
+          {paired.length === 0 ? <Notice>{t("guestAccess.none")}</Notice> : (
+            <div class="divide-y divide-slate-200 dark:divide-slate-800">
+              {paired.map((d) => (
+                <Toggle key={d.id} label={d.area ? d.name + " · " + d.area : d.name} checked={c.devices.includes(d.id)}
+                  disabled={!c.enabled} onChange={(on) => toggleDevice(d.id, on)} />
+              ))}
+            </div>
+          )}
+          <span class="label mt-4">{t("guestAccess.link")}</span>
+          <div class="flex items-center gap-2">
+            <input class="input mono" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={t("guestAccess.link")} />
+            <a href={link} target="_blank" rel="noopener" class="icon-btn shrink-0" title={t("guestAccess.open")} aria-label={t("guestAccess.open")}><ExternalLink size={17} /></a>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{t("guestAccess.linkHint")}</p>
+          <div class="mt-5"><Button busy={busy} onClick={save}>{t("common.save")}</Button></div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+// Bytes to kilobytes, for the memory line of the Board card.
+const kb = (bytes) => Math.round((bytes || 0) / 1024);
 
 function SystemTab() {
   const { t } = useI18n();
@@ -387,12 +471,20 @@ function SystemTab() {
   };
 
   return (
-    <div class="grid gap-6 lg:grid-cols-2">
+    <div class="grid gap-4 lg:grid-cols-2">
       <Card title={t("system.title")} icon={Cpu}>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <dl class="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
           <dt class="label m-0">{t("system.version")}</dt><dd class="mono font-semibold">{info.version || "—"}</dd>
           <dt class="label m-0">{t("system.build")}</dt><dd class="mono">{info.buildTime || "—"}</dd>
           <dt class="label m-0">{t("system.uptime")}</dt><dd class="mono">{typeof info.uptimeSeconds === "number" ? formatUptime(info.uptimeSeconds, t("time.day")) : "—"}</dd>
+          {typeof info.heapFree === "number" && (
+            <>
+              <dt class="label m-0">{t("system.memory")}</dt>
+              <dd class="mono" title={t("system.memoryHint")}>
+                {t("system.memoryValue", { free: kb(info.heapFree), min: kb(info.heapMinFree), block: kb(info.heapLargestBlock) })}
+              </dd>
+            </>
+          )}
         </dl>
         <div class="mt-5 flex flex-wrap gap-2">
           <Button variant="danger" icon={Power} onClick={reboot}>{t("system.reboot")}</Button>
@@ -401,20 +493,20 @@ function SystemTab() {
         <a href="/openapi.json" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-600 hover:underline dark:text-sky-400">
           <FileJson size={16} /> {t("system.openapi")}
         </a>
-        <p class="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800">{t("system.credits")}</p>
       </Card>
 
       <Card title={t("update.title")} icon={HardDriveDownload}>
-        {noOta && <Notice tone="warn">{t("update.otaUnavailable")}</Notice>}
-        <UploadRow label={t("update.firmware")} url="/api/firmware" accept=".bin" disabled={noOta} />
+        {/* No OTA (LilyGo boards): the firmware row is hidden; the filesystem can still be sent over Wi-Fi. */}
+        {noOta && <Notice>{t("update.otaUnavailable")}</Notice>}
+        {!noOta && <UploadRow label={t("update.firmware")} url="/api/firmware" accept=".bin" />}
         <UploadRow label={t("update.filesystem")} url="/api/filesystem" accept=".bin" />
       </Card>
 
       <SecurityCard />
 
-      <Card title={t("backup.title")} icon={ShieldCheck} class="lg:col-span-2">
-        <Notice tone="warn">{t("backup.hint")}</Notice>
-        <div class="grid gap-x-6 lg:grid-cols-2">
+      <Card title={t("backup.title")} icon={ShieldCheck}>
+        <Notice>{t("backup.hint")}</Notice>
+        <div class="grid gap-x-6 2xl:grid-cols-2">
           {[["devices", "1W.json", t("backup.devices"), async () => { await refreshDevices(); await refreshRemotes(); }],
             ["remotes", "RemoteMap.json", t("backup.remotes"), refreshRemotes]].map(([kind, file, label, after]) => (
             <div key={kind} class="mt-2">
@@ -428,15 +520,16 @@ function SystemTab() {
   );
 }
 
-const TABS = ["integration", "network", "system"];
+const TABS = ["integration", "network", "system", "guests"];
 
 export function SettingsPage() {
   const { t } = useI18n();
-  const [tab, setTab] = useState(() => (TABS.includes(sessionStorage.getItem("tab")) ? sessionStorage.getItem("tab") : "integration"));
-  const choose = (name) => { setTab(name); try { sessionStorage.setItem("tab", name); } catch { /* ignore */ } };
+  // The tab is in the shared state: the frame hides its password reminder on the System tab.
+  const { settingsTab, setSettingsTab: choose } = useApp();
+  const tab = TABS.includes(settingsTab) ? settingsTab : "integration";
   return (
     <div>
-      <div class="glass mb-6 inline-flex rounded-2xl p-1" role="tablist">
+      <div class="glass mb-4 inline-flex rounded-2xl p-1" role="tablist">
         {TABS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => choose(name)}
             class={"rounded-xl px-4 py-2 text-sm font-bold transition " + (tab === name
@@ -447,18 +540,23 @@ export function SettingsPage() {
         ))}
       </div>
       {tab === "integration" && (
-        <div class="grid gap-6 lg:grid-cols-2">
-          <MqttCard />
-          <div class="space-y-6"><DisplayCard /><SyslogCard /></div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="space-y-4"><MqttCard /><BatteryCard /></div>
+          <div class="space-y-4"><DisplayCard /><SyslogCard /></div>
         </div>
       )}
       {tab === "network" && (
-        <div class="grid gap-6 lg:grid-cols-2">
-          <div class="space-y-6"><WifiCard /><FallbackCard /></div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="space-y-4"><WifiCard /><FallbackCard /></div>
           <NetworkCard />
         </div>
       )}
       {tab === "system" && <SystemTab />}
+      {tab === "guests" && (
+        <div class="grid gap-4 lg:grid-cols-2">
+          <GuestCard />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,20 @@
-// haven-io: small interface elements reused everywhere (card, field, switch, dialog).
+// haven-io: small interface elements reused everywhere (card, field, switch, dialog, blind drawing).
 import { useEffect, useState } from "preact/hooks";
 import { X, Eye, EyeOff, Upload } from "lucide-preact";
 import { useI18n } from "../i18n/index.js";
+
+export const clampPos = (p) => Math.round(Math.min(100, Math.max(0, Number(p) || 0)));
+
+// Small blind drawing: the striped part is closed.
+export function ShutterGauge({ pos }) {
+  return (
+    <div class="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-slate-300 bg-sky-100 dark:border-slate-600 dark:bg-sky-950/60" aria-hidden="true">
+      <div class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-sky-200 dark:from-sky-900/60" />
+      <div class="absolute inset-x-0 top-0 transition-[height] duration-700"
+        style={{ height: 100 - pos + "%", background: "repeating-linear-gradient(to bottom, #64748b 0 4px, #94a3b8 4px 6px)" }} />
+    </div>
+  );
+}
 
 export function Card({ title, icon: Icon, actions, children, class: cls = "" }) {
   return (

@@ -66,6 +66,8 @@ Radio diagnostics of the gateway:
 * *Scan 2W* button: sends a radio discovery; the 2W devices that answer appear in the *Discovered devices* sensor (their number; the address and description of each are in its attributes).
 * *Unknown devices* sensor: the io-homecontrol devices heard that are neither a linked remote nor a known 2W device, at home or at the neighbours' (number; address, signal, last button and when, in its attributes). Frames sent by the board itself are ignored.
 * *Radio send time* sensor: the share of the last hour during which the board sent, in %. The 868 MHz band allows only a small share (1 %, `TX_AIRTIME_LIMIT_PERCENT` in `user_config.h`): above it, scans are refused. Commands to the blinds always go.
+On boards with a battery (LilyGo), three more entities: *Battery* (level in %, with the voltage and power saving as attributes), *Battery Low* (on battery and under 20 %) and *External Power* (off when the board runs on its battery: handy to be warned of a power cut). They appear once a battery is connected.
+
 These entities, the IP address, the Wi-Fi signal, the free memory and the firmware version are in the *Diagnostic* section of the device. The Wi-Fi signal and the free memory keep long-term statistics (graphs).
 
 If the board turns off, crashes or loses the network, all its entities (blinds, buttons, sensors) become *unavailable* in Home Assistant, instead of showing a wrong state: the MQTT server announces it for the board ("last will" message `offline` on `havenio/status`).
@@ -123,6 +125,7 @@ In the topics below, replace `<id>` with the blind's ID (for example `B60D1A`).
 | `havenio/<id>/travel_time`, `/travel_time_down` | from the board | Saved opening and closing times, in seconds
 | `havenio/status` | from the board | `online` (sent every minute) or `offline` (if the board disappears)
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | from the board | IP address, Wi-Fi strength (dBm), free memory (bytes)
+| `havenio/info/battery` | from the board (boards with a battery) | JSON: `percent`, `voltage`, `low`, `external_power`, `power_saving`
 | `havenio/info/version` | from the board | Installed firmware version (for example `0.1.0`)
 | `havenio/info/version/update` | from the board | JSON of the *Firmware* update entity: `installed_version`, `latest_version`, `release_url`, and `release_summary` when the check failed
 | `havenio/remote/<id>/event` | from the board | A linked remote's button: `{"event_type":"close"}` (`open`, `close`, `stop`, `vent`, `force`)
