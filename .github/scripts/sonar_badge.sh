@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
 # haven-io: quality gate badge of develop, shown in the READMEs.
-# SonarQube is behind Cloudflare Access: GitHub cannot fetch its badge. After the analysis, while the
-# tunnel (127.0.0.1:9000) is still open, the CI asks SonarQube for the badge token with SONAR_TOKEN (none
-# in the repository), downloads the badge and pushes it to the "badges" branch (that file only, nothing else).
+# SonarQube is behind Cloudflare Access: GitHub cannot fetch its badge, and its badge route needs a
+# badge token that SONAR_TOKEN may not read. After the analysis, while the tunnel (127.0.0.1:9000) is
+# still open, the CI reads the quality gate status with SONAR_TOKEN, draws the badge itself and
+# pushes it to the "badges" branch (that file only, nothing else).
 # Needs SONAR_TOKEN, BRANCH, GITHUB_TOKEN (contents: write) and GITHUB_REPOSITORY.
 set -euo pipefail
-sonar=http://127.0.0.1:9000
 svg="$RUNNER_TEMP/quality-gate.svg"
-# The badge route of a private project ignores SONAR_TOKEN: it wants the project's badge token in
-# the URL. SONAR_TOKEN may read it; it stays on the runner (masked in the log).
-badge_token=$(curl -sSf -u "${SONAR_TOKEN}:" "$sonar/api/project_badges/token?project=haven-io" | jq -r '.token // empty') || badge_token=""
-if [ -z "$badge_token" ]; then
-  echo "::warning::No SonarQube badge token (SONAR_TOKEN needs the Browse permission): README badge not updated"
-  exit 0
-fi
-echo "::add-mask::$badge_token"
-if ! curl -sSf -o "$svg" "$sonar/api/project_badges/quality_gate?project=haven-io&branch=${BRANCH}&token=${badge_token}" \
-    || ! grep -q '<svg' "$svg" || grep -qi 'not been found\|not found' "$svg"; then
-  echo "::warning::Quality gate badge not available: README badge not updated"
-  exit 0
-fi
+status=$(curl -sSf -u "${SONAR_TOKEN}:" \
+  "http://127.0.0.1:9000/api/qualitygates/project_status?projectKey=haven-io&branch=${BRANCH}" \
+  | jq -r '.projectStatus.status // empty') || status=""
+case "$status" in
+  OK) text=passed; color="#2e7d32" ;;
+  ERROR) text=failed; color="#c62828" ;;
+  *) echo "::warning::Quality gate status not available: README badge not updated"; exit 0 ;;
+esac
+cat > "$svg" <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="20" role="img" aria-label="quality gate: ${text}">
+  <title>quality gate: ${text}</title>
+  <rect width="86" height="20" rx="3" fill="#555"/>
+  <rect x="83" width="57" height="20" rx="3" fill="${color}"/>
+  <rect x="83" width="6" height="20" fill="${color}"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
+    <text x="43" y="14">quality gate</text>
+    <text x="111" y="14">${text}</text>
+  </g>
+</svg>
+SVG
 dir="$RUNNER_TEMP/badges"
 git init -q "$dir"
 cd "$dir"

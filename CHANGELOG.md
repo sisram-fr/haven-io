@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- README badge drawn by the CI from the quality gate status read with `SONAR_TOKEN`: SonarQube refused it the badge token (403), so the badge still showed "Project has not been found".
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
