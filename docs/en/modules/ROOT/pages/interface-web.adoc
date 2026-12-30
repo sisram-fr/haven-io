@@ -27,7 +27,7 @@ At the top right:
 Each device (shutter, window, blind, awning…) has its own card, with:
 
 * a small *drawing*: the striped part shows the closed part;
-* its *estimated position* ("35 % open") and, if needed, the *Not paired* label;
+* its *estimated position* ("Closed", "Open", or "35 % open" in between) and, if needed, the *Not paired* label;
 * three buttons: *˄* open, *■* stop, *˅* close.
 
 While the device moves, the drawing and the position update by themselves.

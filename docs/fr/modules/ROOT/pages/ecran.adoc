@@ -8,7 +8,7 @@ Si la carte a un écran OLED, il montre l'état de la passerelle, sans télépho
 Toujours visible, de gauche à droite :
 
 * le logo {project-name} ;
-* la *batterie* (LilyGo T3 et T3S3 seulement, quand une batterie est branchée) : remplie selon son niveau, avec un éclair quand la carte pense qu'elle se charge ;
+* la *batterie* (LilyGo T3 et T3S3 seulement, quand une batterie est branchée) : remplie selon son niveau, avec un éclair quand la carte pense qu'elle est branchée (USB) ;
 * la liaison *MQTT* : une chaîne fermée quand Home Assistant est connecté, une chaîne cassée sinon ;
 * les barres du *Wi-Fi*.
 
@@ -23,10 +23,10 @@ Les pages changent toutes les *5 secondes*, dans cet ordre :
 | Page | Contenu
 
 | Blinds (volets)
-| Chaque volet avec sa position estimée : `100% open` (ouvert), `0% closed` (fermé), ou une flèche pendant qu'il bouge (↑ ouverture, ↓ fermeture). Au-delà de 4 volets, la liste prend plusieurs pages.
+| Chaque volet avec sa position estimée : `closed` (fermé), `open` (ouvert), ou son ouverture (`45% open` = ouvert à 45 %, comme dans Home Assistant), avec une flèche pendant qu'il bouge (↑ ouverture, ↓ fermeture). Au-delà de 4 volets, la liste prend plusieurs pages.
 
 | Status (état)
-| Signal Wi-Fi (dBm et %), connexion MQTT, niveau et tension de la batterie, et si elle se charge.
+| Signal Wi-Fi (dBm et %), connexion MQTT, niveau et tension de la batterie, et si la carte est branchée (`Plugged in`).
 
 | Radio signal
 | Chaque télécommande ou appareil entendu par radio, avec le niveau de sa dernière trame (en dBm) et depuis quand (`12s`, `5m`, `3h`, `2d`).
@@ -59,11 +59,18 @@ Le niveau est mesuré au début de chaque trame, en dBm (toujours négatif) :
 
 Un volet piloté en 1W ne répond jamais : seules les télécommandes et les appareils 2W ont un niveau de signal.
 
-== Batterie et charge
+== Batterie et alimentation
 
 Les LilyGo T3 et T3S3 mesurent la tension de la batterie (broche dans xref:brochage.adoc[]) et la transforment en niveau (4,2 V = 100 %, 3,3 V = 0 %).
-Leur puce de charge n'est pas reliée au processeur : *« en charge » est une estimation*.
-La carte se dit en charge quand la tension reste au-dessus de 4,15 V (USB branché, batterie pleine ou presque) ou monte pendant les 2 dernières minutes.
+Leur puce de charge n'est pas reliée au processeur : *« branchée » est une estimation*, faite à partir de la tension.
+
+* Au démarrage, la carte se considère branchée.
+* La tension monte, ou dépasse 4,15 V : elle est branchée (la batterie se charge).
+* La tension baisse d'au moins 20 mV : elle est sur batterie. Au-dessus de 4,05 V, une baisse ne compte pas : une batterie pleine laissée sur USB redescend d'elle-même vers 4,1 V.
+* La tension reste stable : rien ne change (une batterie pleine sur USB ne bouge plus).
+* La tension reste sous 3,7 V sans remonter pendant 10 minutes : elle est sur batterie.
+
+Débranchée avec une batterie bien chargée, la carte peut donc mettre un moment (jusqu'à ce que la tension passe sous 4,05 V) avant de passer en économie d'énergie.
 La Heltec V2 ne mesure pas sa batterie : la page affiche « not measured ».
 
 == Éviter le marquage

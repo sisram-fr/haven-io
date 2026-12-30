@@ -27,7 +27,7 @@ En haut à droite :
 Chaque équipement (volet, fenêtre, store, store banne…) a sa carte, avec :
 
 * un petit *dessin* : la partie rayée montre la part fermée ;
-* sa *position estimée* (« 35 % ouvert ») et, si besoin, l'étiquette *Non associé* ;
+* sa *position estimée* (« Fermé », « Ouvert », ou « 35 % ouvert » entre les deux) et, si besoin, l'étiquette *Non associé* ;
 * trois boutons : *˄* ouvrir, *■* arrêter, *˅* fermer.
 
 Pendant que l'équipement bouge, le dessin et la position se mettent à jour tout seuls.
