@@ -78,7 +78,7 @@ describe("live link", () => {
     const before = FakeSocket.all.length;
     FakeSocket.last().close();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(FakeSocket.all.length).toBe(before + 1);
+    expect(FakeSocket.all).toHaveLength(before + 1);
   });
 
   it("tries again at once when the tab comes back", async () => {
@@ -87,7 +87,7 @@ describe("live link", () => {
     FakeSocket.last().close();
     const before = FakeSocket.all.length;
     document.dispatchEvent(new Event("visibilitychange"));
-    expect(FakeSocket.all.length).toBe(before + 1);
+    expect(FakeSocket.all).toHaveLength(before + 1);
   });
 });
 

@@ -36,7 +36,7 @@ export function installFakeBoard(overrides = {}) {
   const calls = {};
   const posts = [];
   globalThis.fetch = vi.fn(async (url, options = {}) => {
-    const path = new URL(url, "http://board").pathname;
+    const path = new URL(url, location.origin).pathname;
     const method = (options.method || "GET").toUpperCase();
     let body = {};
     if (typeof options.body === "string") body = JSON.parse(options.body);
