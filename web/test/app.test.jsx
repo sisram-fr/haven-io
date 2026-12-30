@@ -132,6 +132,43 @@ describe("settings", () => {
       .toEqual(["next", "hold", "previous", "loop"]));
   });
 
+  it("Integration: screen switch saved at once", async () => {
+    await start(undefined, "#settings");
+    fireEvent.click(await screen.findByLabelText("Turn on the board's screen"));
+    await waitFor(() => expect(board.posts.find((p) => p.path === "/api/display").body).toEqual({ enabled: false }));
+  });
+
+  it("Integration: syslog saved with a number port, then a test message", async () => {
+    await start(undefined, "#settings");
+    await screen.findByText("Remote log (syslog)");
+    fireEvent.input(screen.getAllByLabelText("Server").at(-1), { target: { value: "192.168.1.20" } });
+    fireEvent.input(screen.getAllByLabelText("Port").at(-1), { target: { value: "1514" } });
+    fireEvent.click(screen.getAllByText("Save").at(-1));
+    await waitFor(() => expect(board.posts.find((p) => p.path === "/api/syslog").body)
+      .toEqual({ enabled: false, server: "192.168.1.20", port: 1514, tag: "haven-io" }));
+    fireEvent.click(screen.getByText("Send a test"));
+    expect(await screen.findByText("Test message sent: check your syslog server.")).toBeTruthy();
+  });
+
+  it("Network: signal bars in 4 steps", async () => {
+    const networks = [-50, -60, -70, -90].map((rssi, i) => ({ ssid: "Net" + i, rssi, secure: true }));
+    await start({ "/api/wifi-scan": [{ scanning: false, networks }] }, "#settings");
+    await openTab("Network");
+    fireEvent.click(await screen.findByLabelText("Search networks"));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("Net3", {}, { timeout: 3000 });
+    const lit = (rssi) => within(dialog).getByLabelText(rssi + " dBm").querySelectorAll(".bg-brand").length;
+    expect([-50, -60, -70, -90].map(lit)).toEqual([4, 3, 2, 1]);
+  });
+
+  it("Network: scan refused, the error is shown", async () => {
+    await start({ "/api/wifi-scan": [new Error("Scan refused")] }, "#settings");
+    await openTab("Network");
+    fireEvent.click(await screen.findByLabelText("Search networks"));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/Scan refused/, {}, { timeout: 3000 })).toBeTruthy();
+  });
+
   it("System: memory line, firmware field hidden without Wi-Fi update", async () => {
     await start(undefined, "#settings");
     await openTab("System");
