@@ -95,13 +95,12 @@ function Shell() {
   const navItem = (name, mobile) => {
     const Icon = PAGES[name][1];
     const active = page === name;
+    const mobileClass = "flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-bold "
+      + (active ? "text-brand dark:text-sky-accent" : "text-slate-500");
+    const desktopClass = "flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition "
+      + (active ? "bg-sky-500/10 text-brand dark:text-sky-accent" : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-sky-accent");
     return (
-      <a key={name} href={"#" + name} aria-current={active ? "page" : undefined}
-        class={mobile
-          ? "flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-bold " + (active ? "text-brand dark:text-sky-accent" : "text-slate-500")
-          : "flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition " + (active
-            ? "bg-sky-500/10 text-brand dark:text-sky-accent"
-            : "text-slate-600 hover:text-brand dark:text-slate-300 dark:hover:text-sky-accent")}>
+      <a key={name} href={"#" + name} aria-current={active ? "page" : undefined} class={mobile ? mobileClass : desktopClass}>
         <Icon size={mobile ? 22 : 17} />
         {t("nav." + name)}
       </a>

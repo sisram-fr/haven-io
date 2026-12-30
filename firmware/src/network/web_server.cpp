@@ -14,6 +14,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): free memory in /api/info (heapFree, heapMinFree, heapLargestBlock).
 // Modified by sqidram (2026) for Haven-io (audit): Wi-Fi scan in the background, web password under a lock, one backup upload at a time.
 // Modified by sqidram (2026) for Haven-io: /api/network sends back the saved DHCP, fixed address and time server.
+// Modified by sqidram (2026) for Haven-io: screen page control (/api/display/page: previous, next, hold, loop).
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -862,9 +863,39 @@ static bool jsonToBool(JsonVariant variant, bool &value) {
 }
 
 #if defined(SSD1306_DISPLAY)
+// haven-io: the page shown on the screen, controlled from the web interface.
+static void addDisplayPage(JsonObject &root) {
+  const DisplayPageState state = getDisplayPage();
+  JsonObject page = root["page"].to<JsonObject>();
+  page["index"] = state.index;
+  page["count"] = state.count;
+  page["held"] = state.held;
+  page["title"] = state.title;
+}
+
 void handleApiDisplayGet(AsyncWebServerRequest *request, JsonObject &root) {
   const bool enabled = isDisplayEnabled();
   root["enabled"] = enabled;
+  addDisplayPage(root);
+}
+
+// haven-io: previous or next page, hold the screen on a page, loop again.
+static void handleApiDisplayPage(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  const String action = doc["action"] | "";
+  DisplayPageAction pageAction;
+  if (action == "previous") pageAction = DisplayPageAction::Previous;
+  else if (action == "next") pageAction = DisplayPageAction::Next;
+  else if (action == "hold") pageAction = DisplayPageAction::Hold;
+  else if (action == "loop") pageAction = DisplayPageAction::Loop;
+  else {
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"Invalid action: previous, next, hold or loop\"}");
+    return;
+  }
+  displayPageAction(pageAction);
+  root["success"] = true;
+  root["enabled"] = isDisplayEnabled();
+  addDisplayPage(root);
 }
 
 // haven-io: power saving on battery, and the battery state shown next to the setting.
@@ -906,6 +937,7 @@ void handleApiDisplaySet(AsyncWebServerRequest *request, JsonObject &doc, JsonOb
   root["success"] = true;
   root["message"] = "Display configuration updated";
   root["enabled"] = isDisplayEnabled();
+  addDisplayPage(root);
 }
 #endif
 
@@ -1449,6 +1481,8 @@ void setupWebServer() {
   server.on("/api/network", HTTP_POST, jsonPost(handleApiNetworkSet));
   server.on("/api/fallback", HTTP_POST, jsonPost(handleApiFallbackSet));
 #if defined(SSD1306_DISPLAY)
+  // Before "/api/display": that route would also take "/api/display/page".
+  server.on("/api/display/page", HTTP_POST, jsonPost(handleApiDisplayPage));
   server.on("/api/display", HTTP_POST, jsonPost(handleApiDisplaySet));
   server.on("/api/power", HTTP_POST, jsonPost(handleApiPowerSet));
 #endif

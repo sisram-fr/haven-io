@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!badges']   # badges: only the README badge, no code
     tags-ignore: ['v*']
   pull_request:
   workflow_dispatch:
@@ -88,6 +88,8 @@ jobs:
   sonarqube:
     name: SonarQube
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # quality gate badge pushed to the "badges" branch (develop only)
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
@@ -168,6 +170,13 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: bash .github/scripts/sonar_summary.sh
+      # Badge shown in the READMEs: SonarQube is not reachable from GitHub (Cloudflare Access)
+      - name: Quality gate badge
+        if: env.SONAR_TOKEN != '' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        env:
+          BRANCH: develop
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/sonar_badge.sh
 
   docs:
     name: Documentation (Antora)

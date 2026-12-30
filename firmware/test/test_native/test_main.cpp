@@ -3,7 +3,8 @@
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate,
 // MQTT topic parsing, firmware version comparison, battery level and power source, radio send time, guest page rules,
-// power saving decisions, Wi-Fi scan steps, one backup upload at a time, plugged in or on battery.
+// power saving decisions, Wi-Fi scan steps, one backup upload at a time, plugged in or on battery,
+// screen page control.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
@@ -12,6 +13,7 @@
 // Modified by sqidram (2026) for Haven-io: guest page tests (device list, home network, allowed URLs).
 // Modified by sqidram (2026) for Haven-io: power saving, Wi-Fi scan and backup upload tests.
 // Modified by sqidram (2026) for Haven-io: power source (USB or battery) estimate tests.
+// Modified by sqidram (2026) for Haven-io: screen page control tests.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -26,6 +28,7 @@
 #include "../../src/network/backup_upload_guard.cpp"
 #include "../../src/core/power_save_logic.cpp"
 #include "../../src/core/power_source.cpp"
+#include "../../src/display/page_picker.cpp"
 #include "../../src/core/firmware_version.h"
 #include "../../src/core/battery.h"
 #include "../../src/radio/tx_airtime.h"
@@ -400,6 +403,45 @@ void test_power_source_low_battery() {
     TEST_ASSERT_TRUE(feedMinutes(source, 3690, 5));     // charging: rises
 }
 
+void test_page_picker_loops() {
+    PagePicker picker(5);  // one page every 5 s
+    TEST_ASSERT_EQUAL_INT(0, picker.current(0, 3));
+    TEST_ASSERT_EQUAL_INT(1, picker.current(5, 3));
+    TEST_ASSERT_EQUAL_INT(2, picker.current(14, 3));
+    TEST_ASSERT_EQUAL_INT(0, picker.current(15, 3));   // back to the first page
+    TEST_ASSERT_EQUAL_INT(1, picker.current(15, 2));   // fewer pages: wraps around
+    TEST_ASSERT_EQUAL_INT(0, picker.current(15, 0));   // nothing drawn yet
+}
+
+void test_page_picker_previous_next() {
+    PagePicker picker(5);
+    picker.next(7);                                   // page 1 shown at 7 s: page 2
+    TEST_ASSERT_EQUAL_INT(2, picker.current(7, 4));
+    TEST_ASSERT_EQUAL_INT(2, picker.current(11, 4));  // stays a full period
+    TEST_ASSERT_EQUAL_INT(3, picker.current(12, 4));  // then the loop goes on
+    picker.previous(12);
+    TEST_ASSERT_EQUAL_INT(2, picker.current(12, 4));
+    PagePicker first(5);
+    first.previous(0);                                // before the first page: the last one
+    TEST_ASSERT_EQUAL_INT(3, first.current(0, 4));
+}
+
+void test_page_picker_hold_and_loop() {
+    PagePicker picker(5);
+    picker.hold(6);                                   // page 1 shown: held
+    TEST_ASSERT_TRUE(picker.held());
+    TEST_ASSERT_EQUAL_INT(1, picker.current(60, 4));  // still page 1 much later
+    picker.next(60);
+    TEST_ASSERT_EQUAL_INT(2, picker.current(100, 4)); // held on the new page
+    picker.previous(100);
+    picker.previous(100);
+    TEST_ASSERT_EQUAL_INT(0, picker.current(100, 4));
+    picker.loop(100);                                 // loops again from page 0
+    TEST_ASSERT_FALSE(picker.held());
+    TEST_ASSERT_EQUAL_INT(0, picker.current(104, 4));
+    TEST_ASSERT_EQUAL_INT(1, picker.current(105, 4));
+}
+
 void test_dev_version_detected() {
     TEST_ASSERT_TRUE(isDevVersion("0.1.0-dev"));
     TEST_ASSERT_FALSE(isDevVersion("0.1.0"));
@@ -484,6 +526,9 @@ int main(int, char **) {
     RUN_TEST(test_power_source_unplugged);
     RUN_TEST(test_power_source_unplugged_when_full);
     RUN_TEST(test_power_source_low_battery);
+    RUN_TEST(test_page_picker_loops);
+    RUN_TEST(test_page_picker_previous_next);
+    RUN_TEST(test_page_picker_hold_and_loop);
     RUN_TEST(test_dev_version_detected);
     RUN_TEST(test_newer_version);
     RUN_TEST(test_frame_airtime);

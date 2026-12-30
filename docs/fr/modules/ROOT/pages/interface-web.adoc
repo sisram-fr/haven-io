@@ -84,7 +84,7 @@ Les réglages sont rangés en quatre onglets.
 
 | MQTT (Home Assistant) | Connexion à votre serveur MQTT. Voir xref:home-assistant.adoc[]. Le mot de passe enregistré n'est jamais affiché : laissez le champ vide pour le garder, ou utilisez *Retirer le mot de passe*. Un utilisateur vide le retire.
 | Batterie | Seulement les cartes avec batterie (LilyGo). Indique si la carte fonctionne sur sa batterie, et son niveau. *Économiser la batterie quand la carte est débranchée* (activé par défaut) : sur batterie, l'écran s'éteint après 30 s, le Wi-Fi passe en veille plus profonde (réponses jusqu'à 0,3 s plus lentes) et émet moins fort. Tout redevient normal dès que la carte est rebranchée ; le processeur et la radio 868 MHz ne changent pas, donc les ordres aux volets gardent leur portée. La carte reconnaît la batterie à sa tension : la bascule peut prendre quelques minutes après le débranchement.
-| Écran OLED | Allume ou éteint l'écran de la carte. Le changement est enregistré tout de suite.
+| Écran OLED | Allume ou éteint l'écran de la carte. Le changement est enregistré tout de suite. En dessous, la page affichée sur l'écran (« Page 2/5 · Status ») et quatre boutons : *page précédente*, *page suivante*, *figer sur cette page* (les pages ne changent plus) et *relancer le défilement*. Précédente et suivante marchent dans les deux modes : figé, l'écran reste sur la page choisie ; en défilement, la boucle reprend depuis elle. Ces choix ne sont pas enregistrés : après un redémarrage, les pages défilent de nouveau.
 | Journal à distance (syslog) | Envoie les événements de la carte vers un serveur syslog, pour le diagnostic. Voir xref:depannage.adoc#syslog[Syslog].
 |===
 

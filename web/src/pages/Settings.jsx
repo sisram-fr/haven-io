@@ -1,6 +1,6 @@
 // haven-io: "Settings" screen: Integration (MQTT, screen, syslog), Network (Wi-Fi, address, fallback), System, Guests.
-import { useEffect, useState } from "preact/hooks";
-import { BatteryMedium, Cpu, DoorOpen, Download, ExternalLink, FileJson, HardDriveDownload, LifeBuoy, Monitor, Network, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
+import { useCallback, useEffect, useState } from "preact/hooks";
+import { BatteryMedium, ChevronLeft, ChevronRight, Cpu, DoorOpen, Download, ExternalLink, FileJson, HardDriveDownload, LifeBuoy, Monitor, Network, Pause, Play, Power, RefreshCw, Search, Send, Server, ShieldCheck, Upload, Wifi, Lock } from "lucide-preact";
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
 import { formatUptime, useApp } from "../store.jsx";
@@ -13,7 +13,8 @@ function useConfig(url, read) {
   useEffect(() => {
     api.get(url).then((d) => setValue(read(d || {}))).catch((e) => { setError(e); setValue(read({})); });
   }, []);
-  return [value, (patch) => setValue((v) => ({ ...v, ...patch })), error];
+  const patch = useCallback((changes) => setValue((v) => ({ ...v, ...changes })), []);  // same function at each display
+  return [value, patch, error];
 }
 
 function Loading() {
@@ -62,6 +63,13 @@ function MqttCard() {
 }
 
 // Power saving on battery; hidden on boards that do not measure a battery (Heltec V2).
+// The battery line: no battery, on battery (level and voltage) or plugged in.
+function batteryState(t, c) {
+  if (!c.batteryPresent) return t("power.noBattery");
+  if (c.onBattery) return t("power.onBattery", { percent: c.percent, volts: (c.millivolts / 1000).toFixed(2) });
+  return t("power.onUsb", { percent: c.percent });
+}
+
 function BatteryCard() {
   const { t } = useI18n();
   const { act } = useApp();
@@ -75,9 +83,7 @@ function BatteryCard() {
     set({ enabled: r ? r.enabled !== false : !enabled });
   };
   if (c && !c.available) return null;
-  const state = !c ? "" : !c.batteryPresent ? t("power.noBattery")
-    : c.onBattery ? t("power.onBattery", { percent: c.percent, volts: (c.millivolts / 1000).toFixed(2) })
-    : t("power.onUsb", { percent: c.percent });
+  const state = c ? batteryState(t, c) : "";
   return (
     <Card title={t("power.title")} icon={BatteryMedium}>
       {!c ? <Loading /> : (
@@ -91,25 +97,64 @@ function BatteryCard() {
   );
 }
 
+const DISPLAY_REFRESH_MS = 5000;  // the screen changes page every 5 s
+
 function DisplayCard() {
   const { t } = useI18n();
   const { act } = useApp();
   const [busy, setBusy] = useState(false);
-  const [c, set] = useConfig("/api/display", (d) => ({ enabled: d.enabled !== false }));
+  const [c, set] = useConfig("/api/display", (d) => ({ enabled: d.enabled !== false, page: d.page }));
   // Change saved right away.
   const change = async (enabled) => {
     set({ enabled });
     setBusy(true);
     const r = await act(() => api.post("/api/display", { enabled }));
     setBusy(false);
-    set({ enabled: r ? r.enabled !== false : !enabled });
+    set({ enabled: r ? r.enabled !== false : !enabled, page: r ? r.page : undefined });
   };
+  // Page control: previous, next, hold on a page, loop again.
+  const pageAction = async (action) => {
+    setBusy(true);
+    const r = await act(() => api.post("/api/display/page", { action }));
+    setBusy(false);
+    if (r) set({ page: r.page });
+  };
+  // While looping, the page shown changes: read it again (not when the tab is hidden).
+  const looping = !!(c && c.enabled && c.page && !c.page.held);
+  useEffect(() => {
+    if (!looping) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) api.get("/api/display").then((d) => set({ page: d && d.page })).catch(() => {});
+    }, DISPLAY_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [looping, set]);
+  const page = c && c.page;
+  const shown = page && page.count > 0;
+  const control = (action, Icon, label, disabled) => (
+    <button type="button" class="icon-btn" title={label} aria-label={label} disabled={busy || disabled} onClick={() => pageAction(action)}>
+      <Icon size={17} />
+    </button>
+  );
   return (
     <Card title={t("display.title")} icon={Monitor}>
       {!c ? <Loading /> : (
         <>
           <Toggle label={t("display.enable")} checked={c.enabled} disabled={busy} onChange={change} />
           <p class="text-xs text-slate-500 dark:text-slate-400">{c.enabled ? t("display.on") : t("display.off")}</p>
+          {c.enabled && shown && (
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-medium" role="status">
+                {t("display.page", { index: page.index + 1, count: page.count, title: page.title })}
+                {page.held ? " · " + t("display.held") : ""}
+              </span>
+              <span class="flex items-center gap-1">
+                {control("previous", ChevronLeft, t("display.previous"))}
+                {control("next", ChevronRight, t("display.next"))}
+                {control("hold", Pause, t("display.hold"), page.held)}
+                {control("loop", Play, t("display.loop"), !page.held)}
+              </span>
+            </div>
+          )}
         </>
       )}
     </Card>
@@ -119,13 +164,13 @@ function DisplayCard() {
 function SyslogCard() {
   const { t } = useI18n();
   const { act } = useApp();
-  const [busy, setBusy] = useState(null);
+  const [busy, setBusy] = useState("");  // the action running ("save"…), "" when none
   const [c, set] = useConfig("/api/syslog", (d) => ({ enabled: d.enabled !== false, server: d.server || "", port: d.port || "", tag: d.tag || "" }));
   const save = async () => {
     setBusy("save");
-    const r = await act(() => api.post("/api/syslog", { ...c, port: parseInt(c.port, 10) || 514 }), t("common.saved"));
+    const r = await act(() => api.post("/api/syslog", { ...c, port: Number.parseInt(c.port, 10) || 514 }), t("common.saved"));
     if (r) set({ enabled: r.enabled !== false, server: r.server ?? c.server, port: r.port ?? c.port, tag: r.tag ?? c.tag });
-    setBusy(null);
+    setBusy("");
   };
   const test = async () => {
     setBusy("test");
@@ -133,7 +178,7 @@ function SyslogCard() {
       if (x.success === false) throw new Error(x.message || "test");
       return { message: t("syslog.testSent") };
     }));
-    setBusy(null);
+    setBusy("");
     return r;
   };
   return (
@@ -165,8 +210,16 @@ export function cleanNetworks(result) {
   return [...best.values()].sort((a, b) => b.rssi - a.rssi);
 }
 
+// Wi-Fi signal in 4 steps (dBm).
+function signalLevel(rssi) {
+  if (rssi >= -55) return 4;
+  if (rssi >= -67) return 3;
+  if (rssi >= -78) return 2;
+  return 1;
+}
+
 export function SignalBars({ rssi }) {
-  const level = rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
+  const level = signalLevel(rssi);
   return (
     <span class="flex h-4 items-end gap-0.5" aria-label={rssi + " dBm"}>
       {[1, 2, 3, 4].map((i) => (
@@ -206,11 +259,9 @@ function ScanModal({ onPick }) {
   }, []);
   return (
     <Modal title={t("wifi.networks")} onClose={closeModal}>
-      {!networks ? (
-        <div class="flex items-center justify-center gap-3 py-8 text-sm text-slate-500"><Spinner size={20} />{t("wifi.scanning")}</div>
-      ) : networks.length === 0 ? (
-        <Notice tone={error ? "error" : "warn"}>{error || t("wifi.noNetworks")}</Notice>
-      ) : (
+      {!networks && <div class="flex items-center justify-center gap-3 py-8 text-sm text-slate-500"><Spinner size={20} />{t("wifi.scanning")}</div>}
+      {networks && networks.length === 0 && <Notice tone={error ? "error" : "warn"}>{error || t("wifi.noNetworks")}</Notice>}
+      {networks && networks.length > 0 && (
         <div class="mt-3"><NetworkList networks={networks} onPick={(ssid) => { onPick(ssid); closeModal(); }} /></div>
       )}
     </Modal>

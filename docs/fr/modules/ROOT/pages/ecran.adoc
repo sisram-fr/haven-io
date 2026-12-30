@@ -16,7 +16,7 @@ La ligne du bas alterne l'adresse de la carte (`{mdns-host}`) et son adresse IP,
 
 == Les pages
 
-Les pages changent toutes les *5 secondes*, dans cet ordre :
+Les pages changent toutes les *5 secondes* (l'interface web peut aussi passer à la page précédente ou suivante, ou figer l'écran sur une page : xref:interface-web.adoc[]), dans cet ordre :
 
 [cols="1,3",options="header"]
 |===

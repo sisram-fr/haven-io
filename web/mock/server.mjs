@@ -24,6 +24,14 @@ const guest = { enabled: true, devices: ["d4e5f6"] };
 // Battery: on battery, power saving on (LilyGo board).
 const power = { available: true, enabled: true, active: true, batteryPresent: true, onBattery: true, percent: 76, millivolts: 3920, low: false };
 let wifiScanCalls = 0;  // the Wi-Fi scan answers "scanning" every other call
+// Screen pages (like the board: one every 5 s, unless held).
+const SCREEN_PAGES = ["Blinds", "Status", "Board", "Velux chambre", "Volet salon"];
+const screen = { held: false, index: 0, since: Date.now() };
+const screenPosition = () => screen.held ? screen.index : screen.index + Math.floor((Date.now() - screen.since) / 5000);
+const displayPage = () => {
+  const index = ((screenPosition() % SCREEN_PAGES.length) + SCREEN_PAGES.length) % SCREEN_PAGES.length;
+  return { index, count: SCREEN_PAGES.length, held: screen.held, title: SCREEN_PAGES[index] };
+};
 const guestDevices = () => devices.filter((d) => d.paired && guest.devices.includes(d.id))
   .map(({ id, name, position, device_class, area }) => ({ id, name, position, device_class, area }));
 
@@ -43,7 +51,7 @@ const gets = {
     { ssid: "MonWiFi", rssi: -80, secure: true }, { ssid: "Voisin_5G", rssi: -82, secure: true }, { ssid: "FreeWifi", rssi: -88, secure: false },
   ] }),
   "/api/fallback": () => ({ enabled: true, retriesBoot: 3, retriesRunning: 5, timeout: 600 }),
-  "/api/display": () => ({ enabled: true }),
+  "/api/display": () => ({ enabled: true, page: displayPage() }),
   "/api/power": () => ({ ...power, active: power.enabled && power.onBattery }),
   "/api/security": () => ({ user: "admin", passwordSet: false }),
   "/api/syslog": () => ({ enabled: false, server: "", port: 514, tag: "haven-io" }),
@@ -51,24 +59,45 @@ const gets = {
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
 
-function post(url, body) {
-  if (url === "/api/guest") {
+// A blind order (main interface or guest page): the mock moves it at once.
+function moveBlind(body) {
+  const d = devices.find((x) => x.id === body.deviceId);
+  if (d && body.action === "open") d.position = 100;
+  if (d && body.action === "close") d.position = 0;
+  return { success: true, message: `[mock] ${body.action} ${d ? d.name : body.deviceId}` };
+}
+
+// POST answers by route; null: refused (403), like the board.
+const posts = {
+  "/api/guest": (body) => {
     if (typeof body.enabled === "boolean") guest.enabled = body.enabled;
     if (Array.isArray(body.devices)) guest.devices = body.devices.filter((id) => devices.some((d) => d.id === id));
     return { success: true, message: "[mock] guest page saved", ...guest };
-  }
-  if (url === "/api/power") {
+  },
+  "/api/display/page": (body) => {
+    const step = { previous: -1, next: 1, hold: 0, loop: 0 }[body.action];
+    if (step === undefined) return null;
+    screen.index = screenPosition() + step;
+    screen.since = Date.now();
+    if (body.action === "hold") screen.held = true;
+    if (body.action === "loop") screen.held = false;
+    return { success: true, enabled: true, page: displayPage() };
+  },
+  "/api/power": (body) => {
     if (typeof body.enabled === "boolean") power.enabled = body.enabled;
     return { success: true, message: "[mock] power saving saved", enabled: power.enabled };
-  }
-  if (url === "/api/guest/action" && (!guest.enabled || !guest.devices.includes(body.deviceId))) return null;
-  if (url === "/api/action" || url === "/api/guest/action") {
-    const d = devices.find((x) => x.id === body.deviceId);
-    if (d && body.action === "open") d.position = 100;
-    if (d && body.action === "close") d.position = 0;
-    return { success: true, message: `[mock] ${body.action} ${d ? d.name : body.deviceId}` };
-  }
-  return { success: true, message: `[mock] ${url} OK` };
+  },
+  "/api/action": moveBlind,
+  "/api/guest/action": (body) => (guest.enabled && guest.devices.includes(body.deviceId) ? moveBlind(body) : null),
+};
+
+function post(url, body) {
+  return posts[url] ? posts[url](body) : { success: true, message: `[mock] ${url} OK` };
+}
+
+// GET answers by route ({} for the others).
+function get(url) {
+  return gets[url] ? gets[url]() : {};
 }
 
 http.createServer((req, res) => {
@@ -79,7 +108,7 @@ http.createServer((req, res) => {
     req.on("end", () => {
       let body = {};
       try { body = JSON.parse(raw || "{}"); } catch { /* file upload form */ }
-      const data = req.method === "GET" ? (gets[url] ? gets[url]() : {}) : post(url, body);
+      const data = req.method === "GET" ? get(url) : post(url, body);
       console.log(req.method, url, req.method === "GET" ? "" : raw.slice(0, 120));
       // null: refused, like the board for the guest page when it is off.
       res.writeHead(data === null ? 403 : 200, { "Content-Type": "application/json" });

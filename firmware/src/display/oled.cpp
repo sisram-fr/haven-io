@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io: opening and closing times on the blind page.
 // Modified by sqidram (2026) for Haven-io: screen asleep while the board saves its battery (setDisplayAsleep).
 // Modified by sqidram (2026) for Haven-io: unambiguous blind position ("closed", "45% open"), "Plugged in" line.
+// Modified by sqidram (2026) for Haven-io: page control from the web interface (previous, next, hold, loop).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -33,6 +34,7 @@
 #include "devices/heard_devices.h"
 #include "devices/remote_1w.h"
 #include "devices/remote_map.h"
+#include "display/page_picker.h"
 #include "display/text_scroller.h"
 #include "network/wifi_connection.h"
 #include "protocol/iohc_crypto.h"
@@ -43,6 +45,7 @@
 #include <cstring>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <mutex>
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RST);
 DisplayBuffer displayBuffer;
@@ -61,6 +64,10 @@ void displayTask(void *);
 const int MILLIS_BETWEEN_DISPLAY_UPDATE_SLOW = 1000;  // pages: positions and signals change
 const int MILLIS_BETWEEN_DISPLAY_UPDATE_FAST = 100;   // event lines scroll
 const int PAGE_SECONDS = 5;          // each information page stays 5 s
+// Page shown, and its control from the web interface (previous, next, hold, loop).
+std::mutex s_pageMutex;
+PagePicker s_pagePicker(PAGE_SECONDS);
+std::vector<std::string> s_pageTitles;  // titles of the pages last drawn
 const int EVENT_SECONDS = 8;         // a radio event stays on screen 8 s, then the pages come back
 const int CHARS_PER_LINE = SCREEN_WIDTH / 6;  // 5-pixel characters + 1 pixel space: 21
 const int BODY_TOP = 15;             // below the 12-pixel header
@@ -324,6 +331,32 @@ void updateDisplayStatus() {
 
 bool isDisplayEnabled() {
     return displayEnabled;
+}
+
+void displayPageAction(DisplayPageAction action) {
+    const int now = getSecondsSinceStart();
+    {
+        std::lock_guard<std::mutex> lock(s_pageMutex);
+        switch (action) {
+            case DisplayPageAction::Previous: s_pagePicker.previous(now); break;
+            case DisplayPageAction::Next: s_pagePicker.next(now); break;
+            case DisplayPageAction::Hold: s_pagePicker.hold(now); break;
+            case DisplayPageAction::Loop: s_pagePicker.loop(now); break;
+        }
+    }
+    notifyDisplayTask();  // drawn at once
+}
+
+DisplayPageState getDisplayPage() {
+    std::lock_guard<std::mutex> lock(s_pageMutex);
+    DisplayPageState state;
+    state.count = static_cast<int>(s_pageTitles.size());
+    state.held = s_pagePicker.held();
+    if (state.count > 0) {
+        state.index = s_pagePicker.current(getSecondsSinceStart(), state.count);
+        state.title = s_pageTitles[state.index];
+    }
+    return state;
 }
 
 void setDisplayAsleep(bool asleep) {
@@ -592,9 +625,15 @@ void drawScreen() {
     xSemaphoreGive(displayBufferMutex);
 
     const int pageCount = static_cast<int>(pages.size());
-    const int cycle = getSecondsSinceStart() / PAGE_SECONDS;
-    const int page = cycle % pageCount;
-    s_shift = cycle % 3;
+    const int now = getSecondsSinceStart();
+    int page = 0;
+    {
+        std::lock_guard<std::mutex> lock(s_pageMutex);
+        page = s_pagePicker.current(now, pageCount);
+        s_pageTitles.clear();
+        for (const auto &p : pages) s_pageTitles.push_back(p.title);
+    }
+    s_shift = now / PAGE_SECONDS % 3;  // moves the text a little against burn-in
 
     drawHeader(battery);
 
