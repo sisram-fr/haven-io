@@ -60,7 +60,11 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     reportCompressedSize: true,
     rollupOptions: {
-      input: { index: resolve(import.meta.dirname, "index.html"), setup: resolve(import.meta.dirname, "setup.html") },
+      input: {
+        index: resolve(import.meta.dirname, "index.html"),
+        setup: resolve(import.meta.dirname, "setup.html"),
+        guest: resolve(import.meta.dirname, "guest.html"),
+      },
       // Short names: the board limits the length of file paths.
       output: {
         entryFileNames: "a/[hash:8].js",

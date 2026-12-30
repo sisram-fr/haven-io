@@ -21,6 +21,8 @@ Une carte installée avant cette version n'en a pas tant que vous n'en réglez p
   Le navigateur demande alors l'utilisateur `admin` et ce mot de passe (authentification Digest : le mot de passe ne circule jamais en clair).
   Les scripts le donnent avec `--digest -u admin:<mot de passe>`.
   Oublié : tapez `webPass` seul sur la console USB pour le retirer.
+* *Page invité* : `/guest.html`, les fichiers de l'interface (`/a/…`), `/api/guest/devices` et `/api/guest/action` ne demandent pas de mot de passe, mais seulement quand la page invité est active et seulement depuis le réseau de la maison (voir xref:interface-web.adoc#page-invite[la page invité]). `/api/guest/action` ne pilote que les appareils choisis pour la page.
+* *Pas de dossier parent* : une adresse qui contient `..` est refusée (`400`).
 
 == Piloter un volet
 

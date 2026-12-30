@@ -29,7 +29,7 @@ function Setup() {
   const errText = (e) => (e && e.message === "unreachable" ? t("err.unreachable") : (e && e.message) || "?");
   const scan = () => {
     setNetworks(null);
-    api.get("/api/wifi-scan").then((r) => setNetworks(cleanNetworks(r))).catch((e) => { setError(errText(e)); setNetworks([]); });
+    api.scanWifi().then((r) => setNetworks(cleanNetworks(r))).catch((e) => { setError(errText(e)); setNetworks([]); });
   };
 
   useEffect(() => {

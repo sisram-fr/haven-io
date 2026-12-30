@@ -66,6 +66,8 @@ Diagnostic radio de la passerelle :
 * bouton *Scan 2W* : envoie une découverte radio ; les appareils 2W qui répondent apparaissent dans le capteur *Discovered devices* (leur nombre ; l'adresse et la description de chacun sont dans ses attributs) ;
 * capteur *Unknown devices* : les appareils io-homecontrol entendus qui ne sont ni une télécommande liée, ni un appareil 2W connu, chez vous ou chez les voisins (nombre ; adresse, signal, dernier bouton et quand, dans ses attributs). Les trames envoyées par la carte elle-même sont ignorées ;
 * capteur *Radio send time* : la part de la dernière heure pendant laquelle la carte a émis, en %. La bande 868 MHz n'autorise qu'une petite part (1 %, `TX_AIRTIME_LIMIT_PERCENT` dans `user_config.h`) : au-delà, les scans sont refusés. Les ordres aux volets passent toujours.
+Sur les cartes avec batterie (LilyGo), trois entités de plus : *Battery* (niveau en %, avec la tension et l'économie d'énergie en attributs), *Battery Low* (sur batterie et sous 20 %) et *External Power* (désactivé quand la carte fonctionne sur sa batterie : pratique pour être prévenu d'une coupure de courant). Elles apparaissent dès qu'une batterie est branchée.
+
 Ces entités, l'adresse IP, le signal Wi-Fi, la mémoire libre et la version du firmware sont dans la partie *Diagnostic* de l'appareil. Le signal Wi-Fi et la mémoire libre gardent un historique long (courbes).
 
 Si la carte s'éteint, plante ou perd le réseau, toutes ses entités (volets, boutons, capteurs) passent en *indisponible* dans Home Assistant, au lieu d'afficher un état faux : c'est le serveur MQTT qui l'annonce à la place de la carte (message de « dernière volonté » `offline` sur `havenio/status`).
@@ -123,6 +125,7 @@ Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exe
 | `havenio/<id>/travel_time`, `/travel_time_down` | depuis la carte | Temps d'ouverture et de fermeture enregistrés, en secondes
 | `havenio/status` | depuis la carte | `online` (envoyé chaque minute) ou `offline` (si la carte disparaît)
 | `havenio/info/ip`, `info/wifi_rssi`, `info/free_mem` | depuis la carte | Adresse IP, force du Wi-Fi (dBm), mémoire libre (octets)
+| `havenio/info/battery` | depuis la carte (cartes avec batterie) | JSON : `percent`, `voltage`, `low`, `external_power`, `power_saving`
 | `havenio/info/version` | depuis la carte | Version du firmware installée (par exemple `0.1.0`)
 | `havenio/info/version/update` | depuis la carte | JSON de l'entité de mise à jour *Firmware* : `installed_version`, `latest_version`, `release_url`, et `release_summary` quand la vérification a échoué
 | `havenio/remote/<id>/event` | depuis la carte | Bouton d'une télécommande liée : `{"event_type":"close"}` (`open`, `close`, `stop`, `vent`, `force`)

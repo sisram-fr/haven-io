@@ -5,6 +5,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+### Added
+- Spanish and Portuguese (Portugal) for the web interface, the setup page and the guest page, and README in both languages (7 languages in all).
+- Battery (boards with a battery, LilyGo): power saving when unplugged, on by default (*Settings → Integration → Battery*): screen off after 30 s, deeper Wi-Fi sleep and lower Wi-Fi transmit power; back to normal once plugged in. The CPU and the 868 MHz radio are not changed. New `/api/power` route.
+- Home Assistant: *Battery* (%), *Battery Low* (under 20 %, on battery) and *External Power* entities on boards with a battery (`havenio/info/battery`); a low battery is also written to the log.
+- **Guest page** (`/guest.html`): a simple page for your guests with only the devices you choose (open, stop, close), grouped by room. No password, but the board opens it only from the home network (same Wi-Fi subnet; never from the setup network, the fallback access point or the Internet). Set it up in the new *Settings → Guests* tab; the choice is kept after an update. New API routes: `/api/guest`, `/api/guest/devices`, `/api/guest/action`.
+
+### Changed
+- *Settings → System*: the *Board* card shows the free memory (now, lowest since the start, largest block), also in `/api/info` (`heapFree`, `heapMinFree`, `heapLargestBlock`), to watch fragmentation over long uptimes.
+- The live link reconnects after 1, 2, 5 then 10 seconds (instead of every 2 seconds), and at once when you come back to the tab.
+- The web interface uses the whole width of the screen; device cards fill as many columns as fit.
+- *Settings → System*: the *Backup* card is now under *Update*, next to *Interface password*.
+- Device cards: the open / stop / close buttons stay aligned at the bottom of every card, even when a card shows a *Not paired* label.
+- The live link indicator (top right) is green with *Live*, or red with *Offline*, instead of a grey dot without text.
+- *Settings → System*: labels of the *Board* card aligned with their values; on boards without Wi-Fi firmware update (LilyGo), the firmware field is hidden (the filesystem can still be sent); the *Update* and *Backup* notes are blue (information) instead of amber, and the password reminder at the top is not repeated on this tab.
+- *Settings → System*: the credit line of the upstream authors is removed from the *Board* card (the credits stay in the README, `NOTICE.md` and the documentation).
+- The Ko-fi *Support* link moved to the header (top right); the footer of the interface is now a single line, fixed at the bottom of the screen (except on a phone, where the tab bar is), and every *Settings* tab fits on a computer screen without scrolling (password fields side by side, tighter spacing).
+
+### Fixed
+- *Settings → Network* showed DHCP on and the default time server even when a fixed address or another server was saved: saving the tab again switched the board back to DHCP. The saved settings are now sent back.
+- Truncated 2W radio frames (pairing, key transfer, challenge, name, status) are ignored with a warning instead of being handled with empty data.
+- The Wi-Fi scan (*Settings → Network* and the setup page) runs in the background: before, it blocked the web server, the WebSocket and MQTT for up to 5 seconds and could restart the board (watchdog). `/api/wifi-scan` answers `scanning: true` until the list is ready.
+- The web password is read and changed under a lock: changing it with `webPass` on the USB console during a web request could crash the board.
+- Backup restore: one upload at a time (a second one gets `409`), and a request can only restore the file it sent itself. Before, two uploads at once (two tabs) shared the same temporary file.
+
+### Security
+- Any web address containing `..` is refused, also on the setup network: such a path could have read a file of the board, such as the device keys.
+
 ### Documentation
 - Hardware page: new "Where to buy" section (shop links and USB port of each supported board), and more boards listed as not working (SX1262: Heltec V4, Heltec Wireless Tracker, LilyGo T3S3 SX1262 variant).
 
@@ -67,5 +96,6 @@ See the [installation guide](https://sisram-fr.github.io/haven-io/haven-io/en/in
 - `CONTRIBUTING.md`, issue forms and a pull request checklist; `develop` accepts changes through pull requests once the CI passes.
 - `NOTICE.md` (credits and changes) and `THIRD-PARTY-LICENSES.md` are attached to each release.
 
-[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...develop
+[Unreleased]: https://github.com/sisram-fr/haven-io/compare/v0.2.0-rc.1...develop
+[0.2.0]: https://github.com/sisram-fr/haven-io/compare/v0.1.0...v0.2.0-rc.1
 [0.1.0]: https://github.com/sisram-fr/haven-io/releases/tag/v0.1.0

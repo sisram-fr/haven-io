@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names gathered here (DEVICE_HOSTNAME, SETUP_AP_SSID, GATEWAY_NAME, MDNS_URL, MQTT_BASE_TOPIC, MQTT_ID_PREFIX).
 // Modified by sqidram (2026) for Haven-io (audit): unused admin/admin credentials replaced by WEB_USERNAME (optional web password).
+// Modified by sqidram (2026) for Haven-io: default time server (DEFAULT_SNTP_SERVER), low battery level (LOW_BATTERY_PERCENT).
 // Modified by sqidram (2026) for Haven-io (audit): MQTT settings only accessed through network/mqtt.cpp.
 // Modified by sqidram (2026) for Haven-io: default Home Assistant type of a blind (DEFAULT_COVER_CLASS), radio send time limit (TX_AIRTIME_LIMIT_PERCENT).
 // Modified by sqidram (2026) for Haven-io (audit): MDNS_URL removed (the address follows the saved name).
@@ -68,6 +69,10 @@ inline std::string github_release_repo = "haven-io";
 #define SYSLOG                       // Comment out to disable remote syslog
 // Board time zone (POSIX format). Default: Paris time, with daylight saving.
 #define TIME_ZONE "CET-1CEST,M3.5.0,M10.5.0/3"
+// Time server used when none is set in the network settings.
+#define DEFAULT_SNTP_SERVER "pool.ntp.org"
+// Battery level (%) below which Home Assistant gets "battery low" (boards with a battery).
+#define LOW_BATTERY_PERCENT 20
 #define SYSLOG_SECRET ""  // Optional shared token prepended to each message (set it if your server requires one)
 inline bool syslog_enabled = false;    // Allow runtime control of syslog forwarding
 inline std::string syslog_server = ""; // Syslog server — empty = no forwarding until set in the web interface

@@ -1,6 +1,6 @@
 # Haven-io
 
-[English](README.md) · [Français](README.fr.md) · **Deutsch** · [Nederlands](README.nl.md) · [Italiano](README.it.md)
+[English](README.md) · [Français](README.fr.md) · **Deutsch** · [Nederlands](README.nl.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md)
 
 Haven-io ist ein Gateway für das Zuhause, auf einem ESP32-Board mit SX1276-Funkmodul. Es steuert Ihre **io-homecontrol**-Geräte
 (Rollläden und Dachfenster von Somfy, Velux…) über eine Weboberfläche und über **Home Assistant**, wo sie von selbst erscheinen (MQTT-Discovery).

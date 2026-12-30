@@ -19,20 +19,32 @@ const remotes = [
   { id: "b4f36c", name: "Bedroom remote", devices: ["a1b2c3", "0a1b2c"] },
 ];
 
+// Guest page: on, with one blind.
+const guest = { enabled: true, devices: ["d4e5f6"] };
+// Battery: on battery, power saving on (LilyGo board).
+const power = { available: true, enabled: true, active: true, batteryPresent: true, onBattery: true, percent: 76, millivolts: 3920, low: false };
+let wifiScanCalls = 0;  // the Wi-Fi scan answers "scanning" every other call
+const guestDevices = () => devices.filter((d) => d.paired && guest.devices.includes(d.id))
+  .map(({ id, name, position, device_class, area }) => ({ id, name, position, device_class, area }));
+
 const gets = {
+  "/api/guest": () => guest,
+  "/api/guest/devices": () => (guest.enabled ? guestDevices() : null),
   "/api/devices": () => devices,
   "/api/remotes": () => remotes,
-  "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false, webPasswordSet: false }),
+  "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false, webPasswordSet: false, heapFree: 187392, heapMinFree: 151552, heapLargestBlock: 110580 }),
   "/api/lastaddr": () => ({ address: "B60D1A" }),
   "/api/mqtt": () => ({ server: "192.168.1.10", port: 1883, user: "mqtt", passwordSet: true, discovery: "homeassistant" }),
   "/api/wifi": () => ({ ssid: "MonWiFi", currentSsid: "MonWiFi", connected: true, webPasswordSet: false }),
   "/api/network": () => ({ dhcp: true, ip: "192.168.1.50", mask: "255.255.255.0", gateway: "192.168.1.1", dns1: "192.168.1.1", dns2: "", hostname: "haven-io", sntp: "pool.ntp.org" }),
-  "/api/wifi-scan": () => ({ networks: [
+  // Like the board: "scanning" on the first call, then the list.
+  "/api/wifi-scan": () => (wifiScanCalls++ % 2 === 0 ? { scanning: true } : { scanning: false, networks: [
     { ssid: "MonWiFi", rssi: -48, secure: true }, { ssid: "Livebox-1234", rssi: -67, secure: true },
     { ssid: "MonWiFi", rssi: -80, secure: true }, { ssid: "Voisin_5G", rssi: -82, secure: true }, { ssid: "FreeWifi", rssi: -88, secure: false },
   ] }),
   "/api/fallback": () => ({ enabled: true, retriesBoot: 3, retriesRunning: 5, timeout: 600 }),
   "/api/display": () => ({ enabled: true }),
+  "/api/power": () => ({ ...power, active: power.enabled && power.onBattery }),
   "/api/security": () => ({ user: "admin", passwordSet: false }),
   "/api/syslog": () => ({ enabled: false, server: "", port: 514, tag: "haven-io" }),
 };
@@ -40,7 +52,17 @@ const gets = {
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
 
 function post(url, body) {
-  if (url === "/api/action") {
+  if (url === "/api/guest") {
+    if (typeof body.enabled === "boolean") guest.enabled = body.enabled;
+    if (Array.isArray(body.devices)) guest.devices = body.devices.filter((id) => devices.some((d) => d.id === id));
+    return { success: true, message: "[mock] guest page saved", ...guest };
+  }
+  if (url === "/api/power") {
+    if (typeof body.enabled === "boolean") power.enabled = body.enabled;
+    return { success: true, message: "[mock] power saving saved", enabled: power.enabled };
+  }
+  if (url === "/api/guest/action" && (!guest.enabled || !guest.devices.includes(body.deviceId))) return null;
+  if (url === "/api/action" || url === "/api/guest/action") {
     const d = devices.find((x) => x.id === body.deviceId);
     if (d && body.action === "open") d.position = 100;
     if (d && body.action === "close") d.position = 0;
@@ -59,8 +81,9 @@ http.createServer((req, res) => {
       try { body = JSON.parse(raw || "{}"); } catch { /* file upload form */ }
       const data = req.method === "GET" ? (gets[url] ? gets[url]() : {}) : post(url, body);
       console.log(req.method, url, req.method === "GET" ? "" : raw.slice(0, 120));
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(data));
+      // null: refused, like the board for the guest page when it is off.
+      res.writeHead(data === null ? 403 : 200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(data === null ? { success: false, message: "Guest page not available" } : data));
     });
     return;
   }

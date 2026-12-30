@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (portal): home-made Wi-Fi portal instead of WiFiManager.
 // Modified by sqidram (2026) for Haven-io (cleanup): fork names taken from user_config.h, old commented-out code removed.
+// Modified by sqidram (2026) for Haven-io: default time server from user_config.h (DEFAULT_SNTP_SERVER).
 // Modified by sqidram (2026) for Haven-io (audit): minimum WPA2 as named (B3); mDNS uses the saved name, deviceHostname() (B5).
 // Modified by sqidram (2026) for Haven-io (audit, quality): fallback defaults from user_config.h, unused PORTAL_TIMEOUT removed, comments translated.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (no more double serial + web lines).
@@ -118,7 +119,7 @@ static void onMqttAfterWifi() {
 // Before, the SNTP server from the network settings was saved but never used:
 // the clock stayed in 1970 (wrongly dated logs and syslog).
 static void startTimeSync() {
-    static char sntpServer[128] = "pool.ntp.org";   // must stay valid: SNTP keeps this pointer
+    static char sntpServer[128] = DEFAULT_SNTP_SERVER;   // must stay valid: SNTP keeps this pointer
     std::string saved;
     if (nvs_read_string(NVS_KEY_NET_SNTP, saved) && !saved.empty()) {
         strncpy(sntpServer, saved.c_str(), sizeof(sntpServer) - 1);

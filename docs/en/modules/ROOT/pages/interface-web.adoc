@@ -11,10 +11,13 @@ On a computer it is at the top; on a phone it is *at the bottom of the screen*.
 * *Log*: what the board does, live, and the command console;
 * *Settings*: MQTT, Wi-Fi, updates…
 
+The page uses the whole width of the screen: on a large screen, more device cards fit on each row. On a computer screen, each Settings tab fits without scrolling, and the footer (version, sqidram) stays at the bottom of the screen.
+
 At the top right:
 
-* a *green dot* when the live link with the board works (grey otherwise);
-* the *language* choice: English, French, German, Dutch or Italian (by default, the browser language, otherwise English);
+* the *live link* with the board: a green dot and *Live* when it works, a red dot and *Offline* otherwise (positions and log then no longer update by themselves). On a phone, only the dot is shown;
+* the *♡ Support* link to the project's Ko-fi page (only the heart on a small screen);
+* the *language* choice: English, French, German, Dutch, Italian, Spanish or Portuguese (by default, the browser language, otherwise English);
 * the *☀ / ☾* button to switch between light and dark theme. Until you choose, the interface follows your device setting (dark if it gives none); your choice is remembered by the browser.
 
 == The Devices page
@@ -71,7 +74,7 @@ The full list is in xref:commandes.adoc[].
 
 == The Settings page
 
-Settings are grouped in three tabs.
+Settings are grouped in four tabs.
 
 === Integration tab
 
@@ -80,6 +83,7 @@ Settings are grouped in three tabs.
 | Block | Role
 
 | MQTT (Home Assistant) | Connection to your MQTT server. See xref:home-assistant.adoc[]. The saved password is never shown: leave the field empty to keep it, or use *Remove the password*. An empty user removes it.
+| Battery | Boards with a battery (LilyGo) only. Shows whether the board runs on its battery, and its level. *Save the battery when the board is unplugged* (on by default): on battery, the screen turns off after 30 s, the Wi-Fi sleeps deeper (answers up to 0.3 s slower) and transmits with less power. Everything is back to normal once the board is plugged in again; the CPU and the 868 MHz radio are not changed, so orders to the blinds keep their range. The board detects the battery from its voltage: switching can take a few minutes after unplugging.
 | OLED screen | Turns the board's screen on or off. The change is saved right away.
 | Remote log (syslog) | Sends the board's events to a syslog server, for troubleshooting. See xref:depannage.adoc#syslog[Syslog].
 |===
@@ -102,19 +106,47 @@ You will then have to wait for the `{setup-ap}` fallback network, or reinstall t
 
 === System tab
 
-* *Board*: version, build date, uptime ("running for");
+* *Board*: version, build date, uptime ("running for") and free memory (now, lowest since the start, largest block). If the largest block keeps shrinking over the weeks while the free memory stays the same, the memory is fragmented: mention it in a bug report;
 ** *Restart the board*: after confirmation; the page reloads 15 seconds later.
 ** *Clear the interface cache*: use it if the page still shows the old interface after an update.
 ** *API description (OpenAPI)*: opens `/openapi.json`, the description of the board's HTTP API for the version installed (see xref:api-reference.adoc[]).
 * *Update*: send a new firmware or a new filesystem.
-On LilyGo boards, a message reminds you that the firmware cannot be updated over Wi-Fi (not enough space): use USB or the web flasher.
-* *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page.
+On LilyGo boards, the firmware cannot be updated over Wi-Fi (not enough space): its field is hidden and a message reminds you to use USB or the web flasher. The filesystem (web interface) can still be sent over Wi-Fi.
+* *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page (except this tab, where this card already says it).
 * *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`). A restored file is checked first (JSON, 32 KB at most): a wrong file is refused and the current list is kept. On a new board (or after erasing its memory), the command counter of each restored blind is moved a little forward, in case the backup is not the latest: download a new backup after adding blinds. The pairing keys are in `1W.json`: keep it private.
 
 Everything is explained in xref:mises-a-jour.adoc[].
 
 The version and uptime are also shown at the bottom of every page.
 An unexpected restart is therefore visible right away; its reason is written at the start of the log ("Boot reset reason" line).
+
+=== Guests tab
+
+*Guest page*: turn it on, choose its devices and get the link to give to your guests; see <<guest-page>>.
+
+[#guest-page]
+== The guest page
+
+A simple page for your guests, at `http://{mdns-host}/guest.html`: only the devices you choose, with *˄* open, *■* stop and *˅* close.
+No settings, no log, no console. Devices with a room are grouped by room.
+The page follows the language and theme of the guest's browser.
+
+To set it up, in *Settings → Guests*:
+
+. Turn *Guest page on*.
+. Tick the devices of the page (only paired devices are listed).
+. Click *Save*, then give the link to your guests.
+
+The guest page needs *no password*, but the board opens it *only from your home network*:
+
+* the request must arrive on the board's Wi-Fi address, from a device of the same network (same subnet);
+* never from the setup network `{setup-ap}`, from the fallback access point or from the Internet;
+* a guest can only move the chosen devices: every other page and every other route still asks for the interface password.
+
+The choice is kept in the board's settings memory: it stays after a restart and after an update.
+
+IMPORTANT: Set an *interface password* too.
+Without it, a guest on your Wi-Fi can also open the full interface, and the guest page then protects nothing.
 
 == Limits to know
 

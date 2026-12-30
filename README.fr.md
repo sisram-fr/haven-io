@@ -1,6 +1,6 @@
 # Haven-io
 
-[English](README.md) · **Français** · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md)
+[English](README.md) · **Français** · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md)
 
 Haven-io est une passerelle pour la maison, sur une carte ESP32 avec une radio SX1276. Elle pilote vos appareils **io-homecontrol**
 (volets et fenêtres de toit Somfy, Velux…) depuis une interface web et depuis **Home Assistant**, où ils apparaissent tout seuls (découverte MQTT).

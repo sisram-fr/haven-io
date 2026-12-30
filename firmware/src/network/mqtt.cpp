@@ -11,6 +11,7 @@
 // Modified by sqidram (2026) for Haven-io: firmware "update" entity (replaces the latest version sensor and the update binary sensor).
 // Modified by sqidram (2026) for Haven-io: availability on every entity, everything published again when Home Assistant restarts (homeassistant/status), opening and closing times.
 // Modified by sqidram (2026) for Haven-io: radio diagnostics (Scan 2W button, discovered and unknown devices, radio send time), signal of each remote.
+// Modified by sqidram (2026) for Haven-io: battery level, low battery and external power entities (boards with a battery).
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -38,6 +39,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include "core/nvs.h"
+#include "core/battery.h"
+#include "core/power_saver.h"
 #include <atomic>
 #include "network/wifi_connection.h"
 
@@ -55,6 +58,9 @@ static const char RADIO_LOG_TOPIC[] = MQTT_PREFIX "log";  // haven-io
 static const char VERSION_TOPIC[] = MQTT_PREFIX "info/version";
 static const char VERSION_ATTRIBUTES_TOPIC[] = MQTT_PREFIX "info/version/attributes";
 static const char FIRMWARE_UPDATE_TOPIC[] = MQTT_PREFIX "info/version/update";
+#if defined(BATTERY_ADC_PIN)
+static const char BATTERY_TOPIC[] = MQTT_PREFIX "info/battery";  // haven-io: JSON, see publishBattery()
+#endif
 // haven-io: Home Assistant IDs prefixed with MQTT_ID_PREFIX ("havenio_") to avoid any clash.
 static const char GATEWAY_ID[] = MQTT_ID_PREFIX "gateway";
 static const char VERSION_ENTITY_ID[] = MQTT_ID_PREFIX "version";
@@ -76,6 +82,8 @@ static void publishFreeMemDiscovery();
 static void publishIpAddressDiscovery();
 static void publishWifiStrengthDiscovery();
 static void publishVersionDiscovery();
+static void publishBatteryDiscovery();
+static void publishBattery();
 static void onMqttConnect(bool sessionPresent);
 static void onMqttDisconnect(AsyncMqttClientDisconnectReason reason);
 static void onMqttMessage(char *topic, char *payload,
@@ -684,6 +692,7 @@ static void handleMqttConnectImpl() {
     publishRadioLogDiscovery();
     publishVersionDiscovery();
     publishRadioDiagnosticsDiscovery();
+    publishBatteryDiscovery();
     const auto &remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
     for (const auto &r : remotes) {
         std::string id = bytesToHexString(r.node, sizeof(r.node));
@@ -709,6 +718,7 @@ static void handleMqttConnectImpl() {
     publishDiscoveredDevices();
     publishUnknownDevices();
     publishTxAirtime();
+    publishBattery();
 }
 
 // MQTT task only: starts a connection with the active settings.
@@ -807,6 +817,7 @@ static void mqttSchedulerTask(void*) {
                 publishWifiStrength();
                 publishUnknownDevices();
                 publishTxAirtime();
+                publishBattery();
             }
         }
     }
@@ -940,6 +951,57 @@ static void publishWifiStrengthDiscovery() {
     mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "wifi_rssi/config").c_str(),
                        0, true, cfg.c_str(), cfgLen);
 }
+
+// haven-io: battery of the boards that measure it. One JSON state, three entities: level (%),
+// "battery low" (under LOW_BATTERY_PERCENT, on battery only) and "external power" (USB),
+// for example to be warned of a power cut. Nothing is published while no battery is connected.
+#if defined(BATTERY_ADC_PIN)
+static void publishBatteryEntity(const char *component, const char *key, const char *name,
+                                 const char *deviceClass, const char *valueTemplate) {
+    JsonDocument configDoc;
+    configDoc["name"] = name;
+    configDoc["state_topic"] = BATTERY_TOPIC;
+    configDoc["value_template"] = valueTemplate;
+    configDoc["unique_id"] = std::string(MQTT_ID_PREFIX) + key;
+    configDoc["device_class"] = deviceClass;
+    if (strcmp(component, "sensor") == 0) {
+        configDoc["unit_of_measurement"] = "%";
+        configDoc["state_class"] = "measurement";
+        configDoc["json_attributes_topic"] = BATTERY_TOPIC;  // voltage, power saving
+    }
+    configDoc["entity_category"] = "diagnostic";
+    setAvailability(configDoc);
+    configDoc["device"] = createDeviceObject(GATEWAY_ID, GATEWAY_NAME);
+
+    std::string cfg;
+    size_t cfgLen = serializeJson(configDoc, cfg);
+    mqttClient.publish((mqttDiscoveryTopic() + "/" + component + "/" MQTT_ID_PREFIX + key + "/config").c_str(),
+                       0, true, cfg.c_str(), cfgLen);
+}
+
+static void publishBatteryDiscovery() {
+    publishBatteryEntity("sensor", "battery", "Battery", "battery", "{{ value_json.percent }}");
+    publishBatteryEntity("binary_sensor", "battery_low", "Battery Low", "battery",
+                         "{{ 'ON' if value_json.low else 'OFF' }}");
+    publishBatteryEntity("binary_sensor", "external_power", "External Power", "power",
+                         "{{ 'ON' if value_json.external_power else 'OFF' }}");
+}
+
+static void publishBattery() {
+    const BatteryStatus battery = getBatteryStatus();
+    if (!battery.measured || !battery.present) return;
+    JsonDocument doc;
+    doc["percent"] = battery.percent;
+    doc["voltage"] = battery.millivolts / 1000.0;
+    doc["low"] = batteryLow(battery, LOW_BATTERY_PERCENT);
+    doc["external_power"] = !runsOnBattery(battery);
+    doc["power_saving"] = isPowerSaveActive();
+    publishJson(BATTERY_TOPIC, doc);
+}
+#else
+static void publishBatteryDiscovery() {}
+static void publishBattery() {}
+#endif
 
 void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties properties,
                    size_t len, size_t index, size_t total) {

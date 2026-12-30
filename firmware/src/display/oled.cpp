@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
 // Modified by sqidram (2026) for Haven-io: information pages (blinds, status with battery, radio signals, one page per blind and per remote) shown in turn; accents converted for the screen; screensaver replaced by a small shift of the picture.
 // Modified by sqidram (2026) for Haven-io: opening and closing times on the blind page.
+// Modified by sqidram (2026) for Haven-io: screen asleep while the board saves its battery (setDisplayAsleep).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -49,6 +50,8 @@ TaskHandle_t displayTaskHandle = nullptr;
 std::chrono::time_point<std::chrono::system_clock> startTime;
 std::atomic<int64_t> lastEventTime{0};   // esp_timer_get_time() of the last radio event shown
 std::atomic<bool> displayEnabled{true};
+// Power saving on battery (core/power_saver): screen off, the user setting is kept.
+std::atomic<bool> displayAsleep{false};
 // The pages read the blinds and remotes: only once setup() has loaded them from the file system
 // (asking for them earlier would create them before LittleFS is mounted, with empty lists).
 std::atomic<bool> devicesReady{false};
@@ -320,6 +323,10 @@ void updateDisplayStatus() {
 
 bool isDisplayEnabled() {
     return displayEnabled;
+}
+
+void setDisplayAsleep(bool asleep) {
+    if (asleep != displayAsleep.exchange(asleep)) notifyDisplayTask();
 }
 
 void setDisplayEnabled(bool enabled) {
@@ -605,7 +612,7 @@ void displayTask(void *) {
                                                                : MILLIS_BETWEEN_DISPLAY_UPDATE_SLOW);
         ulTaskNotifyTake(pdTRUE, waitTicks);
 
-        if (displayEnabled) {
+        if (displayEnabled && !displayAsleep) {
             if (!taskDisplayOn) {
                 display.ssd1306_command(SSD1306_DISPLAYON);
                 taskDisplayOn = true;

@@ -1,6 +1,6 @@
 # Haven-io
 
-[English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Nederlands** · [Italiano](README.it.md)
+[English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Nederlands** · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md)
 
 Haven-io is een gateway voor thuis, op een ESP32-bord met een SX1276-radio. Het bedient uw **io-homecontrol**-apparaten
 (rolluiken en dakramen van Somfy, Velux…) via een webinterface en via **Home Assistant**, waar ze vanzelf verschijnen (MQTT-discovery).

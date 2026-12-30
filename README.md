@@ -1,6 +1,6 @@
 # Haven-io
 
-**English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md)
+**English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md)
 
 Haven-io is a home gateway built on an ESP32 board with an SX1276 radio. It controls your **io-homecontrol** devices
 (Somfy, Velux… blinds and roof windows) from a web interface and from **Home Assistant**, where they appear on their own (MQTT discovery).

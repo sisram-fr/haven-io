@@ -11,10 +11,13 @@ Sur ordinateur, il est en haut ; sur téléphone, il est *en bas de l'écran*.
 * *Journal* : ce que fait la carte, en direct, et la console de commandes ;
 * *Réglages* : MQTT, Wi-Fi, mises à jour…
 
+La page occupe toute la largeur de l'écran : sur un grand écran, plus de cartes d'appareils tiennent sur chaque ligne. Sur un écran d'ordinateur, chaque onglet des Réglages tient sans défilement, et le pied de page (version, sqidram) reste en bas de l'écran.
+
 En haut à droite :
 
-* un *point vert* quand la liaison en direct avec la carte marche (gris sinon) ;
-* le choix de la *langue* : anglais, français, allemand, néerlandais ou italien (par défaut, la langue du navigateur, sinon l’anglais) ;
+* la *liaison en direct* avec la carte : un point vert et *En direct* quand elle marche, un point rouge et *Hors ligne* sinon (les positions et le journal ne se mettent alors plus à jour tout seuls). Sur un téléphone, seul le point est affiché ;
+* le lien *♡ Soutenir* vers la page Ko-fi du projet (seulement le cœur sur un petit écran) ;
+* le choix de la *langue* : anglais, français, allemand, néerlandais, italien, espagnol ou portugais (par défaut, la langue du navigateur, sinon l’anglais) ;
 * le bouton *☀ / ☾* pour passer en thème clair ou sombre. Tant que vous n'avez pas choisi, l'interface suit le réglage de votre appareil (sombre s'il n'en donne pas) ; votre choix est gardé par le navigateur.
 
 == La page Appareils
@@ -71,7 +74,7 @@ La liste complète est dans xref:commandes.adoc[].
 
 == La page Réglages
 
-Les réglages sont rangés en trois onglets.
+Les réglages sont rangés en quatre onglets.
 
 === Onglet Intégration
 
@@ -80,6 +83,7 @@ Les réglages sont rangés en trois onglets.
 | Bloc | Rôle
 
 | MQTT (Home Assistant) | Connexion à votre serveur MQTT. Voir xref:home-assistant.adoc[]. Le mot de passe enregistré n'est jamais affiché : laissez le champ vide pour le garder, ou utilisez *Retirer le mot de passe*. Un utilisateur vide le retire.
+| Batterie | Seulement les cartes avec batterie (LilyGo). Indique si la carte fonctionne sur sa batterie, et son niveau. *Économiser la batterie quand la carte est débranchée* (activé par défaut) : sur batterie, l'écran s'éteint après 30 s, le Wi-Fi passe en veille plus profonde (réponses jusqu'à 0,3 s plus lentes) et émet moins fort. Tout redevient normal dès que la carte est rebranchée ; le processeur et la radio 868 MHz ne changent pas, donc les ordres aux volets gardent leur portée. La carte reconnaît la batterie à sa tension : la bascule peut prendre quelques minutes après le débranchement.
 | Écran OLED | Allume ou éteint l'écran de la carte. Le changement est enregistré tout de suite.
 | Journal à distance (syslog) | Envoie les événements de la carte vers un serveur syslog, pour le diagnostic. Voir xref:depannage.adoc#syslog[Syslog].
 |===
@@ -102,19 +106,47 @@ Il faudra alors attendre le réseau de secours `{setup-ap}`, ou réinstaller la 
 
 === Onglet Système
 
-* *Carte* : version, date de compilation, durée de fonctionnement (« en marche depuis ») ;
+* *Carte* : version, date de compilation, durée de fonctionnement (« en marche depuis ») et mémoire libre (maintenant, au plus bas depuis le démarrage, plus grand bloc). Si le plus grand bloc diminue au fil des semaines alors que la mémoire libre reste la même, la mémoire se fragmente : signalez-le dans un rapport de bug ;
 ** *Redémarrer la carte* : après confirmation ; la page se recharge 15 secondes plus tard.
 ** *Vider le cache de l'interface* : à utiliser si la page affiche encore l'ancienne interface après une mise à jour.
 ** *Description de l'API (OpenAPI)* : ouvre `/openapi.json`, la description de l'API HTTP de la carte pour la version installée (voir xref:api-reference.adoc[]).
 * *Mise à jour* : envoyer un nouveau firmware ou un nouveau système de fichiers.
-Sur les cartes LilyGo, un message rappelle que le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : passez par l'USB ou le flasheur web.
-* *Mot de passe de l'interface* : choisi à la première installation ; à changer ou retirer ici. Le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire. Tant qu'il n'y en a pas, un rappel s'affiche en haut de chaque page.
+Sur les cartes LilyGo, le firmware ne peut pas être mis à jour par le Wi-Fi (pas assez de place) : son champ est masqué et un message rappelle de passer par l'USB ou le flasheur web. Le système de fichiers (interface web) peut toujours être envoyé par le Wi-Fi.
+* *Mot de passe de l'interface* : choisi à la première installation ; à changer ou retirer ici. Le navigateur demande l'utilisateur `admin` et ce mot de passe ; voir xref:api.adoc#protection[protection de l'API]. Oublié : `webPass` sur la console USB le retire. Tant qu'il n'y en a pas, un rappel s'affiche en haut de chaque page (sauf dans cet onglet, où cet encadré le dit déjà).
 * *Sauvegarde* : télécharger ou restaurer la liste des volets (`1W.json`) et des télécommandes (`RemoteMap.json`). Un fichier restauré est d'abord vérifié (JSON, 32 Ko au plus) : un mauvais fichier est refusé et la liste actuelle est gardée. Sur une carte neuve (ou après effacement de sa mémoire), le compteur d'ordres de chaque volet restauré est un peu avancé, au cas où la sauvegarde ne serait pas la dernière : téléchargez une nouvelle sauvegarde après avoir ajouté des volets. Les clés d'association sont dans `1W.json` : gardez-le pour vous.
 
 Tout est expliqué dans xref:mises-a-jour.adoc[].
 
 La version et la durée de fonctionnement sont aussi rappelées en bas de chaque page.
 Un redémarrage inattendu se voit donc tout de suite ; sa raison est notée au début du journal (ligne « Boot reset reason »).
+
+=== Onglet Invités
+
+*Page invité* : l'activer, choisir ses appareils et obtenir le lien à donner à vos invités ; voir <<page-invite>>.
+
+[#page-invite]
+== La page invité
+
+Une page simple pour vos invités, à l'adresse `http://{mdns-host}/guest.html` : seulement les appareils choisis, avec *˄* ouvrir, *■* stop et *˅* fermer.
+Pas de réglages, pas de journal, pas de console. Les appareils qui ont une pièce sont regroupés par pièce.
+La page suit la langue et le thème du navigateur de l'invité.
+
+Pour la régler, dans *Réglages → Invités* :
+
+. Activez *Page invité active*.
+. Cochez les appareils de la page (seuls les appareils appairés sont listés).
+. Cliquez sur *Enregistrer*, puis donnez le lien à vos invités.
+
+La page invité ne demande *aucun mot de passe*, mais la carte ne l'ouvre *que depuis le réseau de la maison* :
+
+* la demande doit arriver sur l'adresse Wi-Fi de la carte, depuis un appareil du même réseau (même sous-réseau) ;
+* jamais depuis le réseau de configuration `{setup-ap}`, le point d'accès de secours ou Internet ;
+* un invité ne peut piloter que les appareils choisis : toutes les autres pages et routes demandent toujours le mot de passe de l'interface.
+
+Le choix est gardé dans la mémoire des réglages de la carte : il reste après un redémarrage et après une mise à jour.
+
+IMPORTANT: Réglez aussi un *mot de passe d'interface*.
+Sans lui, un invité sur votre Wi-Fi peut aussi ouvrir l'interface complète, et la page invité ne protège alors rien.
 
 == Limites à connaître
 
