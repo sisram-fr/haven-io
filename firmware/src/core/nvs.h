@@ -1,5 +1,6 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit): NVS key of the optional web password.
+// Modified by sqidram (2026) for Haven-io: NVS keys of the guest page and of power saving.
 #ifndef NVS_HELPERS_H
 #define NVS_HELPERS_H
 
@@ -31,6 +32,9 @@ static constexpr char NVS_KEY_FB_BOOT[] = "fb_boot";
 static constexpr char NVS_KEY_FB_RUN[] = "fb_run";
 static constexpr char NVS_KEY_FB_TIMEOUT[] = "fb_timeout";
 static constexpr char NVS_KEY_WEB_PASSWORD[] = "web_password";  // haven-io (audit C1): optional web password
+static constexpr char NVS_KEY_GUEST_ENABLED[] = "guest_on";     // haven-io: guest page on or off
+static constexpr char NVS_KEY_GUEST_DEVICES[] = "guest_devices"; // haven-io: devices of the guest page (a1b2c3,d4e5f6)
+static constexpr char NVS_KEY_POWER_SAVE[] = "power_save";      // haven-io: power saving on battery (on by default)
 
 
 bool nvs_init();

@@ -1,6 +1,6 @@
 # Haven-io
 
-**English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md)
+**English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md)
 
 Haven-io is a home gateway built on an ESP32 board with an SX1276 radio. It controls your **io-homecontrol** devices
 (Somfy, Velux… blinds and roof windows) from a web interface and from **Home Assistant**, where they appear on their own (MQTT discovery).
@@ -26,7 +26,7 @@ The rules and the checks to run are in [CONTRIBUTING.md](CONTRIBUTING.md) (in En
 
 1. Report a bug or suggest an idea in the [issues](https://github.com/sisram-fr/haven-io/issues).
 2. For a change: fork the repository, create a branch, then open a pull request.
-3. Before sending it, check that everything builds: `pio test -e native && pio run` (from the root), and `cd web && npm run lint && npm run build`. The same checks run automatically on every pull request.
+3. Before sending it, check that everything builds: `pio test -e native && pio run` (from the root), and `cd web && npm run lint && npm test && npm run build`. The same checks run automatically on every pull request.
 4. A visible change? Update the documentation (French **and** English) and add a line to [`CHANGELOG.md`](CHANGELOG.md).
 5. Never put a password, key or token in the code: everything is public.
 

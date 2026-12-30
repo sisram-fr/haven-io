@@ -36,6 +36,16 @@ inline uint8_t batteryPercent(uint16_t millivolts) {
 }
 
 // Latest measurement (taken again every 10 seconds at most). Safe to call from any task.
+// The board runs on its battery: a battery is measured and it is not charging (no USB).
+inline bool runsOnBattery(const BatteryStatus &status) {
+    return status.measured && status.present && !status.charging;
+}
+
+// Low battery, on battery only (a battery that charges is not "low").
+inline bool batteryLow(const BatteryStatus &status, uint8_t thresholdPercent) {
+    return runsOnBattery(status) && status.percent < thresholdPercent;
+}
+
 BatteryStatus getBatteryStatus();
 
 #endif // BATTERY_H

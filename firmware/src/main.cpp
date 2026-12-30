@@ -8,6 +8,8 @@
 // Modified by sqidram (2026) for Haven-io (audit): "from" and "to" of 2W frames were swapped (B2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): addressReply() for 2W replies, toggleRxLed(), message on the screen when LittleFS is missing, comments translated, IRAM_ATTR removed from task code.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (key material on the serial port only), ESP-IDF messages kept with their level.
+// Modified by sqidram (2026) for Haven-io: power saving on battery (loadPowerSave, powerSaveTick).
+// Modified by sqidram (2026) for Haven-io: truncated 2W frames ignored (hasFrameData) before reading their data.
 // Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen (its pages start once the devices are loaded), one Home Assistant event per remote press, radio signal level in the MQTT frame, 1W button decoded in one place; own frames heard back are ignored; unknown devices, discovered devices and remote signal sent to Home Assistant.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
@@ -59,6 +61,7 @@
 #endif
 #include "LittleFS.h"
 #include "display/oled.h"
+#include "core/power_saver.h"
 
 
 extern "C" {
@@ -138,6 +141,7 @@ void setup() {
 
 
     initDisplay(); // Init OLED display
+    loadPowerSave();  // haven-io: power saving on battery (setting)
 
     pinMode(RX_LED, OUTPUT); // Blink this LED
     digitalWrite(RX_LED, 1);
@@ -220,6 +224,15 @@ void forgePacket(iohcPacket* packet, const std::vector<uint8_t> &toSend) {
 // Before, everything was in a single 400-line switch in msgRcvd(). It is split
 // into small functions per command family; the behaviour is unchanged.
 
+// True when the frame carries at least `bytes` data bytes after the header. A truncated
+// frame is ignored instead of being handled with the zeros left in the buffer.
+static bool hasFrameData(const IOHC::iohcPacket *iohc, size_t bytes) {
+    if (iohc->buffer_length >= sizeof(_header) + bytes) return true;
+    logWarning("Frame %2.2X too short (%u bytes, %u expected): ignored", iohc->payload.packet.header.cmd,
+               static_cast<unsigned>(iohc->buffer_length), static_cast<unsigned>(sizeof(_header) + bytes));
+    return false;
+}
+
 // Records the sender's address and writes "Command received from ..." to the log.
 static void logIncomingFrame(IOHC::iohcPacket *iohc) {
     IOHC::Address3 lastFrom{};
@@ -275,7 +288,7 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
         }
         case iohcDevice::RECEIVED_DISCOVER_ANSWER_0x29: {
             logInfo("2W device wants to be paired");
-            if (!Cmd::pairMode) break;
+            if (!Cmd::pairMode || !hasFrameData(iohc, 9)) break;
 
             std::vector<uint8_t> deviceAsked;
             deviceAsked.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 18);
@@ -327,7 +340,7 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
         }
         case iohcDevice::RECEIVED_LAUNCH_KEY_TRANSFERT_0x38: {
             logInfo("2W key transfer asked after command %2.2X", iohc->payload.packet.header.cmd);
-            if (!Cmd::pairMode) break;
+            if (!Cmd::pairMode || !hasFrameData(iohc, 6)) break;
 
             std::vector<uint8_t> key_transfert;
             key_transfert.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 15);
@@ -383,7 +396,8 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
         }
         case iohcDevice::RECEIVED_CHALLENGE_REQUEST_0x3C: {
             // Answer only to our gateway, not to others devices
-            if (cozyDevice2W->involvesGateway(iohc->payload.packet.header.source, iohc->payload.packet.header.target)) {
+            if (cozyDevice2W->involvesGateway(iohc->payload.packet.header.source, iohc->payload.packet.header.target)
+                && hasFrameData(iohc, 6)) {
                 AES_init_ctx(&ctx, transfert_key);
 
                 // IVdata is the challenge with commandId put on start
@@ -516,6 +530,7 @@ static void handleNameExchange(IOHC::iohcPacket *iohc) {
             break;
         }
         case 0x51: {
+            if (!hasFrameData(iohc, 16)) break;
             std::vector<uint8_t> nameReceived;
             nameReceived.assign(iohc->payload.buffer + 9, iohc->payload.buffer + 25);
 
@@ -546,7 +561,7 @@ static void handleScanAnswer(IOHC::iohcPacket *iohc) {
         break;
     }
         case iohcDevice::RECEIVED_STATUS_0xFE: {
-            if (Cmd::scanMode) {
+            if (Cmd::scanMode && hasFrameData(iohc, 1)) {
                 otherDevice2W->memorizeOther2W = {};
                 otherDevice2W->mapValid[IOHC::lastSendCmd] = iohc->payload.buffer[9];
             }
@@ -716,6 +731,7 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
 
 void loop() {
     loopWebServer();
+    powerSaveTick();  // haven-io: battery checked every few seconds
     // haven-io: yield for 10 ms. Without a pause, this loop kept core 1 at 100%.
     vTaskDelay(pdMS_TO_TICKS(10));
 }

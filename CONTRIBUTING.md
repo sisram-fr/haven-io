@@ -13,7 +13,7 @@ For a bug, give the board, the firmware version (*Settings → System*) and the 
 
 ## Propose a change
 
-1. Fork the repository and create a branch from **`develop`** (the default branch; `master` only keeps the upstream code and is read-only).
+1. Fork the repository and create a branch from **`develop`** (the default branch; `main` is the stable branch: it only receives the releases, from `develop`).
 2. Make your change (see the rules below).
 3. Run the checks (next section).
 4. Open a pull request towards `develop` and fill in the checklist.
@@ -30,7 +30,7 @@ From the repository root (PlatformIO, Node.js 20.19 or later):
 pio test -e native                 # unit tests (no board needed, g++ required)
 pio run                            # the 3 boards, no warning expected
 node .github/scripts/check_openapi.mjs   # needs "npm ci" in docs/ first
-cd web && npm ci && npm run lint && npm run build
+cd web && npm ci && npm run lint && npm test && npm run build
 cd ../docs && npm ci && npx antora antora-playbook.yml --log-failure-level=warn
 ```
 
@@ -40,7 +40,7 @@ On Windows, build the LilyGo T3-S3 in WSL or Linux (the compiler command line is
 
 - **Languages**: code, comments, commit messages, pull requests and `CHANGELOG.md` in English.
   The documentation exists in English **and** French (`docs/en`, `docs/fr`, same file names): change both.
-  The interface is translated in `web/src/i18n/` (English is the reference; add the key to the 5 languages).
+  The interface is translated in `web/src/i18n/` (English is the reference; add the key to the 7 languages).
 - **Nothing hard-coded, nothing dead**: no device address, key or name written in the code; no commented-out
   code, unused function or branch for absent hardware.
 - **Never** put a password, key or token in the code, in `firmware/data/` or in `web/`: everything is public,

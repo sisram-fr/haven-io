@@ -35,6 +35,7 @@ Used only for the tests on a PC (not in the `.bin` files):
 | Component | Version | License | Source |
 |---|---|---|---|
 | Unity | 2.6.1 | MIT | ThrowTheSwitch — https://github.com/ThrowTheSwitch/Unity |
+| gcovr (coverage report, CI only) | latest | BSD-3-Clause | https://github.com/gcovr/gcovr |
 
 ## Web interface (in the board's file system)
 
@@ -45,6 +46,8 @@ Used only for the tests on a PC (not in the `.bin` files):
 | Plus Jakarta Sans (via `@fontsource-variable/plus-jakarta-sans`) | 5.3.1 | SIL Open Font License 1.1 | © 2020 The Plus Jakarta Sans Project Authors — https://github.com/tokotype/PlusJakartaSans |
 
 Build tools (not shipped): Vite (MIT), Tailwind CSS (MIT), ESLint (MIT), js-yaml 4.3 (MIT, turns `docs/openapi.yaml` into `openapi.json`).
+
+Test tools (not shipped): Vitest 5.1 and @vitest/coverage-v8 5.1 (MIT), jsdom 29.1 (MIT), @testing-library/preact 3.2 (MIT).
 
 ## Documentation site (GitHub Pages)
 

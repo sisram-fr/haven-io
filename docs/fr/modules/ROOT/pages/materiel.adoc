@@ -36,9 +36,37 @@ C'est la fréquence utilisée par io-homecontrol en Europe.
 TIP: Le plus simple pour débuter : une *Heltec WiFi LoRa 32 V2* ou une *LilyGo T3 V1.6.1*.
 Ce sont les cartes les plus testées par la communauté.
 
+== Où acheter
+
+Les annonces changent souvent, et leurs titres sont parfois faux.
+Avant de payer, vérifiez la puce radio (*SX1276*) et la fréquence (*868 MHz*) sur les photos ou dans le tableau des caractéristiques, pas seulement dans le titre.
+
+[cols="2,1,3",options="header"]
+|===
+| Carte | Port USB | Où acheter
+
+| LilyGo T3 *V1.6.1*
+| micro-USB
+| https://lilygo.cc/en-de/products/lora3[Boutique LilyGo] (choisir 868 MHz),
+https://www.amazon.fr/dp/B09FXHSS6P[Amazon.fr] (choisir 868 MHz),
+https://www.tinytronics.nl/shop/en/development-boards/microcontroller-boards/with-lora/lilygo-ttgo-t3-lora32-868mhz-v1.6.1-esp32[Tinytronics]
+
+| LilyGo *T3S3*
+| USB-C
+| https://www.lilygo.cc/en-pl/products/t3-s3-us[Boutique LilyGo] (choisir la radio *SX1276*, 868 MHz ; pas SX1262)
+
+| Heltec WiFi LoRa 32 *V2*
+| micro-USB
+| https://heltec.org/?p=87723[Boutique Heltec] (en fin de vie chez Heltec, souvent en rupture)
+|===
+
+TIP: Vous voulez de l'USB-C ? Prenez la *LilyGo T3S3* avec la radio *SX1276*.
+La plupart des autres cartes LoRa en USB-C ont une puce SX1262 et ne fonctionnent pas.
+
 == Cartes qui ne fonctionnent pas
 
-* Les cartes avec une puce *SX1262*, par exemple la *Heltec V3*.
+* Les cartes avec une puce *SX1262*, par exemple la *Heltec V3*, la *Heltec V4*, la *Heltec Wireless Tracker*
+et la *LilyGo T3S3* en version SX1262.
 * Les modules *RFXcom* et tous les modules *433 MHz*.
 
 == Ce qu'il vous faut en plus

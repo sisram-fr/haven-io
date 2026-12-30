@@ -6,13 +6,15 @@
 openapi: 3.1.0
 info:
   title: Haven-io HTTP API
-  version: 0.1.0
+  version: 0.2.0
   summary: Local HTTP API of the Haven-io io-homecontrol gateway.
   description: |
     JSON API used by the web interface of the board. It answers only on the local network
     (an IP address, a name without a dot or a local name such as `haven-io.local`) and has no HTTPS.
     Every request that is not a `GET` must carry the `X-Haven-Request` header (any value).
-    When a web password is set, every request needs Digest authentication (user `admin`).
+    When a web password is set, every request needs Digest authentication (user `admin`),
+    except the guest page routes (`/api/guest/devices`, `/api/guest/action`): they need no password
+    but answer only while the guest page is on, and only from the home network.
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -33,6 +35,12 @@ tags:
     description: MQTT, syslog, screen and web password.
   - name: Backup
     description: Download and restore of the device and remote files.
+  - name: Guest
+    description: |
+      Guest page (`/guest.html`): only the devices chosen by the owner, with open / stop / close.
+      No password, but the board answers only while the page is on and only from the home network:
+      the request must arrive on the board's Wi-Fi address and come from the same network
+      (never from the setup network, the fallback access point or the Internet).
 
 paths:
   /api/devices:
@@ -288,10 +296,13 @@ paths:
       tags: [Network]
       operationId: scanWifi
       summary: Scan the Wi-Fi networks
-      description: Takes a few seconds. Also allowed on the setup network.
+      description: >-
+        The scan runs in the background (a few seconds): the first call starts it and answers
+        `scanning: true`; call again (every second) until `scanning` is false. Results are kept 30 s.
+        Also allowed on the setup network.
       responses:
         '200':
-          description: Networks found (hidden networks are left out).
+          description: Scan in progress, or the networks found (hidden networks are left out).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WifiScan' }
@@ -485,6 +496,48 @@ paths:
                   - $ref: '#/components/schemas/Display'
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /api/power:
+    get:
+      tags: [Settings]
+      operationId: getPower
+      summary: Power saving on battery, and the battery state
+      responses:
+        '200':
+          description: The setting and the battery state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Power' }
+    post:
+      tags: [Settings]
+      operationId: setPower
+      summary: Turn power saving on battery on or off
+      description: >-
+        On battery, the board turns its screen off after 30 s, puts its Wi-Fi in deeper sleep
+        (answers up to ~0.3 s slower) and lowers its Wi-Fi transmit power. The 868 MHz radio is not changed.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      enabled: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/security:
     get:
       tags: [Settings]
@@ -583,6 +636,7 @@ paths:
               schema: { $ref: '#/components/schemas/Message' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/UploadBusy' }
         '500':
           description: The file was valid but could not be restored.
           content:
@@ -609,11 +663,109 @@ paths:
               schema: { $ref: '#/components/schemas/Message' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/UploadBusy' }
         '500':
           description: The file was valid but could not be restored.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Result' }
+  /api/guest:
+    get:
+      tags: [Guest]
+      operationId: getGuestSettings
+      summary: Guest page settings
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestSettings' }
+              example: { enabled: true, devices: [b60d1a] }
+    post:
+      tags: [Guest]
+      operationId: setGuestSettings
+      summary: Turn the guest page on or off and choose its devices
+      description: Each field is optional; a missing field keeps its value. Invalid addresses are ignored.
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuestSettings' }
+            example: { enabled: true, devices: [b60d1a, 4c2f19] }
+      responses:
+        '200':
+          description: Saved (kept after a restart and an update).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - $ref: '#/components/schemas/GuestSettings'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/guest/devices:
+    get:
+      tags: [Guest]
+      operationId: listGuestDevices
+      summary: Devices of the guest page
+      description: Paired devices chosen for the guest page, sorted by name. No password needed.
+      security:
+        - {}
+      responses:
+        '200':
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/GuestDevice' }
+        '403':
+          description: The guest page is off, or the request does not come from the home network.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: false, message: Guest page not available }
+  /api/guest/action:
+    post:
+      tags: [Guest]
+      operationId: sendGuestAction
+      summary: Open, close or stop a device of the guest page
+      description: Only for a device chosen for the guest page. No password needed.
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/HavenRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, action]
+              properties:
+                deviceId: { $ref: '#/components/schemas/DeviceId' }
+                action:
+                  type: string
+                  enum: [open, close, stop]
+            example: { deviceId: b60d1a, action: close }
+      responses:
+        '200':
+          description: The order was sent by radio.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: true, message: Action close sent to Velux Etage }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: |
+            The guest page is off, the request does not come from the home network,
+            the device is not on the guest page, or the X-Haven-Request header is missing.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: false, message: Device not available on the guest page }
 
 components:
   securitySchemes:
@@ -642,6 +794,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Result' }
           example: { success: false, message: Missing X-Haven-Request header }
+    UploadBusy:
+      description: Another backup upload is in progress (one at a time).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Result' }
+          example: { success: false, message: Another backup upload is in progress }
   schemas:
     DeviceId:
       type: string
@@ -681,6 +839,22 @@ components:
           description: Type shown by Home Assistant.
           enum: [shutter, blind, shade, awning, curtain, window, garage, gate, door, damper]
         area: { type: string, description: 'Room suggested to Home Assistant, empty = none.' }
+    GuestSettings:
+      type: object
+      properties:
+        enabled: { type: boolean, description: Guest page on. }
+        devices:
+          type: array
+          description: Addresses of the devices shown on the guest page.
+          items: { $ref: '#/components/schemas/DeviceId' }
+    GuestDevice:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/DeviceId' }
+        name: { type: string }
+        position: { type: number, minimum: 0, maximum: 100, description: 'Estimated position, 100 = open.' }
+        device_class: { type: string, description: 'Type of the device (shutter, window…).' }
+        area: { type: string, description: 'Room, empty = none (the page groups the devices by room).' }
     Remote:
       type: object
       properties:
@@ -707,6 +881,9 @@ components:
         otaRunningPartition: { type: string }
         otaNextPartition: { type: string }
         webPasswordSet: { type: boolean }
+        heapFree: { type: integer, description: Free memory now (bytes). }
+        heapMinFree: { type: integer, description: Lowest free memory since the start (bytes). }
+        heapLargestBlock: { type: integer, description: 'Largest block that can be allocated (bytes): if it keeps shrinking, the memory is fragmented.' }
     WifiState:
       type: object
       properties:
@@ -720,6 +897,7 @@ components:
     WifiScan:
       type: object
       properties:
+        scanning: { type: boolean, description: 'True while the scan runs: the other fields are then missing.' }
         count: { type: integer, description: 'Networks found, negative on error.' }
         status: { type: integer, description: Wi-Fi status code of the board. }
         connected: { type: boolean }
@@ -737,14 +915,14 @@ components:
       type: object
       properties:
         hostname: { type: string }
-        dhcp: { type: boolean }
+        dhcp: { type: boolean, description: Saved setting (true when never set). }
         connected: { type: boolean }
-        ip: { type: string }
+        ip: { type: string, description: "Saved fixed address when dhcp is false, otherwise the address given by the router." }
         mask: { type: string }
         gateway: { type: string }
         dns1: { type: string }
         dns2: { type: string }
-        sntp: { type: string }
+        sntp: { type: string, description: "Saved time server, or the default one (pool.ntp.org)." }
     NetworkSettings:
       type: object
       properties:
@@ -789,6 +967,17 @@ components:
         server: { type: string }
         port: { type: integer, minimum: 1, maximum: 65535 }
         tag: { type: string, maxLength: 20 }
+    Power:
+      type: object
+      properties:
+        available: { type: boolean, description: False on boards without battery measurement (Heltec V2). }
+        enabled: { type: boolean, description: 'Setting: save power on battery (on by default).' }
+        active: { type: boolean, description: The board is saving power right now. }
+        batteryPresent: { type: boolean }
+        onBattery: { type: boolean, description: 'Runs on its battery (estimate from the voltage: it can take a few minutes after unplugging).' }
+        percent: { type: integer }
+        millivolts: { type: integer }
+        low: { type: boolean, description: On battery and under 20 %. }
     Display:
       type: object
       required: [enabled]

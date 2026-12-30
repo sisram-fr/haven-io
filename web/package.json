@@ -9,7 +9,9 @@
     "build": "vite build",
     "mock": "node mock/server.mjs",
     "preview": "npm run build && npm run mock",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
@@ -20,13 +22,17 @@
     "@eslint/js": "~9.39.1",
     "@preact/preset-vite": "^2.10.6",
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/preact": "^3.2.6",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "~9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
     "js-yaml": "~4.3.3",
+    "jsdom": "^29.1.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.19"

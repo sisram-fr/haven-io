@@ -9,6 +9,11 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: main page opened by its .gz name (no false file system error).
 // Modified by sqidram (2026) for Haven-io: blind type, room and closing time in /api/devices; real time of the log messages.
+// Modified by sqidram (2026) for Haven-io: guest page (/guest.html, /api/guest/*), open only from the home network; paths with ".." refused.
+// Modified by sqidram (2026) for Haven-io: power saving on battery (/api/power).
+// Modified by sqidram (2026) for Haven-io (audit): free memory in /api/info (heapFree, heapMinFree, heapLargestBlock).
+// Modified by sqidram (2026) for Haven-io (audit): Wi-Fi scan in the background, web password under a lock, one backup upload at a time.
+// Modified by sqidram (2026) for Haven-io: /api/network sends back the saved DHCP, fixed address and time server.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -19,9 +24,11 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <LittleFS.h>
 #include "core/file_system.h"
 #include <Update.h>
+#include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -40,6 +47,11 @@
 #include "network/version_info.h"
 #include <WiFi.h>
 #include "network/wifi_connection.h"
+#include "network/guest_access.h"
+#include "network/backup_upload_guard.h"
+#include "network/wifi_scan_logic.h"
+#include "core/battery.h"
+#include "core/power_saver.h"
 #if defined(SYSLOG)
 #include "network/syslog_client.h"
 #endif
@@ -163,12 +175,31 @@ void broadcastLastAddress(const String &addr) {
 
 // haven-io (audit C1): web password, empty = none. Chosen on the setup page at the
 // first installation, changed in Settings > System or with webPass (USB).
+// Read by the web task, changed by the web task or the USB console (webPass): always
+// through currentWebPassword() / storeWebPassword(), under the lock (audit: a change during a
+// read could crash the board).
 static std::string s_webPassword;
+static std::mutex s_webPasswordMutex;
 static bool isSetupPortalRequest(AsyncWebServerRequest *request);
+
+static std::string currentWebPassword() {
+  std::lock_guard<std::mutex> lock(s_webPasswordMutex);
+  return s_webPassword;
+}
+
+static bool webPasswordSet() {
+  std::lock_guard<std::mutex> lock(s_webPasswordMutex);
+  return !s_webPassword.empty();
+}
+
+static void storeWebPassword(const std::string &password) {
+  std::lock_guard<std::mutex> lock(s_webPasswordMutex);
+  s_webPassword = password;
+}
 
 static void loadWebPassword() {
   std::string saved;
-  s_webPassword = nvs_read_string(NVS_KEY_WEB_PASSWORD, saved) ? saved : "";
+  storeWebPassword(nvs_read_string(NVS_KEY_WEB_PASSWORD, saved) ? saved : "");
 }
 
 static bool isValidWebPassword(const std::string &password) {
@@ -179,7 +210,7 @@ static bool isValidWebPassword(const std::string &password) {
 bool setWebPassword(const std::string &password) {
   if (!isValidWebPassword(password)) return false;
   nvs_write_string(NVS_KEY_WEB_PASSWORD, password);
-  s_webPassword = password;
+  storeWebPassword(password);
   logInfo("%s", password.empty() ? "Web password removed" : "Web password changed");
   return true;
 }
@@ -336,21 +367,26 @@ void handleDownloadRemotes(AsyncWebServerRequest *request) {
 // file lost the list of blinds.
 static constexpr char UPLOAD_TEMP_FILE[] = "/upload.json.tmp";
 static constexpr size_t MAX_BACKUP_FILE_SIZE = 32 * 1024;
-static bool s_backupUploadValid = false;
+// haven-io (audit): one upload at a time, and the checked file belongs to the request that
+// sent it (network/backup_upload_guard). Before, a second upload (another tab) wrote into the
+// same temporary file and the first one could restore the other's file.
+static constexpr uint32_t BACKUP_UPLOAD_TIMEOUT_MS = 10000;  // an upload that stops sending is forgotten
+static BackupUploadGuard s_backupUpload(BACKUP_UPLOAD_TIMEOUT_MS);
 
 static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint8_t *data,
                               size_t len, bool final) {
   if (!index) {
-    s_backupUploadValid = false;
+    if (!s_backupUpload.begin(request, millis())) return;  // another upload is running
     removeFile(UPLOAD_TEMP_FILE);
     request->_tempFile = LittleFS.open(UPLOAD_TEMP_FILE, "w");
   }
-  if (!request->_tempFile) {
-    return;  // not opened, or already dropped as too big
+  if (!s_backupUpload.receiving(request, millis()) || !request->_tempFile) {
+    return;  // refused, not opened, or already dropped as too big
   }
   if (index + len > MAX_BACKUP_FILE_SIZE) {
     request->_tempFile.close();
     removeFile(UPLOAD_TEMP_FILE);
+    s_backupUpload.finish(request, false);
     return;
   }
   if (len) {
@@ -360,25 +396,34 @@ static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint
     request->_tempFile.close();
     File f = LittleFS.open(UPLOAD_TEMP_FILE, "r");
     JsonDocument doc;
-    s_backupUploadValid = f && !deserializeJson(doc, f) && doc.is<JsonObject>();
+    const bool valid = f && !deserializeJson(doc, f) && doc.is<JsonObject>();
     f.close();
-    if (!s_backupUploadValid) {
-      removeFile(UPLOAD_TEMP_FILE);
-    }
+    if (!valid) removeFile(UPLOAD_TEMP_FILE);
+    s_backupUpload.finish(request, valid);
   }
 }
 
-static void sendBackupRefused(AsyncWebServerRequest *request) {
+// True when this request sent a checked file (which it may now use once).
+static bool takeBackupUpload(AsyncWebServerRequest *request) {
+  switch (s_backupUpload.take(request)) {
+    case BackupUploadGuard::Result::Ok:
+      return true;
+    case BackupUploadGuard::Result::Busy:
+      request->send(409, "application/json",
+                    "{\"success\":false,\"message\":\"Another backup upload is in progress\"}");
+      return false;
+    case BackupUploadGuard::Result::Invalid:
+      break;
+  }
   request->send(400, "application/json",
                 "{\"success\":false,\"message\":\"Invalid file: a JSON backup of 32 KB at most is expected\"}");
+  return false;
 }
 
 void handleUploadDevicesDone(AsyncWebServerRequest *request) {
-  if (!s_backupUploadValid) {
-    sendBackupRefused(request);
+  if (!takeBackupUpload(request)) {
     return;
   }
-  s_backupUploadValid = false;
   if (!IOHC::iohcRemote1W::getInstance()->restoreFrom(UPLOAD_TEMP_FILE)) {
     request->send(500, "application/json", "{\"success\":false,\"message\":\"Devices file not restored\"}");
     return;
@@ -394,11 +439,9 @@ void handleUploadDevicesFile(AsyncWebServerRequest *request, String filename,
 }
 
 void handleUploadRemotesDone(AsyncWebServerRequest *request) {
-  if (!s_backupUploadValid) {
-    sendBackupRefused(request);
+  if (!takeBackupUpload(request)) {
     return;
   }
-  s_backupUploadValid = false;
   removeFile(REMOTE_MAP_FILE);
   if (!LittleFS.rename(UPLOAD_TEMP_FILE, REMOTE_MAP_FILE)) {
     removeFile(UPLOAD_TEMP_FILE);
@@ -455,10 +498,10 @@ void handleApiCommand(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
   root["message"] = message;
 }
 
-void handleApiAction(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
-  String deviceId = doc["deviceId"] | "";
-  String action = doc["action"] | "";
-
+// Open, stop or close one device, for /api/action and /api/guest/action.
+// guest: the order comes from the guest page (shown in the log).
+static void sendDeviceAction(AsyncWebServerRequest *request, String deviceId, String action,
+                             JsonObject &root, bool guest) {
   deviceId.toLowerCase();
   action.toLowerCase();
 
@@ -501,10 +544,14 @@ void handleApiAction(AsyncWebServerRequest *request, JsonObject &doc, JsonObject
                           static_cast<int>(it->positionTracker.getPosition()));
 
   String msg = "Action " + action + " sent to " + String(it->name.c_str());
-  logInfo("%s", msg.c_str());
+  logInfo("%s%s", guest ? "Guest page: " : "", msg.c_str());
 
   root["success"] = true;
   root["message"] = msg;
+}
+
+void handleApiAction(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  sendDeviceAction(request, doc["deviceId"] | "", doc["action"] | "", root, false);
 }
 
 void handleApiInfo(AsyncWebServerRequest *request, JsonObject &root) {
@@ -524,7 +571,12 @@ void handleApiInfo(AsyncWebServerRequest *request, JsonObject &root) {
   root["otaAvailable"] = otaAvailable;
   root["otaRunningPartition"] = runningPartition ? runningPartition->label : "";
   root["otaNextPartition"] = nextPartition ? nextPartition->label : "";
-  root["webPasswordSet"] = !s_webPassword.empty();  // the interface reminds to set one
+  root["webPasswordSet"] = webPasswordSet();  // the interface reminds to set one
+  // haven-io (audit): memory, to watch fragmentation over long uptimes (bytes). A largest
+  // block that keeps shrinking while the free memory stays the same means fragmentation.
+  root["heapFree"] = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_8BIT));
+  root["heapMinFree"] = static_cast<uint32_t>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
+  root["heapLargestBlock"] = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 }
 
 void handleApiLogs(AsyncWebServerRequest *request, JsonArray &root) {
@@ -578,16 +630,27 @@ static bool isValidIpString(const String &value) {
   return value.length() > 0 && ip.fromString(value);
 }
 
+// Saved network setting, or the fallback when it is missing or empty.
+static String savedNetworkSetting(const char *key, const String &fallback) {
+  std::string value;
+  return nvs_read_string(key, value) && !value.empty() ? String(value.c_str()) : fallback;
+}
+
+// Sends back the saved settings (before, DHCP and SNTP were always the defaults:
+// saving the Network tab again switched a fixed address back to DHCP).
 void handleApiNetworkGet(AsyncWebServerRequest *request, JsonObject &root) {
+  bool dhcp = true;
+  nvs_read_bool(NVS_KEY_NET_DHCP, dhcp);
   root["hostname"] = WiFi.getHostname() ? WiFi.getHostname() : DEVICE_HOSTNAME;
-  root["dhcp"] = true;
+  root["dhcp"] = dhcp;
   root["connected"] = WiFi.status() == WL_CONNECTED;
-  root["ip"] = WiFi.localIP().toString();
-  root["mask"] = WiFi.subnetMask().toString();
-  root["gateway"] = WiFi.gatewayIP().toString();
-  root["dns1"] = WiFi.dnsIP(0).toString();
-  root["dns2"] = WiFi.dnsIP(1).toString();
-  root["sntp"] = "pool.ntp.org";
+  // Fixed address: the saved values; DHCP: the ones given by the router.
+  root["ip"] = dhcp ? WiFi.localIP().toString() : savedNetworkSetting(NVS_KEY_NET_IP, WiFi.localIP().toString());
+  root["mask"] = dhcp ? WiFi.subnetMask().toString() : savedNetworkSetting(NVS_KEY_NET_MASK, WiFi.subnetMask().toString());
+  root["gateway"] = dhcp ? WiFi.gatewayIP().toString() : savedNetworkSetting(NVS_KEY_NET_GW, WiFi.gatewayIP().toString());
+  root["dns1"] = dhcp ? WiFi.dnsIP(0).toString() : savedNetworkSetting(NVS_KEY_NET_DNS1, "");
+  root["dns2"] = dhcp ? WiFi.dnsIP(1).toString() : savedNetworkSetting(NVS_KEY_NET_DNS2, "");
+  root["sntp"] = savedNetworkSetting(NVS_KEY_NET_SNTP, DEFAULT_SNTP_SERVER);
 }
 
 void handleApiNetworkSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
@@ -664,32 +727,47 @@ void handleApiWifiGet(AsyncWebServerRequest *request, JsonObject &root) {
   root["ip"] = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "";
   root["rssi"] = wifiStatus.rssi.load();
   root["quality"] = wifiStatus.signalStrengthPercent.load();
-  root["webPasswordSet"] = !s_webPassword.empty();  // setup page: password required if false
+  root["webPasswordSet"] = webPasswordSet();  // setup page: password required if false
 }
 
-void handleApiWifiScan(AsyncWebServerRequest *request, JsonObject &root) {
+// haven-io (audit): the scan runs in the background (steps in network/wifi_scan_logic).
+// Before, two blocking scans (up to ~5 s) froze the web server, the WebSocket and MQTT, and
+// could trip the AsyncTCP watchdog. The page calls again while "scanning" is true.
+static constexpr uint32_t WIFI_SCAN_RESULT_MAX_AGE_MS = 30000;  // older results are not reused
+static WifiScanState s_wifiScan;
+
+static bool startWifiScan(bool showHidden) {
   WiFi.scanDelete();
   // haven-io: do not cut the setup network during the scan
   // (before: WiFi.mode(WIFI_STA), which closed the access point).
   WiFi.enableSTA(true);
+  s_wifiScan.started = WiFi.scanNetworks(true, showHidden) == WIFI_SCAN_RUNNING;
+  s_wifiScan.startedAtMs = millis();
+  return s_wifiScan.started;
+}
 
-  int count = WiFi.scanNetworks(false, false);
-  if (count <= 0) {
-    WiFi.scanDelete();
-    delay(250);
-    count = WiFi.scanNetworks(false, true);
+void handleApiWifiScan(AsyncWebServerRequest *request, JsonObject &root) {
+  int count = WiFi.scanComplete();
+  const WifiScanStep step = nextWifiScanStep(s_wifiScan, count == WIFI_SCAN_RUNNING, count, millis(),
+                                             WIFI_SCAN_RESULT_MAX_AGE_MS);
+  if (step == WifiScanStep::Wait) {
+    root["scanning"] = true;
+    return;
+  }
+  if (step != WifiScanStep::Report) {
+    if (startWifiScan(step == WifiScanStep::StartHidden)) {
+      root["scanning"] = true;
+      return;
+    }
+    count = WIFI_SCAN_FAILED;
   }
 
+  root["scanning"] = false;
   root["count"] = count;
   root["status"] = WiFi.status();
   root["connected"] = WiFi.status() == WL_CONNECTED;
   root["ssid"] = WiFi.SSID();
   JsonArray networks = root["networks"].to<JsonArray>();
-
-  if (count < 0) {
-    WiFi.scanDelete();
-    return;
-  }
 
   for (int i = 0; i < count; ++i) {
     const String ssid = WiFi.SSID(i);
@@ -731,12 +809,12 @@ void handleApiWifiSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
                   "{\"success\":false,\"message\":\"Web password: 8 to 64 characters\"}");
     return;
   }
-  if (!webPassword.empty() && !s_webPassword.empty()) {
+  if (!webPassword.empty() && webPasswordSet()) {
     request->send(400, "application/json",
                   "{\"success\":false,\"message\":\"A web password is already set: change it in Settings > System\"}");
     return;
   }
-  if (webPassword.empty() && s_webPassword.empty() && isSetupPortalRequest(request)) {
+  if (webPassword.empty() && !webPasswordSet() && isSetupPortalRequest(request)) {
     request->send(400, "application/json",
                   "{\"success\":false,\"message\":\"Choose a password for the web interface\"}");
     return;
@@ -789,6 +867,32 @@ void handleApiDisplayGet(AsyncWebServerRequest *request, JsonObject &root) {
   root["enabled"] = enabled;
 }
 
+// haven-io: power saving on battery, and the battery state shown next to the setting.
+// "available" is false on boards without battery measurement (Heltec V2).
+static void handleApiPowerGet(AsyncWebServerRequest *request, JsonObject &root) {
+  const BatteryStatus battery = getBatteryStatus();
+  root["available"] = battery.measured;
+  root["enabled"] = isPowerSaveEnabled();
+  root["active"] = isPowerSaveActive();
+  root["batteryPresent"] = battery.present;
+  root["onBattery"] = runsOnBattery(battery);
+  root["percent"] = battery.percent;
+  root["millivolts"] = battery.millivolts;
+  root["low"] = batteryLow(battery, LOW_BATTERY_PERCENT);
+}
+static void handleApiPowerSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  bool enabled = isPowerSaveEnabled();
+  if (!doc["enabled"].is<JsonVariant>() || !jsonToBool(doc["enabled"], enabled)) {
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"Invalid enabled value\"}");
+    return;
+  }
+  setPowerSaveEnabled(enabled);
+  logInfo("Power saving on battery %s", enabled ? "enabled" : "disabled");
+  root["success"] = true;
+  root["message"] = "Power saving updated";
+  root["enabled"] = enabled;
+}
 void handleApiDisplaySet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
   bool enabled = isDisplayEnabled();
   if (!doc["enabled"].is<JsonVariant>() || !jsonToBool(doc["enabled"], enabled)) {
@@ -1079,6 +1183,8 @@ void handleApiReboot(AsyncWebServerRequest *request) {
 // Any other address (phone connectivity checks, other sites) is redirected to
 // the page: this is what opens it automatically ("captive portal").
 static bool isSetupPortalPathAllowed(const String &url) {
+  // "..": "/a/../../1W.json" would open the device keys on this open network.
+  if (url.indexOf("..") >= 0) return false;
   // "/a/": interface files (scripts, style, font), shared with the main page.
   return url == "/setup.html" || url.startsWith("/a/") ||
          url == "/api/wifi" || url == "/api/wifi-scan" ||
@@ -1112,6 +1218,98 @@ static void setupPortalGuard(AsyncWebServerRequest *request, ArMiddlewareNext ne
     return;
   }
   request->redirect(setupUrl);
+}
+
+// ---- haven-io: guest page ----
+// A page with only some devices (open / stop / close), without the web password,
+// for the guests of the house. It answers only from the home network: the request
+// arrives on the board's Wi-Fi address and comes from the same network. Never from the
+// setup network or the fallback access point, never from the Internet.
+static bool s_guestEnabled = false;
+static std::vector<std::string> s_guestDevices;
+
+static void loadGuestAccess() {
+  bool enabled = false;
+  s_guestEnabled = nvs_read_bool(NVS_KEY_GUEST_ENABLED, enabled) && enabled;
+  std::string list;
+  s_guestDevices = nvs_read_string(NVS_KEY_GUEST_DEVICES, list) ? parseGuestDevices(list) : std::vector<std::string>{};
+}
+
+static bool isHomeNetworkRequest(AsyncWebServerRequest *request) {
+  AsyncClient *client = request->client();
+  if (client == nullptr || !WiFi.isConnected() || !(client->localIP() == WiFi.localIP())) return false;
+  return isSameSubnet(static_cast<uint32_t>(client->remoteIP()), static_cast<uint32_t>(WiFi.localIP()),
+                      static_cast<uint32_t>(WiFi.subnetMask()));
+}
+
+static bool isGuestDevice(const std::string &id) {
+  return std::find(s_guestDevices.begin(), s_guestDevices.end(), id) != s_guestDevices.end();
+}
+
+// The guest API answers only while the page is on, and only on the home network.
+static bool guestApiRefused(AsyncWebServerRequest *request) {
+  if (s_guestEnabled && isHomeNetworkRequest(request)) return false;
+  request->send(403, "application/json", "{\"success\":false,\"message\":\"Guest page not available\"}");
+  return true;
+}
+
+void handleApiGuestDevices(AsyncWebServerRequest *request, JsonArray &root) {
+  if (guestApiRefused(request)) return;
+  auto remotes = IOHC::iohcRemote1W::getInstance()->getRemotes();
+  std::sort(remotes.begin(), remotes.end(),
+            [](const IOHC::iohcRemote1W::remote &r1, const IOHC::iohcRemote1W::remote &r2) {
+              return r1.name.compare(r2.name) < 0;
+            });
+  for (const auto &r : remotes) {
+    const std::string id = bytesToHexString(r.node, sizeof(r.node));
+    if (!r.paired || !isGuestDevice(id)) continue;
+    JsonObject deviceObj = root.add<JsonObject>();
+    deviceObj["id"] = id.c_str();
+    deviceObj["name"] = r.name.c_str();
+    deviceObj["position"] = r.positionTracker.getPosition();
+    deviceObj["device_class"] = r.deviceClass.c_str();
+    deviceObj["area"] = r.area.c_str();
+  }
+}
+
+void handleApiGuestAction(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  if (guestApiRefused(request)) return;
+  String deviceId = doc["deviceId"] | "";
+  deviceId.toLowerCase();
+  if (!isGuestDevice(deviceId.c_str())) {
+    request->send(403, "application/json", "{\"success\":false,\"message\":\"Device not available on the guest page\"}");
+    return;
+  }
+  sendDeviceAction(request, deviceId, doc["action"] | "", root, true);
+}
+
+void handleApiGuestGet(AsyncWebServerRequest *request, JsonObject &root) {
+  root["enabled"] = s_guestEnabled;
+  JsonArray devices = root["devices"].to<JsonArray>();
+  for (const auto &id : s_guestDevices) devices.add(id.c_str());
+}
+
+void handleApiGuestSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  bool enabled = s_guestEnabled;
+  if (doc["enabled"].is<bool>()) enabled = doc["enabled"].as<bool>();
+  std::vector<std::string> ids = s_guestDevices;
+  if (doc["devices"].is<JsonArray>()) {
+    std::string list;
+    for (JsonVariant v : doc["devices"].as<JsonArray>()) {
+      const char *id = v.as<const char *>();
+      if (!list.empty()) list += ',';
+      list += id != nullptr ? id : "";
+    }
+    ids = parseGuestDevices(list);
+  }
+  nvs_write_bool(NVS_KEY_GUEST_ENABLED, enabled);
+  nvs_write_string(NVS_KEY_GUEST_DEVICES, joinGuestDevices(ids));
+  s_guestEnabled = enabled;
+  s_guestDevices = ids;
+  logInfo("Guest page %s (%u devices)", enabled ? "on" : "off", static_cast<unsigned>(ids.size()));
+  root["success"] = true;
+  root["message"] = enabled ? "Guest page on" : "Guest page off";
+  handleApiGuestGet(request, root);
 }
 
 // ---- haven-io (audit C1): protection of the web interface and API ----
@@ -1162,14 +1360,21 @@ static void securityGuard(AsyncWebServerRequest *request, ArMiddlewareNext next)
     return;
   }
   const String &url = request->url();
+  // A path that goes up a folder could read any file of the board (device keys).
+  if (url.indexOf("..") >= 0) {
+    request->send(400, "text/plain", "Bad request");
+    return;
+  }
   const bool isApi = url.startsWith("/api/");
   const bool isWs = url == "/ws";
   if ((isApi || isWs) && !isLocalHost(request->host())) {
     request->send(403, "application/json", "{\"success\":false,\"message\":\"Unknown host name\"}");
     return;
   }
-  if (!s_webPassword.empty() &&
-      !request->authenticate(WEB_USERNAME, s_webPassword.c_str(), DEVICE_HOSTNAME)) {
+  // Guest page: no password, but only while it is on and from the home network.
+  const bool guest = s_guestEnabled && isGuestUrl(url.c_str()) && isHomeNetworkRequest(request);
+  const std::string password = guest ? std::string() : currentWebPassword();
+  if (!password.empty() && !request->authenticate(WEB_USERNAME, password.c_str(), DEVICE_HOSTNAME)) {
     request->requestAuthentication(DEVICE_HOSTNAME);
     return;
   }
@@ -1187,7 +1392,7 @@ static void securityGuard(AsyncWebServerRequest *request, ArMiddlewareNext next)
 
 void handleApiSecurityGet(AsyncWebServerRequest *request, JsonObject &root) {
   root["user"] = WEB_USERNAME;
-  root["passwordSet"] = !s_webPassword.empty();
+  root["passwordSet"] = webPasswordSet();
 }
 
 void handleApiSecuritySet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
@@ -1204,6 +1409,7 @@ void handleApiSecuritySet(AsyncWebServerRequest *request, JsonObject &doc, JsonO
 void setupWebServer() {
   logInfo("Initializing HTTP server ...");
   loadWebPassword();
+  loadGuestAccess();
   server.addMiddleware(setupPortalGuard);
   server.addMiddleware(securityGuard);
 
@@ -1229,6 +1435,7 @@ void setupWebServer() {
   server.on("/api/fallback", HTTP_GET, jsonGet(handleApiFallbackGet));
 #if defined(SSD1306_DISPLAY)
   server.on("/api/display", HTTP_GET, jsonGet(handleApiDisplayGet));
+  server.on("/api/power", HTTP_GET, jsonGet(handleApiPowerGet));
 #endif
 #if defined(SYSLOG)
   server.on("/api/syslog", HTTP_GET, jsonGet(handleApiSyslogGet));
@@ -1243,6 +1450,7 @@ void setupWebServer() {
   server.on("/api/fallback", HTTP_POST, jsonPost(handleApiFallbackSet));
 #if defined(SSD1306_DISPLAY)
   server.on("/api/display", HTTP_POST, jsonPost(handleApiDisplaySet));
+  server.on("/api/power", HTTP_POST, jsonPost(handleApiPowerSet));
 #endif
 #if defined(MQTT)
   server.on("/api/mqtt", HTTP_POST, jsonPost(handleApiMqttSet));
@@ -1251,6 +1459,11 @@ void setupWebServer() {
   server.on("/api/syslog/test", HTTP_POST, jsonPost(handleApiSyslogTest));
   server.on("/api/syslog", HTTP_POST, jsonPost(handleApiSyslogSet));
 #endif
+  // Before /api/guest: a route also answers the addresses under it ("/api/guest/...").
+  server.on("/api/guest/devices", HTTP_GET, jsonGet(handleApiGuestDevices));
+  server.on("/api/guest/action", HTTP_POST, jsonPost(handleApiGuestAction));
+  server.on("/api/guest", HTTP_GET, jsonGet(handleApiGuestGet));
+  server.on("/api/guest", HTTP_POST, jsonPost(handleApiGuestSet));
   server.on("/api/security", HTTP_GET, jsonGet(handleApiSecurityGet));
   server.on("/api/security", HTTP_POST, jsonPost(handleApiSecuritySet));
   server.on("/api/reboot", HTTP_POST, handleApiReboot);

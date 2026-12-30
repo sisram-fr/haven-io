@@ -29,7 +29,7 @@ Toute aide est la bienvenue : signaler un bug, proposer une idée, du code, des 
 ----
 pio test -e native && pio run                  # tests et les 3 cartes
 pio check -e HeltecLoraV2ESP32 --skip-packages # facultatif : clang-tidy (règles dans .clang-tidy)
-cd web && npm run lint && npm run build        # interface web (vérification + construction)
+cd web && npm run lint && npm test && npm run build  # interface web (vérification + construction)
 ----
 +
 La même vérification tourne automatiquement sur GitHub (workflow *CI*) pour chaque *pull request*.

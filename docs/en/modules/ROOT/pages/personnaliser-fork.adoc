@@ -81,7 +81,7 @@ Replace their content with `{}`.
 Put yours or delete the file.
 
 | ✅ *README*
-| `README.md` (English) and `README.fr.md`, `README.de.md`, `README.nl.md`, `README.it.md`
+| `README.md` (English) and `README.fr.md`, `README.de.md`, `README.nl.md`, `README.it.md`, `README.es.md`, `README.pt.md`
 | State at the very top that this is a fork, with a link to {upstream-url}[{upstream-name}], then your own links (bugs, community).
 
 | ⏳ *GitHub Actions*
@@ -198,7 +198,7 @@ For *Haven-io*, it has been replaced everywhere by the Haven-io logo (the sqidra
 === Author credits
 
 The Apache 2.0 licence does *not* require crediting the authors in the interface: it asks you to keep the `LICENSE` file and the copyright notices in the code, and to mark modified files.
-For *haven-io*, the credit ("Based on the work of cridp, Velocet, rspaargaren and djbenbe") is in *Settings → System* (`system.credits` text in `web/src/i18n/`), in the README and in the xref:fork.adoc[] page.
+For *haven-io*, the credit ("Based on the work of cridp, Velocet, rspaargaren and djbenbe") is in the README, in `NOTICE.md` and in the xref:fork.adoc[] page, not in the web interface.
 
 [#a-eviter]
 == 4. What is better left alone

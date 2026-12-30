@@ -45,6 +45,16 @@ export const api = {
     link.click();
     URL.revokeObjectURL(link.href);
   },
+  // Wi-Fi scan: the board scans in the background and answers "scanning" until it is done.
+  // Gives up after about 20 s with an empty list (shown as "no network found").
+  async scanWifi() {
+    for (let tries = 0; tries < 20; tries++) {
+      const result = await request("/api/wifi-scan");
+      if (!result.scanning) return result;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    return { networks: [] };
+  },
   // Console command (/api/command), used for most blind settings.
   command: (command, extra = {}) => request("/api/command", {
     method: "POST",

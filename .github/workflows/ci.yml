@@ -35,6 +35,8 @@ jobs:
       - run: npm ci
       - name: Lint (ESLint)
         run: npm run lint
+      - name: Tests (Vitest)
+        run: npm test
       - name: Build
         run: npm run build
 
@@ -105,6 +107,25 @@ jobs:
           path: ~/.platformio
           key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
           restore-keys: ${{ runner.os }}-pio-
+      # Coverage of the tests, sent to SonarQube (sonar-project.properties)
+      - name: C++ test coverage
+        if: env.SONAR_TOKEN != ''
+        run: |
+          pio test -e native_coverage
+          pip install gcovr
+          mkdir -p reports
+          gcovr --root . --filter firmware/src --object-directory .pio/build/native_coverage \
+            --sonarqube reports/coverage-cpp.xml --print-summary
+      - uses: actions/setup-node@v7
+        if: env.SONAR_TOKEN != ''
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web interface test coverage
+        if: env.SONAR_TOKEN != ''
+        working-directory: web
+        run: npm ci && npm run coverage
       # List of compile commands, read by the C++ analysis
       - name: compile_commands.json
         if: env.SONAR_TOKEN != ''

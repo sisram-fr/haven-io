@@ -4,20 +4,7 @@ import { Blinds, ChevronDown, ChevronUp, CircleHelp, Link, Pencil, Plus, Radio, 
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
 import { linkedDevices, useApp } from "../store.jsx";
-import { Button, Card, Field, InfoList, Modal, Notice, TextInput, Toggle } from "../components/ui.jsx";
-
-const clampPos = (p) => Math.round(Math.min(100, Math.max(0, Number(p) || 0)));
-
-// Small blind drawing: the striped part is closed.
-function ShutterGauge({ pos }) {
-  return (
-    <div class="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-slate-300 bg-sky-100 dark:border-slate-600 dark:bg-sky-950/60" aria-hidden="true">
-      <div class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-sky-200 dark:from-sky-900/60" />
-      <div class="absolute inset-x-0 top-0 transition-[height] duration-700"
-        style={{ height: 100 - pos + "%", background: "repeating-linear-gradient(to bottom, #64748b 0 4px, #94a3b8 4px 6px)" }} />
-    </div>
-  );
-}
+import { Button, Card, Field, InfoList, Modal, Notice, ShutterGauge, TextInput, Toggle, clampPos } from "../components/ui.jsx";
 
 function DeviceTile({ device }) {
   const { t } = useI18n();
@@ -37,7 +24,7 @@ function DeviceTile({ device }) {
   ];
 
   return (
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-sky-accent/40 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-sky-accent/40 dark:border-slate-800 dark:bg-slate-900">
       <div class="flex items-start gap-3">
         <ShutterGauge pos={pos} />
         <div class="min-w-0 flex-1">
@@ -53,7 +40,8 @@ function DeviceTile({ device }) {
           <Pencil size={17} />
         </button>
       </div>
-      <div class="mt-4 grid grid-cols-3 gap-2">
+      {/* mt-auto: the buttons stay at the bottom, aligned with the neighbouring cards. */}
+      <div class="mt-auto grid grid-cols-3 gap-2 pt-4">
         {buttons.map(([action, label, Icon]) => (
           <button key={action} type="button" title={label} aria-label={label + " " + device.name} disabled={busy === action}
             class="btn border border-slate-200 bg-slate-50 py-3 text-slate-700 hover:border-sky-accent hover:bg-sky-500/10 hover:text-brand dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:text-sky-accent"
@@ -357,7 +345,7 @@ export function DevicesPage() {
         {devices.length === 0 ? (
           <Notice>{t("devices.empty")}</Notice>
         ) : (
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] gap-3">
             {devices.map((d) => <DeviceTile key={d.id} device={d} />)}
           </div>
         )}
