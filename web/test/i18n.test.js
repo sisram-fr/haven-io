@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import en from "../src/i18n/en.js";
 import { LANGUAGES, initialLanguage, loadLanguage, makeTranslator } from "../src/i18n/index.js";
 
-const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort().join();
+const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort((a, b) => a.localeCompare(b)).join();
 
 describe("translations", () => {
   it("offers 7 languages, English first", () => {
