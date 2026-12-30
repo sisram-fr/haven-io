@@ -1,5 +1,7 @@
 # Haven-io
 
+[![Quality gate](https://raw.githubusercontent.com/sisram-fr/haven-io/badges/quality-gate.svg)](https://sonarqube.sqidram.com/dashboard?id=haven-io&branch=develop)
+
 [English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Nederlands](README.nl.md) · [Italiano](README.it.md) · **Español** · [Português](README.pt.md)
 
 Haven-io es una pasarela doméstica basada en una placa ESP32 con una radio SX1276. Controla tus dispositivos **io-homecontrol**
