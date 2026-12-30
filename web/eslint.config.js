@@ -8,7 +8,7 @@ export default [
   { ignores: ["node_modules/**", "dist/**"] },
   js.configs.recommended,
   {
-    files: ["src/**/*.{js,jsx}"],
+    files: ["src/**/*.{js,jsx}", "test/**/*.{js,jsx}"],  // tests: jsdom gives them the browser globals
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -29,7 +29,7 @@ export default [
     },
   },
   {
-    files: ["mock/**/*.mjs", "vite.config.js", "eslint.config.js"],
+    files: ["mock/**/*.mjs", "vite.config.js", "vitest.config.js", "eslint.config.js"],
     languageOptions: { globals: globals.node },
   },
 ];

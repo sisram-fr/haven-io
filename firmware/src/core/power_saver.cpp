@@ -1,8 +1,10 @@
-// haven-io: power saving on battery (see power_saver.h).
+// haven-io: power saving on battery (see power_saver.h). The decisions are in
+// core/power_save_logic (tested on the PC); this file applies them to the Wi-Fi and the screen.
 #include "core/power_saver.h"
 #include "core/battery.h"
 #include "core/log_buffer.h"
 #include "core/nvs.h"
+#include "core/power_save_logic.h"
 #include "display/oled.h"
 #include "user_config.h"
 #include <Arduino.h>
@@ -11,29 +13,15 @@
 #include <esp_wifi.h>
 
 namespace {
-constexpr uint32_t POWER_SAVE_CHECK_MS = 5000;          // battery checked every 5 s
-constexpr uint32_t POWER_SAVE_SCREEN_DELAY_MS = 30000;  // screen off after 30 s on battery
+constexpr uint32_t POWER_SAVE_CHECK_MS = 5000;  // battery checked every 5 s
 // Wi-Fi transmit power: normal, and while saving (lower range, about 8 dB less).
 constexpr wifi_power_t WIFI_POWER_NORMAL = WIFI_POWER_19_5dBm;
 constexpr wifi_power_t WIFI_POWER_SAVING = WIFI_POWER_11dBm;
 
 std::atomic<bool> s_enabled{true};
-std::atomic<bool> s_active{false};
+std::atomic<bool> s_active{false};  // read by the web server and MQTT tasks
 uint32_t s_lastCheckMs = 0;
-uint32_t s_onBatterySinceMs = 0;
-bool s_batteryLow = false;  // warned once in the log when it becomes low
-// Wi-Fi settings applied: unknown after a disconnection (a restarted Wi-Fi starts again
-// with its defaults), so they are applied again once connected.
-enum class WifiSaving { Unknown, Off, On };
-WifiSaving s_wifiSaving = WifiSaving::Unknown;
-
-void applyWifiSaving(bool saving) {
-    const WifiSaving wanted = saving ? WifiSaving::On : WifiSaving::Off;
-    if (wanted == s_wifiSaving) return;
-    s_wifiSaving = wanted;
-    esp_wifi_set_ps(saving ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
-    WiFi.setTxPower(saving ? WIFI_POWER_SAVING : WIFI_POWER_NORMAL);
-}
+PowerSaveLogic s_logic;             // loop() task only
 } // namespace
 
 void loadPowerSave() {
@@ -57,21 +45,19 @@ void powerSaveTick() {
     s_lastCheckMs = now;
 
     const BatteryStatus battery = getBatteryStatus();
-    const bool low = batteryLow(battery, LOW_BATTERY_PERCENT);
-    if (low != s_batteryLow) {
-        s_batteryLow = low;
-        if (low) logWarning("Battery low: %u%%, plug the board in", static_cast<unsigned>(battery.percent));
-    }
+    const bool homeWifi = WiFi.getMode() == WIFI_STA && WiFi.isConnected();
+    const PowerSaveDecision d = s_logic.update(s_enabled, battery, homeWifi, now, LOW_BATTERY_PERCENT);
 
-    const bool save = s_enabled && runsOnBattery(battery);
-    if (save != s_active) {
-        s_active = save;
-        s_onBatterySinceMs = now;
-        logInfo("%s", save ? "Power saving on (battery)" : "Power saving off");
+    if (d.batteryBecameLow) {
+        logWarning("Battery low: %u%%, plug the board in", static_cast<unsigned>(battery.percent));
     }
-    // Only while connected to the home network (station mode): the setup network
-    // (access point) is left alone.
-    if (WiFi.getMode() == WIFI_STA && WiFi.isConnected()) applyWifiSaving(save);
-    else s_wifiSaving = WifiSaving::Unknown;
-    setDisplayAsleep(save && now - s_onBatterySinceMs >= POWER_SAVE_SCREEN_DELAY_MS);
+    if (d.activeChanged) {
+        s_active = d.active;
+        logInfo("%s", d.active ? "Power saving on (battery)" : "Power saving off");
+    }
+    if (d.applyWifi) {
+        esp_wifi_set_ps(d.wifiSaving ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
+        WiFi.setTxPower(d.wifiSaving ? WIFI_POWER_SAVING : WIFI_POWER_NORMAL);
+    }
+    setDisplayAsleep(d.screenAsleep);
 }

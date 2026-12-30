@@ -126,7 +126,7 @@ export default {
   "mqtt.server": "Servidor",
   "mqtt.port": "Puerto",
   "mqtt.user": "Usuario",
-  "mqtt.password": "Contraseña",
+  "mqtt.password": "Contraseña", // NOSONAR: field label ("password" in Spanish), not a password
   "mqtt.discovery": "Prefijo de descubrimiento",
   "mqtt.clearPassword": "Quitar la contraseña",
 
@@ -157,7 +157,7 @@ export default {
   "wifi.connected": "Conectado a «{ssid}»",
   "wifi.disconnected": "Wi-Fi no conectado",
   "wifi.ssid": "Nombre de la red (SSID)",
-  "wifi.password": "Contraseña",
+  "wifi.password": "Contraseña", // NOSONAR: field label ("password" in Spanish), not a password
   "wifi.passwordKeep": "Déjalo vacío para mantener la contraseña actual",
   "wifi.show": "Mostrar la contraseña",
   "wifi.scan": "Buscar redes",

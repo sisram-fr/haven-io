@@ -48,6 +48,8 @@
 #include <WiFi.h>
 #include "network/wifi_connection.h"
 #include "network/guest_access.h"
+#include "network/backup_upload_guard.h"
+#include "network/wifi_scan_logic.h"
 #include "core/battery.h"
 #include "core/power_saver.h"
 #if defined(SYSLOG)
@@ -366,35 +368,25 @@ void handleDownloadRemotes(AsyncWebServerRequest *request) {
 static constexpr char UPLOAD_TEMP_FILE[] = "/upload.json.tmp";
 static constexpr size_t MAX_BACKUP_FILE_SIZE = 32 * 1024;
 // haven-io (audit): one upload at a time, and the checked file belongs to the request that
-// sent it. Before, a second upload (another tab) wrote into the same temporary file and
-// the first one could restore the other's file. An upload that stops sending is
-// forgotten after BACKUP_UPLOAD_TIMEOUT_MS.
-static constexpr unsigned long BACKUP_UPLOAD_TIMEOUT_MS = 10000;
-static const AsyncWebServerRequest *s_backupUpload = nullptr;       // writing the temporary file
-static unsigned long s_backupUploadAt = 0;                          // its last received part
-static const AsyncWebServerRequest *s_backupValidFor = nullptr;     // its file was checked
-static const AsyncWebServerRequest *s_backupRefusedBusy = nullptr;  // refused: another one running
+// sent it (network/backup_upload_guard). Before, a second upload (another tab) wrote into the
+// same temporary file and the first one could restore the other's file.
+static constexpr uint32_t BACKUP_UPLOAD_TIMEOUT_MS = 10000;  // an upload that stops sending is forgotten
+static BackupUploadGuard s_backupUpload(BACKUP_UPLOAD_TIMEOUT_MS);
 
 static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint8_t *data,
                               size_t len, bool final) {
   if (!index) {
-    if (s_backupUpload && s_backupUpload != request && millis() - s_backupUploadAt < BACKUP_UPLOAD_TIMEOUT_MS) {
-      s_backupRefusedBusy = request;
-      return;
-    }
-    s_backupUpload = request;
-    s_backupValidFor = nullptr;
+    if (!s_backupUpload.begin(request, millis())) return;  // another upload is running
     removeFile(UPLOAD_TEMP_FILE);
     request->_tempFile = LittleFS.open(UPLOAD_TEMP_FILE, "w");
   }
-  if (request != s_backupUpload || !request->_tempFile) {
+  if (!s_backupUpload.receiving(request, millis()) || !request->_tempFile) {
     return;  // refused, not opened, or already dropped as too big
   }
-  s_backupUploadAt = millis();
   if (index + len > MAX_BACKUP_FILE_SIZE) {
     request->_tempFile.close();
     removeFile(UPLOAD_TEMP_FILE);
-    s_backupUpload = nullptr;
+    s_backupUpload.finish(request, false);
     return;
   }
   if (len) {
@@ -406,30 +398,26 @@ static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint
     JsonDocument doc;
     const bool valid = f && !deserializeJson(doc, f) && doc.is<JsonObject>();
     f.close();
-    if (valid) {
-      s_backupValidFor = request;
-    } else {
-      removeFile(UPLOAD_TEMP_FILE);
-    }
-    s_backupUpload = nullptr;
+    if (!valid) removeFile(UPLOAD_TEMP_FILE);
+    s_backupUpload.finish(request, valid);
   }
 }
 
 // True when this request sent a checked file (which it may now use once).
 static bool takeBackupUpload(AsyncWebServerRequest *request) {
-  if (s_backupRefusedBusy == request) {
-    s_backupRefusedBusy = nullptr;
-    request->send(409, "application/json",
-                  "{\"success\":false,\"message\":\"Another backup upload is in progress\"}");
-    return false;
+  switch (s_backupUpload.take(request)) {
+    case BackupUploadGuard::Result::Ok:
+      return true;
+    case BackupUploadGuard::Result::Busy:
+      request->send(409, "application/json",
+                    "{\"success\":false,\"message\":\"Another backup upload is in progress\"}");
+      return false;
+    case BackupUploadGuard::Result::Invalid:
+      break;
   }
-  if (s_backupValidFor != request) {
-    request->send(400, "application/json",
-                  "{\"success\":false,\"message\":\"Invalid file: a JSON backup of 32 KB at most is expected\"}");
-    return false;
-  }
-  s_backupValidFor = nullptr;
-  return true;
+  request->send(400, "application/json",
+                "{\"success\":false,\"message\":\"Invalid file: a JSON backup of 32 KB at most is expected\"}");
+  return false;
 }
 
 void handleUploadDevicesDone(AsyncWebServerRequest *request) {
@@ -742,40 +730,37 @@ void handleApiWifiGet(AsyncWebServerRequest *request, JsonObject &root) {
   root["webPasswordSet"] = webPasswordSet();  // setup page: password required if false
 }
 
-// haven-io (audit): the scan runs in the background. Before, two blocking scans (up to
-// ~5 s) froze the web server, the WebSocket and MQTT, and could trip the AsyncTCP watchdog.
-// The page calls again while "scanning" is true; results older than this are not reused.
-static constexpr unsigned long WIFI_SCAN_RESULT_MAX_AGE_MS = 30000;
-static bool s_wifiScanStarted = false;
-static bool s_wifiScanRetried = false;        // second pass with hidden networks, when nothing was found
-static unsigned long s_wifiScanStartedAt = 0;
+// haven-io (audit): the scan runs in the background (steps in network/wifi_scan_logic).
+// Before, two blocking scans (up to ~5 s) froze the web server, the WebSocket and MQTT, and
+// could trip the AsyncTCP watchdog. The page calls again while "scanning" is true.
+static constexpr uint32_t WIFI_SCAN_RESULT_MAX_AGE_MS = 30000;  // older results are not reused
+static WifiScanState s_wifiScan;
 
 static bool startWifiScan(bool showHidden) {
   WiFi.scanDelete();
   // haven-io: do not cut the setup network during the scan
   // (before: WiFi.mode(WIFI_STA), which closed the access point).
   WiFi.enableSTA(true);
-  s_wifiScanStartedAt = millis();
-  s_wifiScanStarted = WiFi.scanNetworks(true, showHidden) == WIFI_SCAN_RUNNING;
-  return s_wifiScanStarted;
+  s_wifiScan.started = WiFi.scanNetworks(true, showHidden) == WIFI_SCAN_RUNNING;
+  s_wifiScan.startedAtMs = millis();
+  return s_wifiScan.started;
 }
 
 void handleApiWifiScan(AsyncWebServerRequest *request, JsonObject &root) {
   int count = WiFi.scanComplete();
-  if (count == WIFI_SCAN_RUNNING) {
+  const WifiScanStep step = nextWifiScanStep(s_wifiScan, count == WIFI_SCAN_RUNNING, count, millis(),
+                                             WIFI_SCAN_RESULT_MAX_AGE_MS);
+  if (step == WifiScanStep::Wait) {
     root["scanning"] = true;
     return;
   }
-  const bool fresh = s_wifiScanStarted && millis() - s_wifiScanStartedAt < WIFI_SCAN_RESULT_MAX_AGE_MS;
-  if (!fresh || (count == 0 && !s_wifiScanRetried)) {
-    s_wifiScanRetried = fresh;  // a fresh empty result: try once more with hidden networks
-    if (startWifiScan(fresh)) {
+  if (step != WifiScanStep::Report) {
+    if (startWifiScan(step == WifiScanStep::StartHidden)) {
       root["scanning"] = true;
       return;
     }
     count = WIFI_SCAN_FAILED;
   }
-  s_wifiScanStarted = false;
 
   root["scanning"] = false;
   root["count"] = count;

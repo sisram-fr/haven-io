@@ -30,7 +30,7 @@ From the repository root (PlatformIO, Node.js 20.19 or later):
 pio test -e native                 # unit tests (no board needed, g++ required)
 pio run                            # the 3 boards, no warning expected
 node .github/scripts/check_openapi.mjs   # needs "npm ci" in docs/ first
-cd web && npm ci && npm run lint && npm run build
+cd web && npm ci && npm run lint && npm test && npm run build
 cd ../docs && npm ci && npx antora antora-playbook.yml --log-failure-level=warn
 ```
 

@@ -2,13 +2,15 @@
 // Run:  pio test -e native
 // They check the computations that do not depend on the hardware: AES,
 // hex conversions, 1W initial value and signature, blind position estimate,
-// MQTT topic parsing, firmware version comparison, battery level and power source, radio send time, guest page rules.
+// MQTT topic parsing, firmware version comparison, battery level and power source, radio send time, guest page rules,
+// power saving decisions, Wi-Fi scan steps, one backup upload at a time.
 // Modified by sqidram (2026) for Haven-io (audit): tests of the bounded hex parsing (too long, not hex).
 // Modified by sqidram (2026) for Haven-io (audit, quality): MQTT topic tests.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
 // Modified by sqidram (2026) for Haven-io: firmware version comparison tests.
 // Modified by sqidram (2026) for Haven-io: battery level tests.
 // Modified by sqidram (2026) for Haven-io: guest page tests (device list, home network, allowed URLs).
+// Modified by sqidram (2026) for Haven-io: power saving, Wi-Fi scan and backup upload tests.
 #include <unity.h>
 #include <string.h>
 #include <string>
@@ -19,6 +21,9 @@
 #include "../../src/devices/blind_position.cpp"
 #include "../../src/network/mqtt_topic.cpp"
 #include "../../src/network/guest_access.cpp"
+#include "../../src/network/wifi_scan_logic.cpp"
+#include "../../src/network/backup_upload_guard.cpp"
+#include "../../src/core/power_save_logic.cpp"
 #include "../../src/core/firmware_version.h"
 #include "../../src/core/battery.h"
 #include "../../src/radio/tx_airtime.h"
@@ -240,6 +245,121 @@ void test_battery_power_source() {
     TEST_ASSERT_FALSE(batteryLow(status, 20));           // charging: not "low"
 }
 
+static BatteryStatus onBattery(uint8_t percent) {
+    BatteryStatus b;
+    b.measured = true;
+    b.present = true;
+    b.percent = percent;
+    return b;
+}
+
+void test_power_save_on_battery() {
+    PowerSaveLogic logic;
+    BatteryStatus usb = onBattery(90);
+    usb.charging = true;
+
+    PowerSaveDecision d = logic.update(true, usb, true, 1000, 20);
+    TEST_ASSERT_FALSE(d.active);
+    TEST_ASSERT_FALSE(d.activeChanged);
+    TEST_ASSERT_TRUE(d.applyWifi);           // first time connected: normal settings applied
+    TEST_ASSERT_FALSE(d.wifiSaving);
+
+    d = logic.update(true, onBattery(80), true, 2000, 20);  // unplugged
+    TEST_ASSERT_TRUE(d.activeChanged);
+    TEST_ASSERT_TRUE(d.active);
+    TEST_ASSERT_TRUE(d.applyWifi);
+    TEST_ASSERT_TRUE(d.wifiSaving);
+    TEST_ASSERT_FALSE(d.screenAsleep);       // not yet: 30 s delay
+
+    d = logic.update(true, onBattery(80), true, 2000 + PowerSaveLogic::SCREEN_DELAY_MS, 20);
+    TEST_ASSERT_FALSE(d.activeChanged);
+    TEST_ASSERT_FALSE(d.applyWifi);          // already applied
+    TEST_ASSERT_TRUE(d.screenAsleep);
+
+    d = logic.update(true, usb, true, 40000, 20);  // plugged in again
+    TEST_ASSERT_TRUE(d.activeChanged);
+    TEST_ASSERT_FALSE(d.active);
+    TEST_ASSERT_TRUE(d.applyWifi);
+    TEST_ASSERT_FALSE(d.wifiSaving);
+    TEST_ASSERT_FALSE(d.screenAsleep);
+}
+
+void test_power_save_setting_and_wifi() {
+    PowerSaveLogic logic;
+    PowerSaveDecision d = logic.update(false, onBattery(80), true, 1000, 20);  // setting off
+    TEST_ASSERT_FALSE(d.active);
+    TEST_ASSERT_FALSE(d.wifiSaving);
+
+    d = logic.update(true, onBattery(80), false, 2000, 20);  // setup network: Wi-Fi left alone
+    TEST_ASSERT_TRUE(d.active);
+    TEST_ASSERT_FALSE(d.applyWifi);
+    d = logic.update(true, onBattery(80), true, 3000, 20);   // home Wi-Fi again: applied
+    TEST_ASSERT_TRUE(d.applyWifi);
+    TEST_ASSERT_TRUE(d.wifiSaving);
+    d = logic.update(true, onBattery(80), false, 4000, 20);  // disconnected...
+    d = logic.update(true, onBattery(80), true, 5000, 20);   // ...reconnected: applied again
+    TEST_ASSERT_TRUE(d.applyWifi);
+}
+
+void test_power_save_low_battery_warned_once() {
+    PowerSaveLogic logic;
+    TEST_ASSERT_FALSE(logic.update(true, onBattery(25), true, 0, 20).batteryBecameLow);
+    TEST_ASSERT_TRUE(logic.update(true, onBattery(19), true, 5000, 20).batteryBecameLow);
+    TEST_ASSERT_FALSE(logic.update(true, onBattery(18), true, 10000, 20).batteryBecameLow);  // once
+    BatteryStatus charging = onBattery(18);
+    charging.charging = true;
+    TEST_ASSERT_FALSE(logic.update(true, charging, true, 15000, 20).batteryBecameLow);
+    TEST_ASSERT_TRUE(logic.update(true, onBattery(17), true, 20000, 20).batteryBecameLow);  // low again
+}
+
+void test_wifi_scan_steps() {
+    WifiScanState state;
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, false, -2, 0, 30000) == WifiScanStep::Start);
+    state.started = true;  // started by the web server
+    state.startedAtMs = 0;
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, true, -1, 1000, 30000) == WifiScanStep::Wait);
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, false, 0, 2000, 30000) == WifiScanStep::StartHidden);
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, false, 0, 4000, 30000) == WifiScanStep::Report);  // tried once
+    TEST_ASSERT_FALSE(state.started);
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, false, 0, 5000, 30000) == WifiScanStep::Start);   // new request
+
+    state.started = true;
+    state.startedAtMs = 5000;
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, false, 4, 6000, 30000) == WifiScanStep::Report);  // networks found
+    state.started = true;
+    state.startedAtMs = 0;
+    TEST_ASSERT_TRUE(nextWifiScanStep(state, false, 4, 40000, 30000) == WifiScanStep::Start);  // too old
+}
+
+void test_backup_upload_one_at_a_time() {
+    BackupUploadGuard guard(10000);
+    int first = 0, second = 0;  // two requests (only their addresses are used)
+
+    TEST_ASSERT_TRUE(guard.begin(&first, 0));
+    TEST_ASSERT_TRUE(guard.receiving(&first, 100));
+    TEST_ASSERT_FALSE(guard.begin(&second, 200));       // another tab: refused
+    TEST_ASSERT_FALSE(guard.receiving(&second, 300));
+    guard.finish(&second, true);                        // ignored: not the writer
+    TEST_ASSERT_TRUE(guard.take(&second) == BackupUploadGuard::Result::Busy);
+    guard.finish(&first, true);
+    TEST_ASSERT_TRUE(guard.take(&second) == BackupUploadGuard::Result::Invalid);  // not its file
+    TEST_ASSERT_TRUE(guard.take(&first) == BackupUploadGuard::Result::Ok);
+    TEST_ASSERT_TRUE(guard.take(&first) == BackupUploadGuard::Result::Invalid);   // once only
+}
+
+void test_backup_upload_dropped_or_stalled() {
+    BackupUploadGuard guard(10000);
+    int first = 0, second = 0;
+    TEST_ASSERT_TRUE(guard.begin(&first, 0));
+    guard.finish(&first, false);                        // too big or not JSON
+    TEST_ASSERT_TRUE(guard.take(&first) == BackupUploadGuard::Result::Invalid);
+
+    TEST_ASSERT_TRUE(guard.begin(&first, 1000));        // stops sending...
+    TEST_ASSERT_TRUE(guard.begin(&second, 12000));      // ...forgotten after 10 s
+    guard.finish(&second, true);
+    TEST_ASSERT_TRUE(guard.take(&second) == BackupUploadGuard::Result::Ok);
+}
+
 void test_dev_version_detected() {
     TEST_ASSERT_TRUE(isDevVersion("0.1.0-dev"));
     TEST_ASSERT_FALSE(isDevVersion("0.1.0"));
@@ -314,6 +434,12 @@ int main(int, char **) {
     RUN_TEST(test_topic_other_shapes_rejected);
     RUN_TEST(test_battery_percent);
     RUN_TEST(test_battery_power_source);
+    RUN_TEST(test_power_save_on_battery);
+    RUN_TEST(test_power_save_setting_and_wifi);
+    RUN_TEST(test_power_save_low_battery_warned_once);
+    RUN_TEST(test_wifi_scan_steps);
+    RUN_TEST(test_backup_upload_one_at_a_time);
+    RUN_TEST(test_backup_upload_dropped_or_stalled);
     RUN_TEST(test_dev_version_detected);
     RUN_TEST(test_newer_version);
     RUN_TEST(test_frame_airtime);

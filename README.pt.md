@@ -26,7 +26,7 @@ As regras e as verificações a executar estão em [CONTRIBUTING.md](CONTRIBUTIN
 
 1. Reporte um erro ou sugira uma ideia nas [issues](https://github.com/sisram-fr/haven-io/issues).
 2. Para uma alteração: faça um fork do repositório, crie um ramo e abra uma pull request.
-3. Antes de a enviar, verifique se tudo compila: `pio test -e native && pio run` (a partir da raiz), e `cd web && npm run lint && npm run build`. As mesmas verificações são executadas automaticamente em cada pull request.
+3. Antes de a enviar, verifique se tudo compila: `pio test -e native && pio run` (a partir da raiz), e `cd web && npm run lint && npm test && npm run build`. As mesmas verificações são executadas automaticamente em cada pull request.
 4. Uma alteração visível? Atualize a documentação (em francês **e** em inglês) e adicione uma linha ao [`CHANGELOG.md`](CHANGELOG.md).
 5. Nunca ponha uma palavra-passe, chave ou token no código: tudo é público.
 

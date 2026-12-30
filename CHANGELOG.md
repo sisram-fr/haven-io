@@ -34,6 +34,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 ### Security
 - Any web address containing `..` is refused, also on the setup network: such a path could have read a file of the board, such as the device keys.
 
+### Tests
+- Unit tests on the PC for the power saving decisions, the background Wi-Fi scan and the "one backup upload at a time" rule (31 firmware tests). This logic now lives in small files without hardware (`core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`).
+- Web interface tests with Vitest against a fake board (`npm test` in `web/`): API access, background Wi-Fi scan, translations of the 7 languages, live link reconnection, Settings cards, guest and setup pages. They run in the CI.
+- Test coverage (firmware and web interface) is measured in the CI and sent to SonarQube; code that only drives the hardware is left out of the measure (`sonar-project.properties`).
+
 ### Documentation
 - Hardware page: new "Where to buy" section (shop links and USB port of each supported board), and more boards listed as not working (SX1262: Heltec V4, Heltec Wireless Tracker, LilyGo T3S3 SX1262 variant).
 
