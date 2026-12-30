@@ -73,8 +73,8 @@ function Guest() {
 
   useEffect(() => {
     document.title = "Haven-io — " + t("guest.title");
-    refresh();
-    const timer = setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+    void refresh();  // errors are shown by refresh itself
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh, t]);
 
