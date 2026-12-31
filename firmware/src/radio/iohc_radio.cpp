@@ -13,6 +13,7 @@
 // Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at PayloadReady).
 // Modified by sqidram (2026) for Haven-io: time on air of each frame sent counted (duty cycle).
 // Modified by sqidram (2026) for Haven-io (security notes F3, F5d, F5e): receive handling under the send lock and never during a send, "sent" only on DIO0, radio in standby before a send starts; send queue bounded; preamble lengths named in bytes.
+// Modified by sqidram (2026) for Haven-io: no ++ on a volatile counter (deprecated in C++20).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -366,7 +367,7 @@ void iohcRadio::onTxTicker(void *arg) {
         // inform callback we finished sending this packet, this transfers ownership of the packet to the callback queue
         radio->sent(packet);
 
-        radio->txCounter++;
+        radio->txCounter = radio->txCounter + 1;  // C++20: no ++ on a volatile
 
 
         // 🛑 Check if all packets are sent

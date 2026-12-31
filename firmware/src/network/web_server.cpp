@@ -17,6 +17,7 @@
 // Modified by sqidram (2026) for Haven-io: /api/network sends back the saved DHCP, fixed address and time server.
 // Modified by sqidram (2026) for Haven-io: screen page control (/api/display/page: previous, next, hold, loop).
 // Modified by sqidram (2026) for Haven-io (security notes S1-S3): request rules in network/web_auth_logic; uploads checked at their first part; Digest login checked by the board (nonce, counter, path); the setup network asks for the web password once it is set; a password change asks for the current one.
+// Modified by sqidram (2026) for Haven-io: guest device list read from a named array (GCC 14 dangling-reference warning).
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -1371,7 +1372,8 @@ void handleApiGuestSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObje
   std::vector<std::string> ids = s_guestDevices;
   if (doc["devices"].is<JsonArray>()) {
     std::string list;
-    for (JsonVariant v : doc["devices"].as<JsonArray>()) {
+    const JsonArray devices = doc["devices"].as<JsonArray>();
+    for (JsonVariant v : devices) {
       const char *id = v.as<const char *>();
       if (!list.empty()) list += ',';
       list += id != nullptr ? id : "";
