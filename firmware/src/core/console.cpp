@@ -9,6 +9,7 @@
 //   for the console and the web (Cmd::execute), one command at a time; cat, rm and editRemote check their arguments.
 // Modified by sqidram (2026) for Haven-io (audit): mqttUser / mqttPass without a value remove it (B7); mode4 variant (B4).
 // Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind); time1W takes an optional closing time; scans refused over the radio send time limit.
+// Modified by sqidram (2026) for Haven-io (security note F5f): mode3 removed (it sent "open", not the light or up/down command of a real remote).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -162,9 +163,6 @@ void createCommands() {
     });
     Cmd::addHandler("mode2", "1W Mode2", [](Tokens *cmd)-> void {
         IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Mode2, cmd);
-    });
-    Cmd::addHandler("mode3", "1W Mode3", [](Tokens *cmd)-> void {
-        IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Mode3, cmd);
     });
     Cmd::addHandler("mode4", "1W Mode4: mode4 <device> [2 = second variant]", [](Tokens *cmd)-> void {
         IOHC::iohcRemote1W::getInstance()->cmd(IOHC::RemoteButton::Mode4, cmd);

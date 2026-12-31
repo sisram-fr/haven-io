@@ -3,7 +3,9 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): size printed with %u.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: each remote is published to Home Assistant (added, renamed, removed, file restored).
+// Modified by sqidram (2026) for Haven-io (security notes F5b, F5c): file written through writeFileSafely; an entry without a device list is skipped, and a file with only such entries is refused (a blind file restored here by mistake).
 #include "devices/remote_map.h"
+#include "core/safe_file.h"
 #include "core/log_buffer.h"
 #include <ArduinoJson.h>
 #include <LittleFS.h>
@@ -68,11 +70,11 @@ namespace IOHC {
         }
         for (JsonPair kv : doc.as<JsonObject>()) {
             entry e{};
-            if (hexStringToBytes(kv.key().c_str(), e.node) != sizeof(e.node)) {
-                logWarning("RemoteMap.json: invalid address skipped: %s", kv.key().c_str());
+            JsonObject obj = kv.value().as<JsonObject>();
+            if (hexStringToBytes(kv.key().c_str(), e.node) != sizeof(e.node) || !obj["devices"].is<JsonArray>()) {
+                logWarning("RemoteMap.json: invalid entry skipped: %s", kv.key().c_str());
                 continue;
             }
-            JsonObject obj = kv.value().as<JsonObject>();
             e.name = obj["name"].as<std::string>();
             JsonArray jarr = obj["devices"].as<JsonArray>();
             for (auto v : jarr) {
@@ -82,7 +84,8 @@ namespace IOHC {
             publishToHomeAssistant(e.node, e.name);  // after a restored backup (at start-up: not connected yet)
         }
         logInfo("Loaded %u remotes map", static_cast<unsigned>(_entries.size()));
-        return true;
+        // A file with entries but none valid is not a remote map (a blind file restored here).
+        return !_entries.empty() || doc.as<JsonObject>().size() == 0;
     }
 
     const iohcRemoteMap::entry* iohcRemoteMap::find(const address node) const {
@@ -98,11 +101,6 @@ namespace IOHC {
     }
 
     bool iohcRemoteMap::save() {
-        fs::File f = LittleFS.open(REMOTE_MAP_FILE, "w");
-        if (!f) {
-            logError("Failed to open remote map for writing");
-            return false;
-        }
         JsonDocument doc;
         for (const auto &e : _entries) {
             auto jobj = doc[bytesToHexString(e.node, sizeof(e.node))].to<JsonObject>();
@@ -112,9 +110,9 @@ namespace IOHC {
                 jarr.add(d);
             }
         }
-        serializeJson(doc, f);
-        f.close();
-        return true;
+        std::string content;
+        serializeJson(doc, content);
+        return writeFileSafely(REMOTE_MAP_FILE, content);
     }
 
     bool iohcRemoteMap::add(const address node, const std::string &name) {

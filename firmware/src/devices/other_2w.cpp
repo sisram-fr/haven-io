@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): bounded hex parsing (C2).
 // Modified by sqidram (2026) for Haven-io (audit, quality): toggleRxLed().
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API.
+// Modified by sqidram (2026) for Haven-io (security note S4): a discovery opens the time window for the answers (system table).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -26,6 +27,8 @@
 #include "protocol/iohc_crypto.h"
 #include "radio/iohc_radio.h"
 #include "core/log_buffer.h"
+#include "devices/system_table.h"
+#include <esp_timer.h>
 #include <string>
 #include <vector>
 
@@ -98,6 +101,7 @@ namespace IOHC {
                     packets2send.push_back(packet);
                 }
                 toggleRxLed();
+                iohcSystemTable::getInstance()->openDiscovery(static_cast<uint32_t>(esp_timer_get_time() / 1000));
                 _radioInstance->send(packets2send);
                 break;
             }

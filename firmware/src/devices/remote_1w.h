@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): descriptionOf().
 // Modified by sqidram (2026) for Haven-io (audit, architecture): singleton pointer removed (local static).
 // Modified by sqidram (2026) for Haven-io: cover class and room of each blind (Home Assistant); separate closing time.
+// Modified by sqidram (2026) for Haven-io: buttons and blind rules moved to devices/remote_1w_logic (tested on the PC).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -28,6 +29,7 @@
 #include <vector>
 #include <string>
 #include "core/tokens.h"
+#include "devices/remote_1w_logic.h"
 #include "devices/blind_position.h"
 #include "user_config.h"
 
@@ -40,20 +42,6 @@
     Also, the address and private key can be configured within the same json file.
 */
 namespace IOHC {
-    enum class RemoteButton {
-        Pair,
-        Add,
-        Remove,
-        Open,
-        Close,
-        Stop,
-        Vent,
-        ForceOpen,
-        Position,
-        Absolute,
-        Mode1, Mode2, Mode3, Mode4
-    };
-
     class iohcRemote1W : public iohcDevice {
     public:
         struct remote {
@@ -69,7 +57,8 @@ namespace IOHC {
             uint32_t travelTimeDown{};  // haven-io: seconds to fully close (1W.json "travel_time_down")
             bool repeatOnNoResponse{false};
             BlindPosition positionTracker{};
-            enum class Movement { Idle, Opening, Closing } movement{Movement::Idle};
+            using Movement = BlindMovement;
+            Movement movement{Movement::Idle};
             float lastPublishedPosition{0.0f};
             float lastSavedPosition{0.0f};
             std::string lastPublishedState{};
