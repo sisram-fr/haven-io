@@ -12,6 +12,9 @@ So it creates *its own Wi-Fi network* so that you can give it the password.
 If the board has a screen, it shows `Setup WiFi AP` / `{setup-ap}`.
 This network has no password.
 
+IMPORTANT: During the first installation, your Wi-Fi password and the new web password cross this open network in clear.
+Do it at home, with no stranger nearby.
+
 == 2. Give your Wi-Fi to the board
 
 . A setup page opens by itself.
@@ -75,5 +78,10 @@ This is set in *Settings → Network → Fallback*:
 | Running retries | Number of failed reconnections, while running, before opening the fallback network | 3
 | Timeout | How long (in seconds) the fallback network stays open | 600
 |===
+
+Retries go from 1 to 20, the timeout from 30 to 3600 seconds (other values are brought back into this range).
+
+Once a web password is set, the setup page asks for it (user `admin`) before showing or changing the Wi-Fi.
+Someone nearby who makes the board lose your Wi-Fi can therefore not move it to another network.
 
 Next step: discover xref:interface-web.adoc[the web interface].

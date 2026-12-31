@@ -53,7 +53,7 @@ Son capteur *Signal* (partie *Diagnostic*) donne le niveau du signal du dernier 
 Les entités d'un volet sont nommées sans le nom du volet (Home Assistant l'ajoute devant) : « Volet Salon Pair », et non « Volet Salon Volet Salon pair ».
 
 La passerelle elle-même apparaît comme l'appareil *{gateway-name}*. Sa fiche indique la version du firmware, le modèle de carte, l'adresse MAC et un lien *Visiter* vers l'interface web.
-Son entité *Firmware* (une entité de *mise à jour*) indique la version installée, la dernière version publiée et un lien vers elle ; Home Assistant la signale quand une version plus récente existe.
+Son entité *Firmware* (une entité de *mise à jour*) indique la version installée, la dernière version publiée et un lien vers elle ; Home Assistant la signale quand une version plus récente existe. Sur les cartes LilyGo, elle n'indique que la version installée : la nouvelle version est affichée par l'interface web (xref:mises-a-jour.adoc[détails]).
 La carte ne se met pas à jour depuis Home Assistant : passez par l'interface web ou le câble USB (voir xref:mises-a-jour.adoc[]).
 Elle a aussi une entité *événement* « IOHC Radio Log » : chaque trame radio reçue ou envoyée y apparaît (type `1w_rx`, `1w_tx`, `2w_rx`, `2w_tx`, avec l'adresse d'origine et la commande).
 Utile pour vérifier qu'un appui sur une télécommande est bien entendu, ou pour déclencher une automatisation.
@@ -105,6 +105,7 @@ L'état passe par « en ouverture » / « en fermeture », puis « ouvert » / �
 * Pour que ces états soient justes, réglez bien le xref:appairage-volets.adoc#temps-de-course[temps de course] de chaque volet.
 * Pour que les ordres donnés avec la télécommande d'origine soient vus, xref:telecommandes.adoc[liez vos télécommandes].
 * Plusieurs volets en même temps ? Oui : utilisez une automatisation ou une scène Home Assistant.
+* *Un ordre envoyé pendant que la carte est hors ligne n'est pas exécuté plus tard* : la carte ignore les ordres gardés par le serveur MQTT (messages « retained »). Mieux vaut un ordre perdu qu'un ordre en retard : un volet, ou un portail, pourrait bouger en pleine nuit.
 
 == Pour aller plus loin : les topics MQTT
 
@@ -135,6 +136,25 @@ Dans les topics ci-dessous, remplacez `<id>` par l'identifiant du volet (par exe
 | `havenio/info/unknown_devices` | depuis la carte | `{"count":1,"devices":[{"address":"…","rssi":-80,"last":"close","seconds_ago":12,"last_seen":"…"}]}`
 | `havenio/info/tx_airtime` | depuis la carte | `{"percent":0.05,"used_ms":18000,"limit_percent":1}`
 |===
+
+[#acl]
+[TIP]
+====
+MQTT circule en clair, et tout client autorisé sur le serveur MQTT peut piloter les volets par ces topics.
+Donnez à la carte et à Home Assistant leurs propres utilisateurs, et n'autorisez `havenio/#` qu'à eux.
+Avec Mosquitto, un fichier ACL comme (noms d'utilisateur à adapter) :
+
+[source]
+----
+user haven-io
+topic readwrite havenio/#
+topic readwrite homeassistant/#
+
+user homeassistant
+topic readwrite havenio/#
+topic readwrite homeassistant/#
+----
+====
 
 NOTE: Le début des topics (`havenio`) et des identifiants Home Assistant (`havenio_`) se règle dans `firmware/include/user_config.h` (`MQTT_BASE_TOPIC`, `MQTT_ID_PREFIX`). Choisissez-le *avant* la première installation : le changer ensuite crée de nouvelles entités dans Home Assistant.
 

@@ -7,8 +7,11 @@ Chaque version liste ses changements.
 == Savoir si une mise à jour existe
 
 * Sur la page {releases-url}[Releases] : la version tout en haut est la plus récente.
-* Dans Home Assistant : l'entité *Firmware* de l'appareil *{gateway-name}* indique la version installée et la *dernière version* publiée, et se signale quand une *mise à jour est disponible*.
-  La carte vérifie GitHub une fois par jour, sur toutes les cartes (les LilyGo T3 et T3S3 se mettent ensuite à jour par câble USB).
+* Dans l'interface web, *Réglages → Système → Mise à jour* indique la dernière version publiée, avec un lien *Nouveautés*, et signale quand elle est plus récente que celle installée. La page demande elle-même à GitHub quand vous l'ouvrez (sur la carte Heltec, elle reprend la vérification de la carte quand votre navigateur n'a pas accès à Internet).
+* Dans Home Assistant (carte Heltec) : l'entité *Firmware* de l'appareil *{gateway-name}* indique la version installée et la *dernière version* publiée, et se signale quand une *mise à jour est disponible*.
+  La carte Heltec vérifie GitHub une fois par jour.
+* LilyGo T3 et T3S3 : la carte ne contacte pas GitHub elle-même (elle a trop peu de mémoire pour une requête HTTPS) ; c'est la *page web* qui demande à GitHub quand vous ouvrez *Réglages → Système*, votre navigateur doit donc avoir accès à Internet.
+  L'entité Home Assistant n'indique alors que la version installée. Ces cartes se mettent à jour par câble USB.
 * La version installée s'affiche dans *Réglages → Système* et en bas de chaque page de l'interface web.
 
 NOTE: Les versions marquées *Pre-release* sont des versions de test.
@@ -51,6 +54,9 @@ Sur la page {releases-url}[Releases], téléchargez les deux fichiers de votre c
 | LilyGo LoRa32 T3 V1.6.1 | `LilyGoLoraESP32_firmware.bin` | `LilyGoLoraESP32_filesystem.bin`
 | LilyGo T3S3 | `LilyGoT3S3_firmware.bin` | `LilyGoT3S3_filesystem.bin`
 |===
+
+TIP: Pour vérifier un téléchargement, prenez aussi le fichier `SHA256SUMS` de la version, puis lancez `sha256sum -c SHA256SUMS --ignore-missing` (Linux, macOS ; sous Windows, comparez avec `Get-FileHash <fichier>`).
+Avec la ligne de commande GitHub, `gh attestation verify <fichier> --repo {repo-slug}` vérifie que le fichier a été construit par le workflow de publication du projet.
 
 == Étape 3 : installer la mise à jour
 

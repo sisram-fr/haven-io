@@ -49,6 +49,7 @@ asciidoc:
     project-name: Haven-io
     # Addresses of YOUR fork
     repo-url: https://github.com/sisram-fr/haven-io
+    repo-slug: sisram-fr/haven-io
     releases-url: https://github.com/sisram-fr/haven-io/releases
     issues-url: https://github.com/sisram-fr/haven-io/issues
     donate-url: https://ko-fi.com/saidlasram

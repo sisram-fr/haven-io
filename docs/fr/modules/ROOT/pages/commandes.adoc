@@ -25,7 +25,7 @@ Dans les tableaux, `<volet>` désigne le *nom de description* du volet tel qu'il
 | `absolute <volet> <0-100>` | Position « brute » du volet (0 = ouvert, 100 = fermé)
 | `vent <volet>` | Position d'aération
 | `force <volet>` | Forcer l'ouverture
-| `mode1` … `mode4 <volet>` | Modes spéciaux du volet. `mode4 <volet> 2` envoie la deuxième variante du mode 4.
+| `mode1`, `mode2`, `mode4 <volet>` | Modes spéciaux du volet. `mode4 <volet> 2` envoie la deuxième variante du mode 4.
 |===
 
 == Gérer les volets (1W)
