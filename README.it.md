@@ -8,6 +8,8 @@ Haven-io è un gateway per la casa, su una scheda ESP32 con radio SX1276. Comand
 (tapparelle e finestre da tetto Somfy, Velux…) da un'interfaccia web e da **Home Assistant**, dove compaiono da soli (rilevamento MQTT).
 Tutto resta a casa tua: niente cloud, niente account, l'interfaccia funziona senza Internet.
 
+<p align="center"><img src="docs/en/modules/ROOT/images/haven-io-lilygo-t3.jpg" alt="Haven-io su una scheda LilyGo T3 V1.6.1 con antenna a 868 MHz, in una piccola scatola con la batteria" width="420"></p>
+
 📖 **Documentazione:** https://sisram-fr.github.io/haven-io/
 
 ## Requisiti

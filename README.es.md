@@ -8,6 +8,8 @@ Haven-io es una pasarela doméstica basada en una placa ESP32 con una radio SX12
 (persianas y ventanas de tejado Somfy, Velux…) desde una interfaz web y desde **Home Assistant**, donde aparecen solos (descubrimiento MQTT).
 Todo se queda en casa: sin nube, sin cuenta, la interfaz funciona sin Internet.
 
+<p align="center"><img src="docs/en/modules/ROOT/images/haven-io-lilygo-t3.jpg" alt="Haven-io en una placa LilyGo T3 V1.6.1 con su antena de 868 MHz, en una cajita con su batería" width="420"></p>
+
 📖 **Documentación:** https://sisram-fr.github.io/haven-io/ (en inglés y francés)
 
 ## Requisitos

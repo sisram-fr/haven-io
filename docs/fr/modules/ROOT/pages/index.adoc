@@ -12,6 +12,9 @@ Il permet de piloter des *volets roulants, stores et screens io-homecontrol* (So
 Le boîtier est une carte *ESP32* équipée d'une puce radio *SX1276* (868 MHz).
 Elle « parle » le même langage radio que vos télécommandes d'origine.
 
+.{project-name} sur une LilyGo T3 V1.6.1, avec son antenne 868 MHz et sa batterie
+image::haven-io-lilygo-t3.jpg[{project-name} sur une carte LilyGo T3,420]
+
 == Comment ça marche
 
 [source,mermaid,subs="attributes+"]
