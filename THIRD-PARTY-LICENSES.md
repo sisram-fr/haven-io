@@ -12,13 +12,12 @@ with the source code); links are given for reference.
 
 | Component | Version | License | Copyright / source |
 |---|---|---|---|
-| Arduino core for ESP32 | 2.0.17 | LGPL-2.1-or-later | Espressif Systems and contributors — https://github.com/espressif/arduino-esp32 |
-| ESP-IDF (inside the Arduino core) | 4.4 | Apache-2.0 (components under their own licenses: FreeRTOS MIT, lwIP BSD-3-Clause, Mbed TLS Apache-2.0…) | Espressif Systems — https://github.com/espressif/esp-idf |
+| Arduino core for ESP32 | 3.3.12 | LGPL-2.1-or-later | Espressif Systems and contributors — https://github.com/espressif/arduino-esp32 |
+| ESP-IDF (inside the Arduino core) | 5.5 | Apache-2.0 (components under their own licenses: FreeRTOS MIT, lwIP BSD-3-Clause, Mbed TLS Apache-2.0…) | Espressif Systems — https://github.com/espressif/esp-idf |
 | ArduinoJson | 7.4.3 | MIT | © 2014-2026 Benoit Blanchon — https://github.com/bblanchon/ArduinoJson |
 | AsyncTCP | 3.6.1 | LGPL-3.0 | Hristo Gochkov, ESP32Async — https://github.com/ESP32Async/AsyncTCP |
 | ESPAsyncWebServer | 3.12.1 | LGPL-3.0 | Hristo Gochkov, ESP32Async — https://github.com/ESP32Async/ESPAsyncWebServer |
-| AsyncMqttClient (fork HeMan) | 2.1.0 (commit d7c5f97) | MIT | © 2015 Marvin Roger — https://github.com/HeMan/async-mqtt-client |
-| AsyncTCP (esphome, needed by AsyncMqttClient) | 2.1.4 | LGPL-3.0 | Hristo Gochkov, esphome — https://github.com/esphome/AsyncTCP |
+| espMqttClient | 1.7.3 | MIT | © 2022 Bert Melis — https://github.com/bertmelis/espMqttClient |
 | Adafruit SSD1306 | 2.5.18 | BSD-3-Clause | © 2012 Adafruit Industries — https://github.com/adafruit/Adafruit_SSD1306 |
 | Adafruit GFX Library | 2.0.1 | BSD-2-Clause | © 2012 Adafruit Industries — https://github.com/adafruit/Adafruit-GFX-Library |
 | Adafruit BusIO | 1.17.4 | MIT | © 2017 Adafruit Industries — https://github.com/adafruit/Adafruit_BusIO |

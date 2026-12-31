@@ -194,8 +194,8 @@ Envoyez-les avec la xref:installation.adoc#methode-a[méthode A] (navigateur), o
 [#versions]
 === Versions des outils
 
-`platformio.ini` *fige* les versions : `espressif32@7.0.1` (Arduino 2.0.17) et les bibliothèques.
-Ne passez pas à une version plus récente de `espressif32` : à partir de la 7.1.0 (Arduino 3.x), la compilation échoue (`mbedtls/aes.h` introuvable).
+`platformio.ini` *fige* les versions : `espressif32@8.0.0` (Arduino 3.3.12, ESP-IDF 5.5, GCC 14) et les bibliothèques.
+Ne passez pas à `espressif32` 9.x (Arduino 4.0, ESP-IDF 6) : la compilation échoue (`mbedtls/aes.h` introuvable), il faudrait d'abord porter le chiffrement AES des trames radio.
 
 [#tests]
 === Lancer les tests automatiques

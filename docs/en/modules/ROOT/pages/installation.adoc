@@ -194,8 +194,8 @@ Flash them with xref:installation.adoc#methode-a[method A] (browser), or through
 [#versions]
 === Tool versions
 
-`platformio.ini` *pins* the versions: `espressif32@7.0.1` (Arduino 2.0.17) and the libraries.
-Do not move to a newer `espressif32`: from 7.1.0 (Arduino 3.x), the build fails (`mbedtls/aes.h` not found).
+`platformio.ini` *pins* the versions: `espressif32@8.0.0` (Arduino 3.3.12, ESP-IDF 5.5, GCC 14) and the libraries.
+Do not move to `espressif32` 9.x (Arduino 4.0, ESP-IDF 6): the build fails (`mbedtls/aes.h` not found), the AES encryption of the radio frames would first have to be ported.
 
 [#tests]
 === Run the automated tests

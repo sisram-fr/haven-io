@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- Firmware built with Arduino 3.3.12 (ESP-IDF 5.5) and GCC 14.2: official PlatformIO `espressif32@8.0.0` instead of 7.0.1 (Arduino 2.0.17, GCC 8.4). The firmware is larger: LilyGo T3 about 95 % of its partition (83 % before), T3S3 93 %, Heltec 64 %.
+- MQTT through espMqttClient 1.7.3 instead of AsyncMqttClient (no longer maintained since 2024). Topics, Home Assistant IDs and messages are unchanged: nothing to redo in Home Assistant.
+- MQTT reconnection: when the broker does not answer, the next attempt waits 5 s, then 10, 20, 40 s, then 60 s (before: every 5 s, for hours). It still reconnects at once when Wi-Fi comes back or the MQTT settings are saved.
+- After a connection, the Home Assistant discovery is sent at the pace of the network (at most 8 messages waiting) instead of fixed pauses; a message is refused, not queued, while MQTT is offline or the largest free memory block is under 16 KB.
+- Firmware code: the MQTT library is used in one file only (`network/mqtt_connection`); the Home Assistant discovery (`network/ha_discovery`), the decoding of received commands (`network/mqtt_command`) and the reconnection rules (`network/mqtt_reconnect_logic`) have no Arduino code and are unit tested (85 tests, 75 before), including the Home Assistant IDs that must never change.
+
+### Fixed
+- An MQTT position that is not a number (`abc`) was read as 0 and closed the blind; it is now refused, like a travel time that is not a positive number.
+- Shell scripts keep LF line endings in a Windows checkout (`.gitattributes`): the `/check` and `/release` scripts did not run from a Git clone made on Windows.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

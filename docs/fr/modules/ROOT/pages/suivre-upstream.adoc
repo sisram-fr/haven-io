@@ -74,7 +74,7 @@ Dans {project-name}, chaque `.h` est à côté de son `.cpp`.
 | `blind_position` | `firmware/src/devices/blind_position`
 | `wifi_helper` | `firmware/src/network/wifi_connection`
 | `web_server_handler` | `firmware/src/network/web_server`
-| `mqtt_handler` | `firmware/src/network/mqtt`
+| `mqtt_handler` | `firmware/src/network/mqtt` (service), `mqtt_connection` (bibliothèque MQTT), `ha_discovery` (découverte Home Assistant), `mqtt_command` (ordres reçus), `mqtt_topic` (topics)
 | `syslog_helper` | `firmware/src/network/syslog_client`
 | `version_info` | `firmware/src/network/version_info`
 | `oled_display` | `firmware/src/display/oled`
