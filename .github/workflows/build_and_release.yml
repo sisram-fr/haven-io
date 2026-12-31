@@ -83,8 +83,23 @@ jobs:
         working-directory: web
         run: npm ci && npm run build
 
+      # RELEASE_VERSION gives the firmware its release number (firmware/scripts/firmware_version.py);
+      # without it, the build is numbered "<VERSION>-dev".
       - name: Build PlatformIO project
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
         run: pio run
+
+      - name: Check the firmware version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          for f in .pio/build/*/firmware.bin; do
+            if ! grep -aqF "$VERSION" "$f" || grep -aqF "${VERSION%%-*}-dev" "$f"; then
+              echo "::error::$f is not numbered $VERSION"
+              exit 1
+            fi
+          done
 
       - name: Build filesystem
         run: pio run -t buildfs
