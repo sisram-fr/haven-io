@@ -6,7 +6,7 @@
 openapi: 3.1.0
 info:
   title: Haven-io HTTP API
-  version: 0.2.0
+  version: 0.3.0
   summary: Local HTTP API of the Haven-io io-homecontrol gateway.
   description: |
     JSON API used by the web interface of the board. It answers only on the local network
