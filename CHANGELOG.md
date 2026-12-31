@@ -86,6 +86,9 @@ Fixes from an outside security review of 0.2.0-rc.3.
 - Web interface: Log page, setup form checks, file upload and download, current password, new-version check (67 tests).
 - SonarQube coverage: files that only compute are counted even in `radio/` and `display/` (`tx_airtime`, `page_picker`, `text_scroller`); 2W devices (`other_2w`, `cozy_2w`, real radio exchanges), `iohc_device` (reads the MAC address) and the hardware part of `remote_1w` are excluded, with the reason.
 
+### Fixed (found while testing 0.2.0-rc.4)
+- The 0.2.0-rc.4 files called themselves `0.2.0-dev`: the release build no longer received the tag name. The release workflow now checks the number of every built firmware.
+
 ### Tests
 - Unit tests on the PC for the power saving decisions, the background Wi-Fi scan and the "one backup upload at a time" rule (35 firmware tests, with the "plugged in or on battery" estimate). This logic now lives in small files without hardware (`core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`, `core/power_source`).
 - Web interface tests with Vitest against a fake board (`npm test` in `web/`): API access, background Wi-Fi scan, translations of the 7 languages, live link reconnection, Settings cards, guest and setup pages. They run in the CI.
