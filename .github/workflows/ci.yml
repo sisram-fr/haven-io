@@ -26,8 +26,8 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -47,7 +47,7 @@ jobs:
       run:
         working-directory: firmware
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install cppcheck
         run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
       # Blocking: real errors only (invalid pointer, overflow...).
@@ -70,9 +70,13 @@ jobs:
     name: Firmware (unit tests + 3 boards)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: n-vr/setup-platformio-action@v1
-      - uses: actions/cache@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install PlatformIO
+        run: pip install -r .github/requirements-ci.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
           key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
@@ -97,13 +101,18 @@ jobs:
         if: env.SONAR_TOKEN == ''
         run: |
           echo "::warning::SONAR_TOKEN missing for this repository (organisation secret not shared with haven-io?): analysis skipped"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.SONAR_TOKEN != ''
         with:
           fetch-depth: 0   # full history: Sonar knows which code is new
-      - uses: n-vr/setup-platformio-action@v1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: env.SONAR_TOKEN != ''
-      - uses: actions/cache@v6
+        with:
+          python-version: '3.12'
+      - name: Install PlatformIO
+        if: env.SONAR_TOKEN != ''
+        run: pip install -r .github/requirements-ci.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: env.SONAR_TOKEN != ''
         with:
           path: ~/.platformio
@@ -114,11 +123,10 @@ jobs:
         if: env.SONAR_TOKEN != ''
         run: |
           pio test -e native_coverage
-          pip install gcovr
           mkdir -p reports
           gcovr --root . --filter firmware/src --object-directory .pio/build/native_coverage \
             --sonarqube reports/coverage-cpp.xml --print-summary
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.SONAR_TOKEN != ''
         with:
           node-version: 24
@@ -148,7 +156,7 @@ jobs:
           mkdir -p reports
           pio check -e HeltecLoraV2ESP32 --skip-packages --json-output \
             | python3 .github/scripts/clang_tidy_report.py reports/clang-tidy.txt
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.SONAR_TOKEN != ''
         with:
           name: cpp-reports
@@ -185,8 +193,8 @@ jobs:
       run:
         working-directory: docs
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

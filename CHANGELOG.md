@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-30
+## [0.2.0] - 2026-12-31
 
 ### Added
 - Spanish and Portuguese (Portugal) for the web interface, the setup page and the guest page, and README in both languages (7 languages in all).
@@ -48,6 +48,43 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 - READMEs: SonarQube quality gate badge of `develop`. SonarQube is not reachable from GitHub (Cloudflare Access): the CI downloads the badge with `SONAR_TOKEN` and pushes it to the `badges` branch.
 - SonarQube issues left on `develop` closed: un-awaited promises marked `void` (6 bugs); the board's `http://` address, example addresses in empty fields and demo data marked as accepted, with the reason (2 vulnerabilities, 13 code smells).
 - Badge: the CI asks SonarQube for the project's badge token (the badge route ignores `SONAR_TOKEN`, which gave "Project has not been found"), and never publishes an error badge.
+
+### New in 0.2.0-rc.4
+
+#### Security
+Fixes from an outside security review of 0.2.0-rc.3.
+- File uploads (`/api/firmware`, `/api/filesystem`, backups) are checked (password, `X-Haven-Request`, local name, not from the setup network) as soon as their first part arrives. Before, the check ran only once the whole file was received: anyone on the network could overwrite the filesystem (and lose every blind key) without the password. Only one firmware or filesystem upload at a time.
+- Setup network: once a web password is set, the Wi-Fi API asks for it there too. Before, someone nearby could make the board lose the home Wi-Fi, then move it to their own network.
+- Digest login checked by the board: a nonce it gave (10 minutes), each request counter once, the signed path must be the path asked. Before, one captured request could be sent again forever, for any address. Basic authentication is refused.
+- Changing or removing the web password asks for the current one (*Settings → System*, `currentPassword` in `/api/security`).
+- 2W discovery answers (0x2B) are kept only for 2 minutes after a discovery started on the board, only when complete, at most 32 devices, and the file is written only when it changes. Before, anyone with an 868 MHz transmitter could fill the memory and wear the flash.
+- Release: actions pinned by commit and Python tools by version (Dependabot keeps them current), publishing in its own job (the only one that may write), `SHA256SUMS` and a build provenance attestation with each release.
+- No internal address or name in the SonarQube action.
+
+#### Fixed
+- New-version check failed on every board (`X509 - Certificate verification failed`): GitHub now uses Let's Encrypt certificates. The Heltec firmware trusts the ISRG Root X1 and X2 roots as well as Sectigo, and checks only once its clock is set and with enough free memory.
+- LilyGo T3 and T3S3: the board no longer reaches GitHub itself. A successful HTTPS request needed up to 100 KB of memory, and the board restarted for lack of it. The web page now asks GitHub and compares the versions (*Settings → System → Update*); the Home Assistant entity shows only the installed version on these boards. About 190 KB of flash freed.
+- Error answers of the JSON API (wrong current password, invalid value…) were replaced by an empty `200 {}`: the refusal happened, but the page showed a success.
+- MQTT: a command sent while the board was offline (Wi-Fi or power cut) was run when it came back, maybe hours later: blinds are no longer announced with `"retain": true`, and kept commands are ignored.
+- Restoring a wrong file (for example the remotes file in the blinds slot) no longer loses every blind: the old file stays until the new one gives at least one valid device. Same for the remotes file.
+- `sysTable.json` and `RemoteMap.json` are written through a temporary file, like `1W.json`: a power cut while writing no longer loses them.
+- Home Assistant could keep 99 % for an open blind: the final position is now always sent when the blind stops.
+- Radio: a frame received just as a send started could cut its long wake-up preamble (an order that sometimes did nothing). The receive side now waits for the send lock and the radio is in standby before a send starts; only the "packet sent" signal ends a send.
+- Fallback network settings are kept in range (1 to 20 retries, 30 to 3600 s): 0 boot retries opened the setup network at every start.
+
+#### Changed
+- *Settings → System → Update* shows the latest published version, with a *What's new* link, and says when it is newer than the installed one. The page asks GitHub itself on every board; on the Heltec board, the board's own check (which feeds Home Assistant) is shown when the browser has no Internet access.
+- `1W.json` is no longer rewritten at each order (the sequence is already saved in NVS); it is written when the pairing changes, when the blind stops, and before a backup download.
+- At most 16 orders wait for the radio; more are refused and logged.
+- `mode3` console command removed: it sent "open", not the light or up/down command of a real remote.
+- The time an order takes in the web or MQTT task is written to the serial port.
+- 1W blinds: the rules (what each button does to the blind, its radio value, the frame shape, arrival at the target, the Home Assistant state, when to publish or save the position) are moved from `devices/remote_1w.cpp` to `devices/remote_1w_logic`, tested on the PC. Same behaviour.
+- README badge drawn by the CI from the quality gate status read with `SONAR_TOKEN`: SonarQube refused it the badge token (403), so the badge still showed "Project has not been found".
+
+#### Tests
+- Firmware: 37 more unit tests (75): radio frames as text, discovered objects, devices heard, remote map and system table files (fake file system in memory), screen text scrolling, radio send time of the last hour, rules of the 1W blinds, web request rules, Digest login, files written without loss, discovery window, fallback settings range.
+- Web interface: Log page, setup form checks, file upload and download, current password, new-version check (67 tests).
+- SonarQube coverage: files that only compute are counted even in `radio/` and `display/` (`tx_airtime`, `page_picker`, `text_scroller`); 2W devices (`other_2w`, `cozy_2w`, real radio exchanges), `iohc_device` (reads the MAC address) and the hardware part of `remote_1w` are excluded, with the reason.
 
 ### Tests
 - Unit tests on the PC for the power saving decisions, the background Wi-Fi scan and the "one backup upload at a time" rule (35 firmware tests, with the "plugged in or on battery" estimate). This logic now lives in small files without hardware (`core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`, `core/power_source`).

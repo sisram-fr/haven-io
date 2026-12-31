@@ -20,7 +20,11 @@ WARNING: L'API n'a pas de HTTPS. Ne l'exposez jamais sur Internet.
 Une carte installée avant cette version n'en a pas tant que vous n'en réglez pas un : l'interface affiche alors un rappel.
   Le navigateur demande alors l'utilisateur `admin` et ce mot de passe (authentification Digest : le mot de passe ne circule jamais en clair).
   Les scripts le donnent avec `--digest -u admin:<mot de passe>`.
+  La carte vérifie elle-même chaque connexion : le nonce doit être un de ceux qu'elle a donnés (valable 10 minutes), chaque compteur de requête (`nc`) n'est accepté qu'une fois, et l'adresse signée par le navigateur doit être l'adresse demandée.
+  Une requête captée sur le réseau ne peut donc pas être renvoyée. L'authentification Basic est refusée.
+  Pour changer ou retirer le mot de passe (`POST /api/security`), donnez l'actuel dans `currentPassword`.
   Oublié : tapez `webPass` seul sur la console USB pour le retirer.
+* *Envois de fichiers* (`/api/firmware`, `/api/filesystem`, sauvegardes) : vérifiés avec les mêmes règles dès leur premier morceau. Un envoi refusé n'écrit rien, et un seul envoi de firmware ou de système de fichiers à la fois (`409` sinon).
 * *Page invité* : `/guest.html`, les fichiers de l'interface (`/a/…`), `/api/guest/devices` et `/api/guest/action` ne demandent pas de mot de passe, mais seulement quand la page invité est active et seulement depuis le réseau de la maison (voir xref:interface-web.adoc#page-invite[la page invité]). `/api/guest/action` ne pilote que les appareils choisis pour la page.
 * *Pas de dossier parent* : une adresse qui contient `..` est refusée (`400`).
 
@@ -62,6 +66,9 @@ Pour la sécurité, les appareils connectés à *ce réseau* n'ont accès qu'à 
 
 Les autres adresses de l'API répondent `403`, et les autres pages renvoient vers `/setup.html`.
 Depuis votre réseau habituel, toute l'API reste disponible.
+
+*Une fois le mot de passe web choisi*, `/api/wifi`, `/api/wifi-scan` et `/api/network` le demandent aussi sur ce réseau (utilisateur `admin`) ; `/setup.html` et `/api/info` restent ouverts.
+Quelqu'un à proximité qui fait perdre votre Wi-Fi à la carte (en le brouillant, par exemple) ne peut alors plus l'envoyer sur un autre réseau.
 
 `POST /api/wifi` prend `ssid`, `password` et `webPassword` (mot de passe de l'interface web, 8 à 64 caractères).
 En mode configuration, `webPassword` est *obligatoire* tant que la carte n'en a pas, et *refusé* une fois qu'il est réglé : ce réseau ouvert ne peut jamais le remplacer (changez-le dans *Réglages → Système* ou avec `webPass` sur la console USB).

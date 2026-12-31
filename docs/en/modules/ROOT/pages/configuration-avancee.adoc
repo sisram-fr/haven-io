@@ -115,7 +115,7 @@ This part is unstable; see xref:commandes.adoc#commandes-2w[the 2W commands].
 
 == Notes for developers
 
-* The new-version check queries the GitHub API over HTTPS, with a root certificate pinned in `firmware/certs/github-ca.pem`.
+* On the Heltec board, the new-version check queries the GitHub API over HTTPS, with root certificates pinned in `firmware/certs/github-ca.pem` (Sectigo, and ISRG for Let's Encrypt, now used by GitHub). The LilyGo builds (`-DUPDATE_CHECK_IN_BROWSER` in `platformio.ini`) leave the check to the web page and hold no certificate.
 Only change it if the connection to `api.github.com` fails: the procedure is in `firmware/certs/github-ca.md`.
 * The version number is in `firmware/VERSION` (for example `0.1.0`). A build on your PC shows it followed by `-dev` (`0.1.0-dev`); a release build takes the tag number, without its `v`.
 Raise `firmware/VERSION` before tagging the next release.

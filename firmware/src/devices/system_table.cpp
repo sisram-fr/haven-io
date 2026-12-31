@@ -1,4 +1,5 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
+// Modified by sqidram (2026) for Haven-io (security notes S4, F5b): discovery window, bounded table, file written only on a change, through writeFileSafely.
 // Modified by sqidram (2026) for Haven-io: JSON read errors checked.
 // Modified by sqidram (2026) for Haven-io: discovered devices shown in the Log (discovered command); file rewritten instead of appended to (broken JSON); never-used functions removed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
@@ -23,6 +24,7 @@
 #include "core/log_buffer.h"
 #include <LittleFS.h>
 #include "core/file_system.h"
+#include "core/safe_file.h"
 #include <ArduinoJson.h>
 
 namespace IOHC {
@@ -36,14 +38,36 @@ namespace IOHC {
         return instance;
     }
 
+    void iohcSystemTable::openDiscovery(uint32_t nowMs) {
+        std::lock_guard<std::recursive_mutex> lock(_mutex);
+        _discoveryOpen = true;
+        _discoveryStartMs = nowMs;
+    }
+
+    bool iohcSystemTable::acceptsAnswers(uint32_t nowMs) const {
+        std::lock_guard<std::recursive_mutex> lock(_mutex);
+        return _discoveryOpen && nowMs - _discoveryStartMs < ANSWER_WINDOW_MS;
+    }
+
     bool iohcSystemTable::addObject(address node, address backbone, uint8_t actuator[2], uint8_t manufacturer, uint8_t flags) {
         const std::string key = bytesToHexString(node, 3);
         std::lock_guard<std::recursive_mutex> lock(_mutex);
-        auto *obj = new iohcObject(node, backbone, actuator, manufacturer, flags);
         auto it = _objects.find(key);
         const bool inserted = it == _objects.end();
-        if (!inserted) delete it->second;   // before: the old object was never freed
-        _objects[key] = obj;
+        if (inserted && _objects.size() >= MAX_OBJECTS) {
+            logWarning("Discovered device %s ignored: table full (%u)", key.c_str(), static_cast<unsigned>(MAX_OBJECTS));
+            return false;
+        }
+        auto *obj = new iohcObject(node, backbone, actuator, manufacturer, flags);
+        if (!inserted) {
+            // A device answers several times: the flash memory is written only when it changed.
+            const bool same = it->second->serialize() == obj->serialize();
+            delete it->second;   // before: the old object was never freed
+            it->second = obj;
+            if (same) return false;
+        } else {
+            _objects[key] = obj;
+        }
         logInfo("Discovered: %s", obj->describe().c_str());
         this->save();
         return inserted;
@@ -87,15 +111,14 @@ namespace IOHC {
     }
 
     bool iohcSystemTable::save()  {
-        // haven-io: "w" (replace); before, "a+" appended a 2nd JSON object and broke the file.
-        fs::File f = LittleFS.open(IOHC_SYS_TABLE, "w");
-        if (!f) return false;
+        // haven-io: the whole file is replaced (before, "a+" appended a 2nd JSON object and broke
+        // it), through a temporary file (security note F5b: a power cut no longer loses it).
         JsonDocument doc;
         for (const auto &[key, obj] : _objects)
             doc[key]["values"] = obj->serialize();
-        serializeJson(doc, f);
-        f.close();
-        return true;
+        std::string content;
+        serializeJson(doc, content);
+        return writeFileSafely(IOHC_SYS_TABLE, content);
     }
 
     std::vector<std::pair<std::string, std::string>> iohcSystemTable::entries() const {

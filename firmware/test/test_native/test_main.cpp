@@ -10,9 +10,11 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log functions stubbed.
 // Modified by sqidram (2026) for Haven-io: firmware version comparison tests.
 // Modified by sqidram (2026) for Haven-io: battery level tests.
+// Modified by sqidram (2026) for Haven-io: runs the device, frame, file, screen text and radio send time tests of test_devices.cpp.
 // Modified by sqidram (2026) for Haven-io: guest page tests (device list, home network, allowed URLs).
 // Modified by sqidram (2026) for Haven-io: power saving, Wi-Fi scan and backup upload tests.
 // Modified by sqidram (2026) for Haven-io: power source (USB or battery) estimate tests.
+// Modified by sqidram (2026) for Haven-io: runs the security tests of test_security.cpp (web requests, uploads, Digest login, setup network).
 // Modified by sqidram (2026) for Haven-io: screen page control tests.
 #include <unity.h>
 #include <string.h>
@@ -38,6 +40,9 @@ void logDebug(const char *, ...) {}
 void logInfo(const char *, ...) {}
 void logWarning(const char *, ...) {}
 void logError(const char *, ...) {}
+
+void run_device_tests();  // test_devices.cpp
+void run_security_tests();  // test_security.cpp
 
 void setUp() { g_fakeTimeUs = 0; }
 void tearDown() {}
@@ -535,5 +540,7 @@ int main(int, char **) {
     RUN_TEST(test_guest_device_list);
     RUN_TEST(test_guest_home_network);
     RUN_TEST(test_guest_urls);
+    run_device_tests();  // test_devices.cpp
+    run_security_tests();  // test_security.cpp
     return UNITY_END();
 }

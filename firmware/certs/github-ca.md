@@ -1,6 +1,6 @@
 # GitHub CA Maintenance
 
-`github-ca.pem` is the pinned root CA used for the firmware's HTTPS request to:
+`github-ca.pem` holds the pinned root CAs used for the firmware's HTTPS request to:
 
 - `https://api.github.com/repos/<owner>/<repo>/releases/latest`
 
@@ -24,11 +24,20 @@ From the repository root, run:
 openssl s_client -showcerts -servername api.github.com -connect api.github.com:443 </dev/null
 ```
 
-Look for the certificate chain. At the time this file was last updated, `api.github.com` chained to:
+Look for the certificate chain. On 2026-12-31, `api.github.com` chained to:
 
 - leaf: `*.github.com`
-- intermediate: `Sectigo Public Server Authentication CA DV E36`
-- root: `Sectigo Public Server Authentication Root E46`
+- intermediates: Let's Encrypt `YE2`, `Root YE` (cross-signed by ISRG Root X2), `ISRG Root X2` (cross-signed by ISRG Root X1)
+
+Before, it chained to `Sectigo Public Server Authentication Root E46` (through `Sectigo Public Server Authentication CA DV E36`): the firmware then failed every update check with `X509 - Certificate verification failed` once GitHub switched.
+
+The file therefore holds three roots, so that a change between them does not break the check again:
+
+- `Sectigo Public Server Authentication Root E46` (until 2038-01-18)
+- `ISRG Root X1` (until 2035-06-04, SHA-256 `96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6`)
+- `ISRG Root X2` (until 2040-09-17, SHA-256 `69:72:9B:8E:15:A8:6E:FC:17:7A:57:AF:B7:17:1D:FC:64:AD:D2:8C:2F:CA:8C:F1:50:7E:34:45:3C:CB:14:70`)
+
+The ISRG roots were taken from the Ubuntu trust store (`/etc/ssl/certs/ISRG_Root_X1.pem`, `ISRG_Root_X2.pem`) and their fingerprints checked.
 
 Prefer pinning the root CA, not the leaf certificate.
 
@@ -40,9 +49,9 @@ Prefer pinning the root CA, not the leaf certificate.
 openssl s_client -showcerts -servername api.github.com -connect api.github.com:443 </dev/null
 ```
 
-2. Copy the root CA certificate block from the output into `certs/github-ca.pem`.
+2. Add the new root CA (self-signed, from a trust store) to `certs/github-ca.pem`; keep the other roots while GitHub may still use them.
 
-3. Make sure the file contains exactly one complete PEM certificate:
+3. Make sure the file contains only complete PEM certificates, one after the other:
 
 - starts with `-----BEGIN CERTIFICATE-----`
 - ends with `-----END CERTIFICATE-----`
@@ -54,10 +63,12 @@ openssl s_client -showcerts -servername api.github.com -connect api.github.com:4
 Before building or flashing, verify the file parses cleanly:
 
 ```sh
-openssl x509 -in certs/github-ca.pem -text -noout
+openssl crl2pkcs7 -nocrl -certfile certs/github-ca.pem | openssl pkcs7 -print_certs -noout
+openssl s_client -servername api.github.com -connect api.github.com:443 -CAfile certs/github-ca.pem </dev/null | grep "Verify return"
 ```
 
-If this fails, the PEM file is malformed and the firmware will fail TLS initialization.
+The first command lists every certificate of the file; the second must print `Verify return code: 0 (ok)`.
+If it fails, the firmware will fail its update check.
 
 ## How to validate the target server still chains to this root
 

@@ -12,6 +12,9 @@ Elle crée donc *son propre réseau Wi-Fi* pour que vous puissiez lui donner le 
 Si la carte a un écran, il affiche `Setup WiFi AP` / `{setup-ap}`.
 Ce réseau n'a pas de mot de passe.
 
+IMPORTANT: À la première installation, votre mot de passe Wi-Fi et le nouveau mot de passe web passent en clair sur ce réseau ouvert.
+Faites-le chez vous, sans inconnu à proximité.
+
 == 2. Donner votre Wi-Fi à la carte
 
 . Une page de configuration s'ouvre toute seule.
@@ -75,5 +78,10 @@ Ce comportement se règle dans *Réglages → Réseau → Fallback* :
 | Essais en marche | Nombre d'échecs de reconnexion, carte allumée, avant d'ouvrir le réseau de secours | 3
 | Délai | Durée (en secondes) pendant laquelle le réseau de secours reste ouvert | 600
 |===
+
+Les essais vont de 1 à 20, le délai de 30 à 3600 secondes (une autre valeur est ramenée dans ces limites).
+
+Une fois le mot de passe web choisi, la page de configuration le demande (utilisateur `admin`) avant d'afficher ou de changer le Wi-Fi.
+Quelqu'un à proximité qui fait perdre votre Wi-Fi à la carte ne peut donc pas l'envoyer sur un autre réseau.
 
 Étape suivante : découvrir xref:interface-web.adoc[l'interface web].

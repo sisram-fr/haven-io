@@ -20,7 +20,11 @@ WARNING: The API has no HTTPS. Never expose it to the Internet.
 A board installed before this version has none until you set one: the interface then shows a reminder.
   The browser then asks for the user `admin` and this password (Digest authentication: the password never travels in clear).
   Scripts give it with `--digest -u admin:<password>`.
+  The board checks each login itself: the nonce must be one it gave (valid 10 minutes), each request counter (`nc`) is accepted only once, and the path signed by the browser must be the path asked.
+  A request captured on the network can therefore not be sent again. Basic authentication is refused.
+  To change or remove the password (`POST /api/security`), give the current one in `currentPassword`.
   Forgotten: type `webPass` alone on the USB console to remove it.
+* *File uploads* (`/api/firmware`, `/api/filesystem`, backups): checked with the same rules as soon as their first part arrives. A refused upload writes nothing, and only one firmware or filesystem upload runs at a time (`409` otherwise).
 * *Guest page*: `/guest.html`, the interface files (`/a/…`), `/api/guest/devices` and `/api/guest/action` need no password, but only while the guest page is on and only from the home network (see xref:interface-web.adoc#guest-page[the guest page]). `/api/guest/action` only moves the devices chosen for the page.
 * *No parent folder*: an address containing `..` is refused (`400`).
 
@@ -62,6 +66,9 @@ For safety, devices connected to *this network* can only reach:
 
 Other API endpoints answer `403`, and other pages redirect to `/setup.html`.
 From your usual network, the whole API stays available.
+
+*Once a web password is set*, `/api/wifi`, `/api/wifi-scan` and `/api/network` ask for it on this network too (user `admin`); `/setup.html` and `/api/info` stay open.
+Someone nearby who makes the board lose your Wi-Fi (for example by jamming it) can then no longer move it to another network.
 
 `POST /api/wifi` takes `ssid`, `password` and `webPassword` (web interface password, 8 to 64 characters).
 In setup mode, `webPassword` is *required* while the board has none, and *refused* once one is set: this open network can never replace it (change it in *Settings → System* or with `webPass` on the USB console).

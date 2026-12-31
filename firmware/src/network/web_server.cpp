@@ -9,12 +9,14 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): log level sent to the page, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: main page opened by its .gz name (no false file system error).
 // Modified by sqidram (2026) for Haven-io: blind type, room and closing time in /api/devices; real time of the log messages.
+// Modified by sqidram (2026) for Haven-io: JSON handlers no longer replace an error answer with an empty 200.
 // Modified by sqidram (2026) for Haven-io: guest page (/guest.html, /api/guest/*), open only from the home network; paths with ".." refused.
 // Modified by sqidram (2026) for Haven-io: power saving on battery (/api/power).
 // Modified by sqidram (2026) for Haven-io (audit): free memory in /api/info (heapFree, heapMinFree, heapLargestBlock).
 // Modified by sqidram (2026) for Haven-io (audit): Wi-Fi scan in the background, web password under a lock, one backup upload at a time.
 // Modified by sqidram (2026) for Haven-io: /api/network sends back the saved DHCP, fixed address and time server.
 // Modified by sqidram (2026) for Haven-io: screen page control (/api/display/page: previous, next, hold, loop).
+// Modified by sqidram (2026) for Haven-io (security notes S1-S3): request rules in network/web_auth_logic; uploads checked at their first part; Digest login checked by the board (nonce, counter, path); the setup network asks for the web password once it is set; a password change asks for the current one.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -28,9 +30,11 @@
 #include <mutex>
 #include <LittleFS.h>
 #include "core/file_system.h"
+#include "core/safe_file.h"
 #include <Update.h>
 #include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>   // esp_fill_random (Digest nonces)
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -50,6 +54,9 @@
 #include "network/wifi_connection.h"
 #include "network/guest_access.h"
 #include "network/backup_upload_guard.h"
+#include "network/web_auth_logic.h"
+#include "network/fallback_settings.h"
+#include <WebAuthentication.h>
 #include "network/wifi_scan_logic.h"
 #include "core/battery.h"
 #include "core/power_saver.h"
@@ -224,6 +231,12 @@ struct Device {
 
 template<class T>
 using ArGetRequestHandlerFunction = std::function<void(AsyncWebServerRequest *request, T &root)>;
+// haven-io: true once the handler chose a response (an error, for example). isSent() becomes true only
+// when the response is on the wire, so testing it alone replaced every error with an empty 200.
+static bool responded(const AsyncWebServerRequest *request) {
+  return request->isSent() || request->getResponse() != nullptr;
+}
+
 ArRequestHandlerFunction _jsonGet(const ArGetRequestHandlerFunction<JsonVariant> handler) {
   return [handler] (AsyncWebServerRequest *request) {
       std::unique_ptr<AsyncJsonResponse> response(new AsyncJsonResponse());
@@ -234,7 +247,7 @@ ArRequestHandlerFunction _jsonGet(const ArGetRequestHandlerFunction<JsonVariant>
 
       handler(request, response->getRoot());
 
-      if (!request->isSent()) {
+      if (!responded(request)) {
         response->setLength();
         request->send(response.release());
       }
@@ -279,7 +292,7 @@ ArJsonRequestHandlerFunction _jsonPost(const ArPostRequestHandlerFunction<JsonVa
 
     handler(request, doc, response->getRoot());
 
-    if (!request->isSent()) {
+    if (!responded(request)) {
       response->setLength();
       request->send(response.release());
     }
@@ -345,6 +358,9 @@ void handleApiRemotes(AsyncWebServerRequest *request, JsonArray &root) {
 }
 
 void handleDownloadDevices(AsyncWebServerRequest *request) {
+  // haven-io (security note F5a): the file is no longer written at each order; written now,
+  // the backup has the current sequence of each blind.
+  IOHC::iohcRemote1W::getInstance()->save();
   if (fileExists(IOHC_1W_REMOTE)) {
     request->send(LittleFS, IOHC_1W_REMOTE, "application/json", true);
   } else {
@@ -374,9 +390,12 @@ static constexpr size_t MAX_BACKUP_FILE_SIZE = 32 * 1024;
 static constexpr uint32_t BACKUP_UPLOAD_TIMEOUT_MS = 10000;  // an upload that stops sending is forgotten
 static BackupUploadGuard s_backupUpload(BACKUP_UPLOAD_TIMEOUT_MS);
 
+static bool uploadAllowed(AsyncWebServerRequest *request);
+
 static void receiveBackupFile(AsyncWebServerRequest *request, size_t index, uint8_t *data,
                               size_t len, bool final) {
   if (!index) {
+    if (!uploadAllowed(request)) return;  // its parts are ignored (not begun)
     if (!s_backupUpload.begin(request, millis())) return;  // another upload is running
     removeFile(UPLOAD_TEMP_FILE);
     request->_tempFile = LittleFS.open(UPLOAD_TEMP_FILE, "w");
@@ -426,7 +445,8 @@ void handleUploadDevicesDone(AsyncWebServerRequest *request) {
     return;
   }
   if (!IOHC::iohcRemote1W::getInstance()->restoreFrom(UPLOAD_TEMP_FILE)) {
-    request->send(500, "application/json", "{\"success\":false,\"message\":\"Devices file not restored\"}");
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"Devices file not restored: no valid device in it (devices kept)\"}");
     return;
   }
   IOHC::iohcRemoteMap::getInstance()->load();
@@ -443,13 +463,12 @@ void handleUploadRemotesDone(AsyncWebServerRequest *request) {
   if (!takeBackupUpload(request)) {
     return;
   }
-  removeFile(REMOTE_MAP_FILE);
-  if (!LittleFS.rename(UPLOAD_TEMP_FILE, REMOTE_MAP_FILE)) {
-    removeFile(UPLOAD_TEMP_FILE);
-    request->send(500, "application/json", "{\"success\":false,\"message\":\"Remotes file not restored\"}");
+  // haven-io (security note F5c): the old file stays until the new one is read as a remote map.
+  if (!replaceFileChecked(REMOTE_MAP_FILE, UPLOAD_TEMP_FILE, [] { return IOHC::iohcRemoteMap::getInstance()->load(); })) {
+    request->send(400, "application/json",
+                  "{\"success\":false,\"message\":\"Remotes file not restored: not a remote map (remotes kept)\"}");
     return;
   }
-  IOHC::iohcRemoteMap::getInstance()->load();
   request->send(200, "application/json", "{\"message\":\"Remotes file uploaded\"}");
 }
 
@@ -714,9 +733,10 @@ void handleApiFallbackGet(AsyncWebServerRequest *request, JsonObject &root) {
 
 void handleApiFallbackSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
   nvs_write_bool(NVS_KEY_FB_ENABLED, doc["enabled"] | true);
-  nvs_write_u16(NVS_KEY_FB_BOOT, static_cast<uint16_t>(doc["retriesBoot"] | FALLBACK_BOOT_RETRIES));
-  nvs_write_u16(NVS_KEY_FB_RUN, static_cast<uint16_t>(doc["retriesRunning"] | FALLBACK_RUN_RETRIES));
-  nvs_write_u16(NVS_KEY_FB_TIMEOUT, static_cast<uint16_t>(doc["timeout"] | FALLBACK_TIMEOUT_S));
+  // haven-io (security note F5g): values brought back into their range.
+  nvs_write_u16(NVS_KEY_FB_BOOT, clampFallbackRetries(doc["retriesBoot"] | static_cast<long>(FALLBACK_BOOT_RETRIES)));
+  nvs_write_u16(NVS_KEY_FB_RUN, clampFallbackRetries(doc["retriesRunning"] | static_cast<long>(FALLBACK_RUN_RETRIES)));
+  nvs_write_u16(NVS_KEY_FB_TIMEOUT, clampFallbackTimeout(doc["timeout"] | static_cast<long>(FALLBACK_TIMEOUT_S)));
   root["success"] = true;
   root["message"] = "Fallback AP settings saved";
 }
@@ -1102,6 +1122,34 @@ void handleApiMqttSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObjec
 static bool s_firmwareUploadFailed = false;
 static char s_firmwareUploadError[160] = "";
 static uint32_t s_firmwareTargetAddress = 0;
+// haven-io (security note S1): the request whose firmware or file system image is being
+// written. The parts of any other request (refused, or sent while one runs) are ignored.
+static const AsyncWebServerRequest *s_updateRequest = nullptr;
+
+// First part of a firmware or file system upload: true when this request may write.
+static bool beginUpdateUpload(AsyncWebServerRequest *request) {
+  if (!uploadAllowed(request)) return false;
+  if (s_updateRequest != nullptr) {
+    logWarning("Update upload refused: another one is running");
+    return false;
+  }
+  s_updateRequest = request;
+  request->onDisconnect([request]() {
+    if (s_updateRequest != request) return;
+    if (Update.isRunning()) Update.abort();  // cut upload: the slot is not selected
+    s_updateRequest = nullptr;
+  });
+  return true;
+}
+
+// Answer of a firmware or file system upload: false (already answered) when this request
+// wrote nothing.
+static bool updateUploadedBy(AsyncWebServerRequest *request) {
+  if (request == s_updateRequest) return true;
+  request->send(409, "application/json",
+                "{\"success\":false,\"message\":\"No update received (another one is running?)\"}");
+  return false;
+}
 
 static void setFirmwareUploadError(const char *message) {
   s_firmwareUploadFailed = true;
@@ -1110,6 +1158,7 @@ static void setFirmwareUploadError(const char *message) {
 }
 
 void handleFirmwareUpdate(AsyncWebServerRequest *request) {
+  if (!updateUploadedBy(request)) return;
   if (s_firmwareUploadFailed || Update.hasError()) {
     JsonDocument doc;
     doc["message"] = s_firmwareUploadError[0] ? s_firmwareUploadError : "Firmware update failed";
@@ -1127,6 +1176,7 @@ void handleFirmwareUpload(AsyncWebServerRequest *request, String filename,
                           size_t index, uint8_t *data, size_t len,
                           bool final) {
   if (!index) {
+    if (!beginUpdateUpload(request)) return;
     logInfo("Firmware upload start: %s", filename.c_str());
     s_firmwareUploadFailed = false;
     s_firmwareUploadError[0] = '\0';
@@ -1143,7 +1193,7 @@ void handleFirmwareUpload(AsyncWebServerRequest *request, String filename,
       return;
     }
   }
-  if (s_firmwareUploadFailed) {
+  if (request != s_updateRequest || s_firmwareUploadFailed) {
     return;
   }
   if (!Update.hasError()) {
@@ -1167,6 +1217,7 @@ void handleFirmwareUpload(AsyncWebServerRequest *request, String filename,
 }
 
 void handleFilesystemUpdate(AsyncWebServerRequest *request) {
+  if (!updateUploadedBy(request)) return;
   if (Update.hasError()) {
     request->send(500, "application/json",
                   "{\"message\":\"Filesystem update failed\"}");
@@ -1182,6 +1233,7 @@ void handleFilesystemUpload(AsyncWebServerRequest *request, String filename,
                             size_t index, uint8_t *data, size_t len,
                             bool final) {
   if (!index) {
+    if (!beginUpdateUpload(request)) return;
     logInfo("Filesystem upload start: %s", filename.c_str());
     LittleFS.end();
     if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_SPIFFS)) {
@@ -1189,6 +1241,7 @@ void handleFilesystemUpload(AsyncWebServerRequest *request, String filename,
       return;
     }
   }
+  if (request != s_updateRequest) return;
   if (!Update.hasError()) {
     if (len && Update.write(data, len) != len) {
       Update.printError(Serial);
@@ -1210,19 +1263,10 @@ void handleApiReboot(AsyncWebServerRequest *request) {
   scheduleRestart("api-reboot");
 }
 
-// haven-io: in setup mode (open SETUP_AP_SSID network, no password),
-// visitors of this network can only reach the setup page and the Wi-Fi/network API.
-// Any other address (phone connectivity checks, other sites) is redirected to
-// the page: this is what opens it automatically ("captive portal").
-static bool isSetupPortalPathAllowed(const String &url) {
-  // "..": "/a/../../1W.json" would open the device keys on this open network.
-  if (url.indexOf("..") >= 0) return false;
-  // "/a/": interface files (scripts, style, font), shared with the main page.
-  return url == "/setup.html" || url.startsWith("/a/") ||
-         url == "/api/wifi" || url == "/api/wifi-scan" ||
-         url == "/api/network" || url == "/api/info";
-}
-
+// haven-io: in setup mode (open SETUP_AP_SSID network), visitors of this network can only
+// reach the setup page and the Wi-Fi/network API (webauth::isSetupPortalPathAllowed).
+// Any other address (phone connectivity checks, other sites) is redirected to the page:
+// this is what opens it automatically ("captive portal").
 // True when the request arrives through the setup network (SETUP_AP_SSID).
 static bool isSetupPortalRequest(AsyncWebServerRequest *request) {
   return isSetupPortalActive() && request->client() != nullptr &&
@@ -1240,7 +1284,7 @@ static void setupPortalGuard(AsyncWebServerRequest *request, ArMiddlewareNext ne
     request->redirect(setupUrl);
     return;
   }
-  if (isSetupPortalPathAllowed(request->url())) {
+  if (webauth::isSetupPortalPathAllowed(request->url().c_str())) {
     next();
     return;
   }
@@ -1344,82 +1388,121 @@ void handleApiGuestSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObje
   handleApiGuestGet(request, root);
 }
 
-// ---- haven-io (audit C1): protection of the web interface and API ----
-// 1. CSRF: every request that changes something (/api/*, not GET) must carry the
-//    WEB_REQUEST_HEADER header. A page from another site cannot add it without a
-//    CORS check that the board never accepts, so it cannot drive the board.
-// 2. DNS rebinding: the API and /ws answer only to a local name or an IP address.
-// 3. /ws: a page from another site cannot open the live stream (Origin checked).
-// 4. Optional password (Settings > System, or webPass on the USB console):
-//    asked by the browser (Digest, the password never travels in clear).
+// ---- haven-io (audit C1, security notes S1-S3): protection of the web interface and API ----
+// The rules are in network/web_auth_logic (tested on the PC); this part gathers what they need.
 static constexpr char WEB_REQUEST_HEADER[] = "X-Haven-Request";
-
-// Name without the port ("haven-io.local:80" -> "haven-io.local"), in lower case.
-static String hostWithoutPort(String host) {
-  const int colon = host.indexOf(':');
-  if (colon >= 0) host = host.substring(0, colon);
-  host.toLowerCase();
-  return host;
-}
-
-// A rebinding attack needs a public domain name: an IP address, a name without a
-// dot or a name of the local network is safe.
-static bool isLocalHost(const String &hostHeader) {
-  const String host = hostWithoutPort(hostHeader);
-  if (host.isEmpty()) return false;
-  IPAddress ip;
-  if (ip.fromString(host) || host.indexOf('.') < 0) return true;
-  static const char *const localSuffixes[] = {".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain"};
-  for (const char *suffix : localSuffixes) {
-    if (host.endsWith(suffix)) return true;
-  }
-  return false;
-}
 
 // Browsers always send Origin on a WebSocket: it must be this board's own address.
 static bool isSameOriginWebSocket(AsyncWebServerRequest *request) {
   const AsyncWebHeader *origin = request->getHeader("Origin");
   if (origin == nullptr) return true;  // not a browser (script, Home Assistant...)
-  String value = origin->value();
-  const int scheme = value.indexOf("://");
-  if (scheme >= 0) value = value.substring(scheme + 3);
-  return hostWithoutPort(value) == hostWithoutPort(request->host());
+  std::string value = origin->value().c_str();
+  const size_t scheme = value.find("://");
+  if (scheme != std::string::npos) value = value.substr(scheme + 3);
+  return webauth::hostWithoutPort(value) == webauth::hostWithoutPort(request->host().c_str());
+}
+
+static webauth::RequestFacts requestFacts(AsyncWebServerRequest *request) {
+  webauth::RequestFacts facts;
+  facts.url = request->url().c_str();
+  facts.setupPortal = isSetupPortalRequest(request);
+  facts.changes = request->method() != HTTP_GET && request->method() != HTTP_HEAD;
+  facts.hostLocal = webauth::isLocalHost(request->host().c_str());
+  facts.passwordSet = webPasswordSet();
+  facts.guest = !facts.setupPortal && s_guestEnabled && isGuestUrl(facts.url.c_str()) &&
+                isHomeNetworkRequest(request);
+  facts.requestHeader = request->hasHeader(WEB_REQUEST_HEADER);
+  facts.sameOrigin = facts.url != "/ws" || isSameOriginWebSocket(request);
+  return facts;
+}
+
+// haven-io (security note S3): the board checks the Digest login itself. The library checked
+// only the answer, never the nonce, the counter or the path: one captured request could be
+// sent again forever, for any address. Nonces and counters are used only by the web task.
+static webauth::DigestNonces s_nonces;
+
+enum class Login { Ok, Refused, Stale };
+
+// consume = false: an upload callback only looks; the middleware then uses the counter.
+static Login checkLogin(AsyncWebServerRequest *request, bool consume) {
+  const AsyncWebHeader *header = request->getHeader("Authorization");
+  webauth::DigestFields fields;
+  if (header == nullptr || !webauth::parseDigestHeader(header->value().c_str(), fields)) return Login::Refused;
+  if (fields.username != WEB_USERNAME || fields.realm != DEVICE_HOSTNAME ||
+      !webauth::digestUriMatches(fields.uri, request->url().c_str())) {
+    return Login::Refused;
+  }
+  const std::string password = currentWebPassword();
+  const String value = header->value();
+  if (password.empty() ||
+      !checkDigestAuthentication(value.c_str() + 7, request->methodToString(), WEB_USERNAME, password.c_str(),
+                                 DEVICE_HOSTNAME, false, fields.nonce.c_str(), nullptr, nullptr)) {
+    return Login::Refused;
+  }
+  const uint32_t now = millis();
+  const auto counter = consume ? s_nonces.use(fields.nonce, fields.nc, now) : s_nonces.peek(fields.nonce, fields.nc, now);
+  if (counter == webauth::DigestNonces::Result::Stale) return Login::Stale;
+  return counter == webauth::DigestNonces::Result::Ok ? Login::Ok : Login::Refused;
+}
+
+// 401 with a new nonce. stale: the password was right but the nonce is too old, so the
+// browser tries again with the new one without asking.
+static void askLogin(AsyncWebServerRequest *request, bool stale) {
+  uint8_t random[16];
+  esp_fill_random(random, sizeof(random));
+  const std::string nonce = bytesToHexString(random, sizeof(random));
+  s_nonces.issue(nonce, millis());
+  std::string challenge = std::string("Digest realm=\"") + DEVICE_HOSTNAME + "\", qop=\"auth\", algorithm=MD5, nonce=\"" +
+                          nonce + "\"";
+  if (stale) challenge += ", stale=true";
+  AsyncWebServerResponse *response = request->beginResponse(401, "text/plain", "Unauthorized");
+  response->addHeader("WWW-Authenticate", challenge.c_str());
+  request->send(response);
+}
+
+static webauth::Verdict checkRequest(AsyncWebServerRequest *request, bool consume, Login &login) {
+  webauth::RequestFacts facts = requestFacts(request);
+  login = Login::Refused;
+  if (webauth::needsPassword(facts)) {
+    login = checkLogin(request, consume);
+    facts.passwordOk = login == Login::Ok;
+  }
+  return webauth::check(facts);
+}
+
+// haven-io (security note S1): ESPAsyncWebServer runs the middleware once the whole body is
+// received, but calls the upload callbacks part by part while it arrives. Each upload checks
+// the request itself at its first part, with the same rules, and ignores the rest if refused
+// (before: a file system image could be written with no password from the network).
+static bool uploadAllowed(AsyncWebServerRequest *request) {
+  Login login;
+  if (checkRequest(request, false, login) == webauth::Verdict::Allow) return true;
+  logWarning("Upload to %s refused", request->url().c_str());
+  return false;
 }
 
 static void securityGuard(AsyncWebServerRequest *request, ArMiddlewareNext next) {
-  if (isSetupPortalRequest(request)) {
-    next();  // setup network: already limited to the Wi-Fi pages (setupPortalGuard)
-    return;
+  Login login;
+  switch (checkRequest(request, true, login)) {
+    case webauth::Verdict::Allow:
+      next();
+      return;
+    case webauth::Verdict::BadPath:
+      request->send(400, "text/plain", "Bad request");
+      return;
+    case webauth::Verdict::UnknownHost:
+      request->send(403, "application/json", "{\"success\":false,\"message\":\"Unknown host name\"}");
+      return;
+    case webauth::Verdict::NeedPassword:
+      askLogin(request, login == Login::Stale);
+      return;
+    case webauth::Verdict::MissingHeader:
+      request->send(403, "application/json", "{\"success\":false,\"message\":\"Missing X-Haven-Request header\"}");
+      return;
+    case webauth::Verdict::Forbidden:
+      request->send(403, "text/plain", "Forbidden");
+      return;
   }
-  const String &url = request->url();
-  // A path that goes up a folder could read any file of the board (device keys).
-  if (url.indexOf("..") >= 0) {
-    request->send(400, "text/plain", "Bad request");
-    return;
-  }
-  const bool isApi = url.startsWith("/api/");
-  const bool isWs = url == "/ws";
-  if ((isApi || isWs) && !isLocalHost(request->host())) {
-    request->send(403, "application/json", "{\"success\":false,\"message\":\"Unknown host name\"}");
-    return;
-  }
-  // Guest page: no password, but only while it is on and from the home network.
-  const bool guest = s_guestEnabled && isGuestUrl(url.c_str()) && isHomeNetworkRequest(request);
-  const std::string password = guest ? std::string() : currentWebPassword();
-  if (!password.empty() && !request->authenticate(WEB_USERNAME, password.c_str(), DEVICE_HOSTNAME)) {
-    request->requestAuthentication(DEVICE_HOSTNAME);
-    return;
-  }
-  if (isApi && request->method() != HTTP_GET && request->method() != HTTP_HEAD &&
-      !request->hasHeader(WEB_REQUEST_HEADER)) {
-    request->send(403, "application/json", "{\"success\":false,\"message\":\"Missing X-Haven-Request header\"}");
-    return;
-  }
-  if (isWs && !isSameOriginWebSocket(request)) {
-    request->send(403, "text/plain", "Forbidden");
-    return;
-  }
-  next();
 }
 
 void handleApiSecurityGet(AsyncWebServerRequest *request, JsonObject &root) {
@@ -1428,6 +1511,13 @@ void handleApiSecurityGet(AsyncWebServerRequest *request, JsonObject &root) {
 }
 
 void handleApiSecuritySet(AsyncWebServerRequest *request, JsonObject &doc, JsonObject &root) {
+  // haven-io (security note S3): a password already set is changed or removed only with the
+  // current one (a login taken from another request is not enough).
+  const std::string current = doc["currentPassword"] | "";
+  if (webPasswordSet() && current != currentWebPassword()) {
+    request->send(403, "application/json", "{\"success\":false,\"message\":\"Current web password is wrong\"}");
+    return;
+  }
   const std::string password = doc["password"] | "";
   if (!setWebPassword(password)) {
     request->send(400, "application/json", "{\"success\":false,\"message\":\"Web password: 8 to 64 characters\"}");

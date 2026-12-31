@@ -41,3 +41,37 @@ describe("api", () => {
     expect(await result).toEqual({ networks: [] });
   });
 });
+
+describe("api files", () => {
+  it("sends a file as a form", async () => {
+    const board = installFakeBoard();
+    await api.upload("/api/filesystem", new Blob(["data"]));
+    expect(board.posts[0].path).toBe("/api/filesystem");
+    expect(board.posts[0].headers["X-Haven-Request"]).toBe("1");
+  });
+
+  it("downloads a backup under its name", async () => {
+    globalThis.fetch = vi.fn(async () => ({ ok: true, blob: async () => new Blob(["{}"]) }));
+    URL.createObjectURL = vi.fn(() => "blob:backup");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      expect(this.download).toBe("1W.json");
+      expect(this.href).toBe("blob:backup");
+    });
+    await api.download("/api/files/1W.json", "1W.json");
+    expect(click).toHaveBeenCalledOnce();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:backup");
+    expect(fetch.mock.calls[0][1].headers["X-Haven-Request"]).toBe("1");
+    click.mockRestore();
+  });
+
+  it("says why a download failed", async () => {
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 404 }));
+    await expect(api.download("/api/files/x", "x")).rejects.toThrow("HTTP 404");
+  });
+
+  it("gives the HTTP status when the board's answer is not JSON", async () => {
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 500, json: async () => { throw new SyntaxError("html"); } }));
+    await expect(api.get("/api/info")).rejects.toThrow("HTTP 500");
+  });
+});
