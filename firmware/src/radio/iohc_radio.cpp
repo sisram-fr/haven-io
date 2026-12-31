@@ -10,6 +10,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
 // Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
+// Modified by sqidram (2026) for Haven-io: radio interrupt pins declared as inputs (Arduino 3).
 // Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at PayloadReady).
 // Modified by sqidram (2026) for Haven-io: time on air of each frame sent counted (duty cycle).
 // Modified by sqidram (2026) for Haven-io (security notes F3, F5d, F5e): receive handling under the send lock and never during a send, "sent" only on DIO0, radio in standby before a send starts; send queue bounded; preamble lengths named in bytes.
@@ -143,6 +144,10 @@ namespace IOHC {
 
         // Radio interrupts: DIO0 (packet received / sent) and DIO2.
 #if defined(RADIO_SX127X)
+        // haven-io: inputs declared first. Arduino 3 checks it in digitalRead() and, if not,
+        // printed a warning from the interrupt handler on every radio edge.
+        pinMode(RADIO_DIO0_PIN, INPUT);
+        pinMode(RADIO_DIO2_PIN, INPUT);
         attachInterrupt(RADIO_DIO0_PIN, handle_interrupt_fromisr, RISING);
         attachInterrupt(RADIO_DIO2_PIN, handle_interrupt_fromisr, RISING);
 #endif
