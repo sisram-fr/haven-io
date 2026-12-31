@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io: frame direction computed without source_originator (always empty); unused variable removed.
 // Modified by sqidram (2026) for Haven-io (audit, quality): IRAM_ATTR removed (task code).
 // Modified by sqidram (2026) for Haven-io (audit, architecture): decode() returns one line of text (decodeToString removed: it was a second copy).
+// Modified by sqidram (2026) for Haven-io: hexadecimal fields through bytesToHexString (no C++ streams).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -25,6 +26,7 @@
 #include <cstring>
 #include <esp_attr.h>
 #include "core/utils.h"
+#include "protocol/iohc_crypto.h"  // bytesToHexString
 #include <cstdarg>
 
 namespace IOHC {
@@ -94,28 +96,28 @@ namespace IOHC {
                 appendf(out, " INVALID 1W DATA LENGTH %u (expected >=8)", dataLen);
                 return out;
             }
-            std::string msg_data = bitrow_to_hex_string(this->payload.buffer + 9, dataLen);
+            std::string msg_data = bytesToHexString(this->payload.buffer + 9, dataLen);
             appendf(out, " %s", msg_data.c_str());
 
             switch (this->payload.packet.header.cmd) {
                 case 0x30: {
                     appendf(out, "\tMANU %X DATA %X ", this->payload.packet.msg.p0x30.man_id, this->payload.packet.msg.p0x30.data);
-                    appendf(out, "\tKEY %s SEQ %s ", bitrow_to_hex_string(this->payload.packet.msg.p0x30.enc_key, 16).c_str(),
-                           bitrow_to_hex_string(this->payload.packet.msg.p0x30.sequence, 2).c_str());
+                    appendf(out, "\tKEY %s SEQ %s ", bytesToHexString(this->payload.packet.msg.p0x30.enc_key, 16).c_str(),
+                           bytesToHexString(this->payload.packet.msg.p0x30.sequence, 2).c_str());
                     break;
                 }
                 case 0x2E:
                 case 0x39: {
                     appendf(out, "\tDATA %X ", this->payload.packet.msg.p0x2e.data);
-                    appendf(out, "\tSEQ %s MAC %s ", bitrow_to_hex_string(this->payload.packet.msg.p0x2e.sequence, 2).c_str(),
-                           bitrow_to_hex_string(this->payload.packet.msg.p0x2e.hmac, 6).c_str());
+                    appendf(out, "\tSEQ %s MAC %s ", bytesToHexString(this->payload.packet.msg.p0x2e.sequence, 2).c_str(),
+                           bytesToHexString(this->payload.packet.msg.p0x2e.hmac, 6).c_str());
                     break;
                 }
                 case 0x20: {
                     if (dataLen == 13) {
                         appendf(out, "\tSEQ %s MAC %s ",
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x20_13.sequence, 2).c_str(),
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x20_13.hmac, 6).c_str());
+                               bytesToHexString(this->payload.packet.msg.p0x20_13.sequence, 2).c_str(),
+                               bytesToHexString(this->payload.packet.msg.p0x20_13.hmac, 6).c_str());
                         auto main = static_cast<unsigned>((this->payload.packet.msg.p0x20_13.main[0] << 8) | this->payload.packet.msg.p0x20_13.main[1]);
                         appendf(out, " Manuf %X Acei %X Main %X fp1 %X ", this->payload.packet.msg.p0x20_13.origin,
                                this->payload.packet.msg.p0x20_13.acei.asByte, main,
@@ -125,8 +127,8 @@ namespace IOHC {
                     }
                     if (dataLen == 15) {
                         appendf(out, "\tSEQ %s MAC %s ",
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x20_15.sequence, 2).c_str(),
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x20_15.hmac, 6).c_str());
+                               bytesToHexString(this->payload.packet.msg.p0x20_15.sequence, 2).c_str(),
+                               bytesToHexString(this->payload.packet.msg.p0x20_15.hmac, 6).c_str());
                         auto main = static_cast<unsigned>(  (this->payload.packet.msg.p0x20_15.main[0] << 8) | this->payload.packet.msg.p0x20_15.main[1]);
                         appendf(out, " Manuf %X Acei %X Main %X fp1 %X fp2 %X fp3 %X ", this->payload.packet.msg.p0x20_15.origin,
                                this->payload.packet.msg.p0x20_15.acei.asByte, main,
@@ -137,8 +139,8 @@ namespace IOHC {
                     }
                                         if (dataLen == 16) {
                         appendf(out, "\tSEQ %s MAC %s ",
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x20_16.sequence, 2).c_str(),
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x20_16.hmac, 6).c_str());
+                               bytesToHexString(this->payload.packet.msg.p0x20_16.sequence, 2).c_str(),
+                               bytesToHexString(this->payload.packet.msg.p0x20_16.hmac, 6).c_str());
                         auto main = static_cast<unsigned>((this->payload.packet.msg.p0x20_16.main[0] << 8) | this->payload.packet.msg.p0x20_16.main[1]);
                         auto data = static_cast<unsigned>((this->payload.packet.msg.p0x20_16.data[0] << 8) | this->payload.packet.msg.p0x20_16.data[1]);
                         appendf(out, " Manu %X Acei %X Main %4X fp1 %X fp2 %X Data %4X", this->payload.packet.msg.p0x20_16.origin,
@@ -156,8 +158,8 @@ namespace IOHC {
 
                     if (dataLen == 13) {
                         appendf(out, "\tSEQ %s MAC %s ",
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x01_13.sequence, 2).c_str(),
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x01_13.hmac, 6).c_str());
+                               bytesToHexString(this->payload.packet.msg.p0x01_13.sequence, 2).c_str(),
+                               bytesToHexString(this->payload.packet.msg.p0x01_13.hmac, 6).c_str());
                         auto main = static_cast<unsigned>((this->payload.packet.msg.p0x01_13.main));
                         appendf(out, " Org %X Acei %X Main %X fp1 %X fp2 %X ", this->payload.packet.msg.p0x01_13.origin,
                                this->payload.packet.msg.p0x01_13.acei.asByte, main,
@@ -169,8 +171,8 @@ namespace IOHC {
                     }
                     if (dataLen == 14) {
                         appendf(out, "\tSEQ %s MAC %s ",
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x00_14.sequence, 2).c_str(),
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x00_14.hmac, 6).c_str());
+                               bytesToHexString(this->payload.packet.msg.p0x00_14.sequence, 2).c_str(),
+                               bytesToHexString(this->payload.packet.msg.p0x00_14.hmac, 6).c_str());
                         auto main = static_cast<unsigned>((this->payload.packet.msg.p0x00_14.main[0] << 8));
                         appendf(out, " Org %X Acei %X Main %X fp1 %X fp2 %X ", this->payload.packet.msg.p0x00_14.origin,
                                this->payload.packet.msg.p0x00_14.acei.asByte, main,
@@ -182,8 +184,8 @@ namespace IOHC {
                     }
                     if (dataLen == 16) {
                         appendf(out, "\tSEQ %s MAC %s ",
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x00_16.sequence, 2).c_str(),
-                               bitrow_to_hex_string(this->payload.packet.msg.p0x00_16.hmac, 6).c_str());
+                               bytesToHexString(this->payload.packet.msg.p0x00_16.sequence, 2).c_str(),
+                               bytesToHexString(this->payload.packet.msg.p0x00_16.hmac, 6).c_str());
                         auto main = static_cast<unsigned>((this->payload.packet.msg.p0x00_16.main[0] << 8) | this->payload.packet.msg.p0x00_16.main[1]);
                         auto data = static_cast<unsigned>((this->payload.packet.msg.p0x00_16.data[0] << 8) | this->payload.packet.msg.p0x00_16.data[1]);
                         appendf(out, " Org %X Acei %X Main %4X fp1 %X fp2 %X Data %4X", this->payload.packet.msg.p0x00_16.origin,
@@ -206,7 +208,7 @@ namespace IOHC {
         // 2W fields
         else {
             if (dataLen != 0) {
-                std::string msg_data = bitrow_to_hex_string(this->payload.buffer + 9, dataLen);
+                std::string msg_data = bytesToHexString(this->payload.buffer + 9, dataLen);
                 appendf(out, " %s", msg_data.c_str());
                 if (this->payload.packet.header.cmd == 0x00 || this->payload.packet.header.cmd == 0x01) {
                     auto main = static_cast<unsigned>((this->payload.packet.msg.p0x01_13.main));

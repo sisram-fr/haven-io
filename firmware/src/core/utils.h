@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (cleanup): old commented-out code removed.
 // Modified by sqidram (2026) for Haven-io: never-used tables and functions removed (sCommandId, sAceiLevel, sOriginator, bytesToStr, get_address_class).
+// Modified by sqidram (2026) for Haven-io: no C++ streams (<sstream> brought ~170 KB of std::locale into the firmware); bitrow_to_hex_string removed (same as bytesToHexString).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -23,23 +24,17 @@
 #include <unordered_map>
 /* Various Part*/
 #include "protocol/iohc_packet.h"
-#include <iostream>
-#include <sstream>
-#include <iomanip>
+#include <cstdio>
+#include <string>
 
 namespace IOHC {
-#define to_hex_str(hex_val) (static_cast<std::stringstream const&>(std::stringstream() << std::hex << static_cast<int>(hex_val))).str()
+// A byte in hexadecimal, without leading zero ("a", "1f"), as in the "cmd" of the frames.
+inline std::string to_hex_str(uint8_t value) {
+    char text[3];
+    snprintf(text, sizeof(text), "%x", static_cast<unsigned>(value));
+    return text;
+}
 
-inline std::string bitrow_to_hex_string(const uint8_t* bitrow, unsigned bit_len) {
-        // Check whether bitrow is empty or bit_len is 0
-    std::stringstream ss;
-    ss << std::hex << std::setfill('0');
-
-    for (unsigned i = 0; i < (8 * bit_len + 7) / 8; ++i) {
-        ss << std::setw(2) << static_cast<unsigned>(bitrow[i]);
-    }
-    return ss.str();
-    }
 
 
 inline std::unordered_map<int, std::string> sDevicesType = {

@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io: init(), consoleTimer, LOG macro and commented-out includes (never used) removed.
 // Modified by sqidram (2026) for Haven-io (audit): console in its own task; Cmd::execute, one command at a time.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): C command table (_cmdEntry, MAXCMDS) and unused includes removed.
+// Modified by sqidram (2026) for Haven-io: tokenize() declared in core/tokens.h; no <sstream>.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -28,7 +29,6 @@
 
 #include <atomic>
 #include <vector>
-#include <sstream>
 #include <cstring>
 #include <algorithm>
 
@@ -49,7 +49,6 @@ extern "C" {
 
 enum class ConnState { Connecting, Connected, Disconnected };
 extern std::atomic<ConnState> mqttStatus;  // haven-io (audit E2): written by the MQTT callbacks, read everywhere
-void tokenize(std::string const &str, const char delim, Tokens &out);
 
 namespace Cmd {
 
