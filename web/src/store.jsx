@@ -104,11 +104,16 @@ export function AppProvider({ children }) {
   const refreshInfo = useCallback(() => api.get("/api/info").then(setInfo).catch(() => {}), []);
 
   // Live messages from the board (/ws): log, blind positions, last address.
+  const boardLog = useCallback((m) => log(m.message, LEVELS.includes(m.level) ? m.level : "info", m.time), [log]);
+  // The latest lines of the board's log, asked once the WebSocket is open (message "init").
+  const loadBoardLog = useCallback(() => api.get("/api/logs")
+    .then((lines) => { if (Array.isArray(lines)) lines.forEach(boardLog); })
+    .catch(() => {}), [boardLog]);
   const onMessage = useRef();
   onMessage.current = (m) => {
-    if (m.type === "log") log(m.message, LEVELS.includes(m.level) ? m.level : "info", m.time);
+    if (m.type === "log") boardLog(m);
     else if (m.type === "position") setDevices((ds) => ds.map((d) => (d.id === m.id ? { ...d, position: m.position } : d)));
-    else if (m.type === "init") void refreshDevices();
+    else if (m.type === "init") { void refreshDevices(); void loadBoardLog(); }
     else if (m.type === "lastaddr") setLastAddr(m.address || "");
   };
 

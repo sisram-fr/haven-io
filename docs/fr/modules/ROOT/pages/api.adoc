@@ -86,5 +86,5 @@ L'adresse `ws://{mdns-host}/ws` envoie des messages JSON en direct :
 | `log` | Une ligne de journal (`message`), son niveau (`level` : `info`, `warning` ou `error`) et, une fois l'horloge à l'heure, son heure (`time`, secondes Unix)
 | `position` | La position d'un équipement (`id`, `position`)
 | `lastaddr` | La dernière adresse reçue (`address`)
-| `init` | Envoyé une fois à l'ouverture de la connexion : les équipements (`devices` : `id`, `name`, `position`), suivi des dernières lignes du journal
+| `init` | Envoyé une fois à l'ouverture de la connexion : les équipements (`devices` : `id`, `name`, `position`). Les dernières lignes du journal se lisent avec `GET /api/logs`
 |===
