@@ -520,7 +520,8 @@ function LatestVersion({ info }) {
     if (!version) return undefined;
     let live = true;
     latestFromBoardOrGitHub({ versionCheckBy, releaseRepo, latest_version, release_url, version_check_ok, version_check_completed })
-      .then((result) => { if (live) setLatest(result); });
+      .then((result) => { if (live) setLatest(result); })
+      .catch(() => { if (live) setLatest({ state: "failed" }); });
     return () => { live = false; };
   }, [version, versionCheckBy, releaseRepo, latest_version, release_url, version_check_ok, version_check_completed]);
 
