@@ -17,6 +17,8 @@
 // Modified by sqidram (2026) for Haven-io: /api/network sends back the saved DHCP, fixed address and time server.
 // Modified by sqidram (2026) for Haven-io: screen page control (/api/display/page: previous, next, hold, loop).
 // Modified by sqidram (2026) for Haven-io (security notes S1-S3): request rules in network/web_auth_logic; uploads checked at their first part; Digest login checked by the board (nonce, counter, path); the setup network asks for the web password once it is set; a password change asks for the current one.
+// Modified by sqidram (2026) for Haven-io: guest device list read from a named array (GCC 14 dangling-reference warning).
+// Modified by sqidram (2026) for Haven-io: the latest log lines come from GET /api/logs, no longer one WebSocket message each.
 #include "network/web_server.h"
 
 #if defined(WEBSERVER)
@@ -93,19 +95,9 @@ static void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
     String payload;
     serializeJson(doc, payload);
     client->text(payload);
-
-    // Stream cached log messages individually to avoid a large JSON payload
-    auto logMsgs = getLogMessages();
-    for (const auto &m : logMsgs) {
-      JsonDocument logDoc;
-      logDoc["type"] = "log";
-      logDoc["message"] = m.text;
-      logDoc["level"] = logLevelName(m.level);
-      if (m.time) logDoc["time"] = static_cast<long long>(m.time);
-      String logPayload;
-      serializeJson(logDoc, logPayload);
-      client->text(logPayload);
-    }
+    // haven-io: the page then asks GET /api/logs for the latest log lines. Before, each line
+    // was a WebSocket message, all prepared at once (~1.2 KB each until the page has them):
+    // a page reload with 20 to 50 lines used 25 KB or more and could stop the board.
   }
 }
 
@@ -599,10 +591,13 @@ void handleApiInfo(AsyncWebServerRequest *request, JsonObject &root) {
   root["heapLargestBlock"] = static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 }
 
+// haven-io: same fields as the WebSocket "log" message; sent at the network's pace.
 void handleApiLogs(AsyncWebServerRequest *request, JsonArray &root) {
-  auto logs = getLogMessages();
-  for (const auto &entry : logs) {
-    root.add(entry.text);
+  for (const auto &entry : getLogMessages()) {
+    JsonObject line = root.add<JsonObject>();
+    line["message"] = entry.text;
+    line["level"] = logLevelName(entry.level);
+    if (entry.time) line["time"] = static_cast<long long>(entry.time);
   }
 }
 
@@ -1371,7 +1366,8 @@ void handleApiGuestSet(AsyncWebServerRequest *request, JsonObject &doc, JsonObje
   std::vector<std::string> ids = s_guestDevices;
   if (doc["devices"].is<JsonArray>()) {
     std::string list;
-    for (JsonVariant v : doc["devices"].as<JsonArray>()) {
+    const JsonArray devices = doc["devices"].as<JsonArray>();
+    for (JsonVariant v : devices) {
       const char *id = v.as<const char *>();
       if (!list.empty()) list += ',';
       list += id != nullptr ? id : "";

@@ -25,6 +25,8 @@
 #include "../../src/protocol/iohc_crypto.cpp"
 #include "../../src/devices/blind_position.cpp"
 #include "../../src/network/mqtt_topic.cpp"
+#include "../../src/core/tokens.cpp"
+#include "../../src/core/utils.h"
 #include "../../src/network/guest_access.cpp"
 #include "../../src/network/wifi_scan_logic.cpp"
 #include "../../src/network/backup_upload_guard.cpp"
@@ -43,6 +45,7 @@ void logError(const char *, ...) {}
 
 void run_device_tests();  // test_devices.cpp
 void run_security_tests();  // test_security.cpp
+void run_mqtt_tests();  // test_mqtt.cpp
 
 void setUp() { g_fakeTimeUs = 0; }
 void tearDown() {}
@@ -229,6 +232,30 @@ void test_topic_other_shapes_rejected() {
     TEST_ASSERT_FALSE(parseBlindTopic("havenio//set", "havenio/", id, action));       // no address
     TEST_ASSERT_FALSE(parseBlindTopic("havenio/a1b2c3/", "havenio/", id, action));    // empty action
     TEST_ASSERT_FALSE(parseBlindTopic("havenio/", "havenio/", id, action));
+}
+
+// Console and web commands are split on spaces; several spaces do not make empty arguments.
+void test_tokenize() {
+    Tokens t;
+    tokenize("  open   VELUX_1 ", ' ', t);
+    TEST_ASSERT_EQUAL(2, t.size());
+    TEST_ASSERT_EQUAL_STRING("open", t[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("VELUX_1", t[1].c_str());
+    Tokens empty;
+    tokenize("", ' ', empty);
+    tokenize("   ", ' ', empty);
+    TEST_ASSERT_EQUAL(0, empty.size());
+    Tokens one;
+    tokenize("list1W", ' ', one);
+    TEST_ASSERT_EQUAL(1, one.size());
+}
+
+// The "cmd" of the frames (havenio/Frame): hexadecimal without leading zero, as before.
+void test_hex_command_byte() {
+    TEST_ASSERT_EQUAL_STRING("0", IOHC::to_hex_str(0x00).c_str());
+    TEST_ASSERT_EQUAL_STRING("a", IOHC::to_hex_str(0x0a).c_str());
+    TEST_ASSERT_EQUAL_STRING("2e", IOHC::to_hex_str(0x2e).c_str());
+    TEST_ASSERT_EQUAL_STRING("ff", IOHC::to_hex_str(0xff).c_str());
 }
 
 void test_battery_percent() {
@@ -518,6 +545,8 @@ int main(int, char **) {
     RUN_TEST(test_blind_without_travel_time_does_not_move);
     RUN_TEST(test_blind_position_is_clamped);
     RUN_TEST(test_topic_blind_command);
+    RUN_TEST(test_tokenize);
+    RUN_TEST(test_hex_command_byte);
     RUN_TEST(test_topic_other_shapes_rejected);
     RUN_TEST(test_battery_percent);
     RUN_TEST(test_battery_power_source);
@@ -542,5 +571,6 @@ int main(int, char **) {
     RUN_TEST(test_guest_urls);
     run_device_tests();  // test_devices.cpp
     run_security_tests();  // test_security.cpp
+    run_mqtt_tests();  // test_mqtt.cpp
     return UNITY_END();
 }

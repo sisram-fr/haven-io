@@ -1,6 +1,7 @@
 // Modified by sqidram (2026) for Haven-io: file renamed and sorted by theme (project reorganisation).
 // Modified by sqidram (2026) for Haven-io (audit, quality): generated comments shortened.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): silent fileExists() and removeFile(), messages through the log API.
+// Modified by sqidram (2026) for Haven-io: assignment in a condition in parentheses (GCC 14).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -41,7 +42,7 @@ void traverseDirectory(const char* dirName, uint8_t level) {
 #if defined(ESP32)
   File root = LittleFS.open(dirName);
   File fileName;
-  while (fileName = root.openNextFile()) {
+  while ((fileName = root.openNextFile())) {
     if(fileName.isDirectory()){
       std::string depth((level), '\t');
       Serial.printf("%s", depth.c_str());

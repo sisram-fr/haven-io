@@ -4,6 +4,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: each remote is published to Home Assistant (added, renamed, removed, file restored).
 // Modified by sqidram (2026) for Haven-io (security notes F5b, F5c): file written through writeFileSafely; an entry without a device list is skipped, and a file with only such entries is refused (a blind file restored here by mistake).
+// Modified by sqidram (2026) for Haven-io: Home Assistant updates through network/mqtt.h only (no MQTT library here).
 #include "devices/remote_map.h"
 #include "core/safe_file.h"
 #include "core/log_buffer.h"
@@ -23,7 +24,7 @@ namespace IOHC {
     // haven-io: the remote as a Home Assistant device (event entity), when MQTT is connected.
     static void publishToHomeAssistant(const address node, const std::string &name) {
 #if defined(MQTT)
-        if (mqttClient.connected()) publishRemoteDiscovery(bytesToHexString(node, sizeof(address)), name);
+        publishRemoteDiscovery(bytesToHexString(node, sizeof(address)), name);
 #else
         (void) node;
         (void) name;
@@ -181,7 +182,7 @@ namespace IOHC {
             return false;
         }
 #if defined(MQTT)
-        if (mqttClient.connected()) removeRemoteDiscovery(bytesToHexString(node, sizeof(address)));
+        removeRemoteDiscovery(bytesToHexString(node, sizeof(address)));
 #endif
         _entries.erase(it);
         return save();

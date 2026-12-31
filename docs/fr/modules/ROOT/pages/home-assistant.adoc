@@ -106,6 +106,8 @@ L'état passe par « en ouverture » / « en fermeture », puis « ouvert » / �
 * Pour que les ordres donnés avec la télécommande d'origine soient vus, xref:telecommandes.adoc[liez vos télécommandes].
 * Plusieurs volets en même temps ? Oui : utilisez une automatisation ou une scène Home Assistant.
 * *Un ordre envoyé pendant que la carte est hors ligne n'est pas exécuté plus tard* : la carte ignore les ordres gardés par le serveur MQTT (messages « retained »). Mieux vaut un ordre perdu qu'un ordre en retard : un volet, ou un portail, pourrait bouger en pleine nuit.
+* *Si le serveur MQTT ne répond pas*, la carte réessaie après 5 s, puis 10, 20, 40 s, puis chaque minute ; elle se reconnecte tout de suite quand son Wi-Fi revient ou quand vous enregistrez les réglages MQTT.
+* Une position qui n'est pas un nombre (`abc`) est refusée.
 
 == Pour aller plus loin : les topics MQTT
 

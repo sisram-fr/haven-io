@@ -7,6 +7,8 @@
 // Modified by sqidram (2026) for Haven-io: screen asleep while the board saves its battery (setDisplayAsleep).
 // Modified by sqidram (2026) for Haven-io: unambiguous blind position ("closed", "45% open"), "Plugged in" line.
 // Modified by sqidram (2026) for Haven-io: page control from the web interface (previous, next, hold, loop).
+// Modified by sqidram (2026) for Haven-io: bitmaps written 0b... (Arduino 3 deprecates the B... constants).
+// Modified by sqidram (2026) for Haven-io: smaller display task stack.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -80,80 +82,80 @@ const int FOOTER_TOP = 56;
 // The MiOpen.IO logo (CC BY-NC-ND licence) is no longer used.
 const uint8_t PROGMEM havenLogo[] =
 {
-    B00000100, B00000000,   // .....#.....
-    B00001110, B00000000,   // ....###....
-    B00011111, B00000000,   // ...#####...
-    B00111111, B10000000,   // ..#######..
-    B01111111, B11000000,   // .#########.
-    B01111111, B11000000,   // .#########.
-    B00000000, B00000000,   // ...........
-    B00111111, B00000000,   // ..######...
-    B01111111, B00000000,   // .#######...
-    B01111111, B01100000,   // .#######.##
-    B01111111, B01100000,   // .#######.##
-    B00111110, B00000000,   // ..#####....
+    0b00000100, 0b00000000,   // .....#.....
+    0b00001110, 0b00000000,   // ....###....
+    0b00011111, 0b00000000,   // ...#####...
+    0b00111111, 0b10000000,   // ..#######..
+    0b01111111, 0b11000000,   // .#########.
+    0b01111111, 0b11000000,   // .#########.
+    0b00000000, 0b00000000,   // ...........
+    0b00111111, 0b00000000,   // ..######...
+    0b01111111, 0b00000000,   // .#######...
+    0b01111111, 0b01100000,   // .#######.##
+    0b01111111, 0b01100000,   // .#######.##
+    0b00111110, 0b00000000,   // ..#####....
 };
 
 const uint8_t PROGMEM wifiIcons[4][7] = {
     {
-        B00000000,
-        B00000000,
-        B00000000,
-        B00000000,
-        B00000000,
-        B00000000,
-        B11011011,
+        0b00000000,
+        0b00000000,
+        0b00000000,
+        0b00000000,
+        0b00000000,
+        0b00000000,
+        0b11011011,
     }, // 3 empty bars
     {
-        B00000000,
-        B00000000,
-        B00000000,
-        B00000000,
-        B11000000,
-        B11000000,
-        B11011011,
+        0b00000000,
+        0b00000000,
+        0b00000000,
+        0b00000000,
+        0b11000000,
+        0b11000000,
+        0b11011011,
     }, // first bar filled
     {
-        B00000000,
-        B00000000,
-        B00011000,
-        B00011000,
-        B11011000,
-        B11011000,
-        B11011011,
+        0b00000000,
+        0b00000000,
+        0b00011000,
+        0b00011000,
+        0b11011000,
+        0b11011000,
+        0b11011011,
     }, // first two filled
     {
-        B00000011,
-        B00000011,
-        B00011011,
-        B00011011,
-        B11011011,
-        B11011011,
-        B11011011,
+        0b00000011,
+        0b00000011,
+        0b00011011,
+        0b00011011,
+        0b11011011,
+        0b11011011,
+        0b11011011,
     }, // all three filled
 };
 
 const uint8_t PROGMEM mqttIcons[3][2*7] = {
      {
-        B00111000, B11100000,
-        B01100000, B00110000,
-        B11000000, B00011000,
-        B01100000, B00110000,
-        B00111000, B11100000,
+        0b00111000, 0b11100000,
+        0b01100000, 0b00110000,
+        0b11000000, 0b00011000,
+        0b01100000, 0b00110000,
+        0b00111000, 0b11100000,
     }, // empty chain ends
     {
-        B00111000, B11100000,
-        B01100000, B00110000,
-        B11001111, B10011000,
-        B01100000, B00110000,
-        B00111000, B11100000,
+        0b00111000, 0b11100000,
+        0b01100000, 0b00110000,
+        0b11001111, 0b10011000,
+        0b01100000, 0b00110000,
+        0b00111000, 0b11100000,
     }, // filled chain ends
     {
-        B00011100, B00111000,
-        B01100011, B00001100,
-        B11000000, B00001100,
-        B11000011, B00011000,
-        B01110000, B11100000,
+        0b00011100, 0b00111000,
+        0b01100011, 0b00001100,
+        0b11000000, 0b00001100,
+        0b11000011, 0b00011000,
+        0b01110000, 0b11100000,
     }, // broken chain ends
 };
 
@@ -171,13 +173,13 @@ int mqttStatusToIconIndex() {
 
 // haven-io: bolt (5x7), drawn next to the battery outline while the board is plugged in.
 const uint8_t PROGMEM boltIcon[] = {
-    B00010000,
-    B00100000,
-    B01100000,
-    B11111000,
-    B00110000,
-    B00100000,
-    B01000000,
+    0b00010000,
+    0b00100000,
+    0b01100000,
+    0b11111000,
+    0b00110000,
+    0b00100000,
+    0b01000000,
 };
 
 const bool fast = true;
@@ -217,7 +219,8 @@ bool initDisplay() {
     }
     display.cp437(true);  // real code page 437: accented letters (see toScreenText)
 
-    if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 8192, nullptr, 1,
+    // haven-io: 6144 bytes (was 8192): drawing a page uses ~3.1 KB (measured on the LilyGo T3).
+    if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 6144, nullptr, 1,
                                 &displayTaskHandle, tskNO_AFFINITY) != pdPASS) {
         logError("Failed to create display task");
         return false;

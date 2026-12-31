@@ -106,6 +106,8 @@ The state goes through "opening" / "closing", then "open" / "closed".
 * For commands given with the original remote to be seen, xref:telecommandes.adoc[link your remotes].
 * Several blinds at once? Yes: use a Home Assistant automation or scene.
 * *A command sent while the board is offline is not run later*: the board ignores the commands kept by the broker ("retained" messages). Late is worse than lost: a blind, or a gate, could move in the middle of the night.
+* *If the MQTT server does not answer*, the board tries again after 5 s, then 10, 20, 40 s, then every minute; it reconnects at once when its Wi-Fi comes back or when you save the MQTT settings.
+* A position that is not a number (`abc`) is refused.
 
 == Going further: MQTT topics
 

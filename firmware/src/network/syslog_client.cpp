@@ -3,6 +3,7 @@
 // Modified by sqidram (2026) for Haven-io: never-called timestamp functions removed (the server dates messages on arrival).
 // Modified by sqidram (2026) for Haven-io (audit, quality): compiler warnings fixed.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): severity from the log level, never-visible debug traces removed, single sendSyslog().
+// Modified by sqidram (2026) for Haven-io: printf argument cast to its format (GCC 14).
 #include "network/syslog_client.h"
 #include "user_config.h"   // provides SYSLOG, syslog_server, syslog_port
 
@@ -64,7 +65,7 @@ namespace {
         if (!nvs_read_string(NVS_KEY_SYSLOG_TAG, syslog_tag) || syslog_tag.empty()) {
             // Auto-generate a random 8-char hex ID on first boot
             char generated[9];
-            snprintf(generated, sizeof(generated), "%08x", esp_random());
+            snprintf(generated, sizeof(generated), "%08x", static_cast<unsigned>(esp_random()));
             syslog_tag = generated;
             nvs_write_string(NVS_KEY_SYSLOG_TAG, syslog_tag);
         }

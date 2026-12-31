@@ -86,5 +86,5 @@ The `ws://{mdns-host}/ws` endpoint sends live JSON messages:
 | `log` | A log line (`message`), its level (`level`: `info`, `warning` or `error`) and, once the clock is set, its time (`time`, Unix seconds)
 | `position` | A device's position (`id`, `position`)
 | `lastaddr` | The last address received (`address`)
-| `init` | Sent once when the connection opens: the devices (`devices`: `id`, `name`, `position`), followed by the latest log lines
+| `init` | Sent once when the connection opens: the devices (`devices`: `id`, `name`, `position`). The latest log lines are read with `GET /api/logs`
 |===

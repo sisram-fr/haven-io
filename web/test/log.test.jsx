@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { App } from "../src/App.jsx";
-import { installFakeBoard, installFakeSocket } from "./fake_board.js";
+import { FakeSocket, installFakeBoard, installFakeSocket } from "./fake_board.js";
 
 let board;
 
@@ -53,6 +53,22 @@ describe("log page", () => {
     expect(screen.getByText("Failed: Unknown command")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Clear the view"));
     expect(screen.getByText("Nothing yet. Radio frames and actions show up here.")).toBeTruthy();
+  });
+
+  // The board no longer sends its log through the WebSocket when it opens (memory): the page asks for it.
+  it("reads the board's latest log lines once the WebSocket is open", async () => {
+    await start({ "/api/logs": [
+      { message: "Connected to MQTT", level: "info", time: 1798714800 },
+      { message: "Radio: send failed", level: "error" },
+    ] });
+    await waitFor(() => expect(FakeSocket.all.length).toBe(1));
+    expect(board.calls["/api/logs"]).toBeUndefined();
+    const socket = FakeSocket.last();
+    socket.open();
+    socket.receive({ type: "init", devices: [] });
+    expect(await screen.findByText("Connected to MQTT")).toBeTruthy();
+    expect(screen.getByText("Radio: send failed")).toBeTruthy();
+    expect(board.calls["/api/logs"]).toBe(1);
   });
 
   it("copies the last address heard", async () => {

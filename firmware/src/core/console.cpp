@@ -10,6 +10,8 @@
 // Modified by sqidram (2026) for Haven-io (audit): mqttUser / mqttPass without a value remove it (B7); mode4 variant (B4).
 // Modified by sqidram (2026) for Haven-io: type1W and room1W commands (Home Assistant type and room of a blind); time1W takes an optional closing time; scans refused over the radio send time limit.
 // Modified by sqidram (2026) for Haven-io (security note F5f): mode3 removed (it sent "open", not the light or up/down command of a real remote).
+// Modified by sqidram (2026) for Haven-io: printf arguments cast to their format (GCC 14).
+// Modified by sqidram (2026) for Haven-io: tokenize() moved to core/tokens (no std::stringstream).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -52,13 +54,6 @@ std::atomic<ConnState> mqttStatus{ConnState::Disconnected};
 
 
 
-void tokenize(std::string const &str, const char delim, Tokens &out) {
-  std::stringstream ss(str);
-  std::string s;
-  while (std::getline(ss, s, delim)) {
-    if (!s.empty()) out.push_back(s);  // haven-io: "stop  ABCD" (two spaces) no longer gives an empty argument
-  }
-}
 
 
 namespace Cmd {
@@ -242,7 +237,7 @@ void createCommands() {
             Serial.printf("%s: %s %u/%u s %s repeatOnNoResponse=%s\n",
                           r.description.c_str(),
                           r.name.c_str(),
-                          r.travelTime, r.travelTimeDown,
+                          static_cast<unsigned>(r.travelTime), static_cast<unsigned>(r.travelTimeDown),
                           r.paired ? "paired" : "unpaired",
                           r.repeatOnNoResponse ? "true" : "false");
         }

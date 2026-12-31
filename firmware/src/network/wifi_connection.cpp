@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, quality): fallback defaults from user_config.h, unused PORTAL_TIMEOUT removed, comments translated.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (no more double serial + web lines).
 // Modified by sqidram (2026) for Haven-io (security note F5g): fallback settings read within their range.
+// Modified by sqidram (2026) for Haven-io: MQTT state read through mqttConnected().
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -111,7 +112,7 @@ static void ensureWebServerStarted() {
 static void onMqttAfterWifi() {
 #if defined(MQTT)
         // Establish MQTT connection if needed and MQTT client is initialized
-        if (!mqttClient.connected() && mqttStatus != ConnState::Connecting) {
+        if (!mqttConnected() && mqttStatus != ConnState::Connecting) {
             connectToMqtt();
         }
 #endif

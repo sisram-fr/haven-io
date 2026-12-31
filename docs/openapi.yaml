@@ -169,14 +169,21 @@ paths:
       tags: [System]
       operationId: getLogs
       summary: Latest log lines
+      description: The interface asks for them once its WebSocket is open (message `init`).
       responses:
         '200':
-          description: Log lines, oldest first.
+          description: Log lines, oldest first (at most 50).
           content:
             application/json:
               schema:
                 type: array
-                items: { type: string }
+                items:
+                  type: object
+                  required: [message, level]
+                  properties:
+                    message: { type: string }
+                    level: { type: string, enum: [info, warning, error] }
+                    time: { type: integer, description: 'When it was written (Unix seconds), once the clock is set.' }
   /api/reboot:
     post:
       tags: [System]

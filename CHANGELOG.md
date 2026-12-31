@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- Firmware built with Arduino 3.3.12 (ESP-IDF 5.5) and GCC 14.2: official PlatformIO `espressif32@8.0.0` instead of 7.0.1 (Arduino 2.0.17, GCC 8.4). The firmware is smaller than before: LilyGo T3 about 76 % of its partition (83 % before), T3S3 75 % (80 %), Heltec 52 % (57 %).
+- Firmware size: the radio path (radio, frames and their AES signature, 1W blinds, frame reception) stays optimised for speed (`-O3`), the rest (web server, MQTT, Home Assistant discovery, screen, console) is optimised for size (`-Os`): about 210 KB saved. No more C++ streams (`std::stringstream`): about 170 KB saved.
+- MQTT through espMqttClient 1.7.3 instead of AsyncMqttClient (no longer maintained since 2024). Topics, Home Assistant IDs and messages are unchanged: nothing to redo in Home Assistant.
+- MQTT reconnection: when the broker does not answer, the next attempt waits 5 s, then 10, 20, 40 s, then 60 s (before: every 5 s, for hours). It still reconnects at once when Wi-Fi comes back or the MQTT settings are saved.
+- After a connection, the Home Assistant discovery is sent at the pace of the network (at most 8 messages waiting) instead of fixed pauses; a message is refused, not queued, while MQTT is offline or the largest free memory block is under 16 KB.
+- Firmware code: the MQTT library is used in one file only (`network/mqtt_connection`); the Home Assistant discovery (`network/ha_discovery`), the decoding of received commands (`network/mqtt_command`) and the reconnection rules (`network/mqtt_reconnect_logic`) have no Arduino code and are unit tested (87 tests, 75 before), including the Home Assistant IDs that must never change.
+- `GET /api/logs` gives each line with its level and time (`message`, `level`, `time`), like the WebSocket `log` message. The web interface reads the latest lines there once its live link is open; the WebSocket `init` message no longer carries them.
+- More free memory on the boards: smaller stacks for the web server and MQTT task (AsyncTCP, 8 KB instead of 16 KB), the radio state machine (4 KB instead of 8 KB) and the screen (6 KB instead of 8 KB), sized from measurements on the LilyGo T3 (about 70 KB free when idle). The blind position task gets 6 KB instead of 4 KB: a moving blind left it only about 600 bytes.
+
+### Fixed
+- Reloading the web page could restart the board (out of memory): it sent each of the latest log lines as its own WebSocket message, all prepared at once (about 25 KB for 20 lines).
+- Arduino 3: the radio interrupt pins are declared as inputs; a warning was printed from the radio interrupt on every frame.
+- An MQTT position that is not a number (`abc`) was read as 0 and closed the blind; it is now refused, like a travel time that is not a positive number.
+- Shell scripts keep LF line endings in a Windows checkout (`.gitattributes`): the `/check` and `/release` scripts did not run from a Git clone made on Windows.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
