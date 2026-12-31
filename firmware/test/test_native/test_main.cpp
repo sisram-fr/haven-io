@@ -43,6 +43,7 @@ void logError(const char *, ...) {}
 
 void run_device_tests();  // test_devices.cpp
 void run_security_tests();  // test_security.cpp
+void run_mqtt_tests();  // test_mqtt.cpp
 
 void setUp() { g_fakeTimeUs = 0; }
 void tearDown() {}
@@ -542,5 +543,6 @@ int main(int, char **) {
     RUN_TEST(test_guest_urls);
     run_device_tests();  // test_devices.cpp
     run_security_tests();  // test_security.cpp
+    run_mqtt_tests();  // test_mqtt.cpp
     return UNITY_END();
 }

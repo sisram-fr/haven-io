@@ -12,6 +12,7 @@
 // Modified by sqidram (2026) for Haven-io: truncated 2W frames ignored (hasFrameData) before reading their data.
 // Modified by sqidram (2026) for Haven-io (security note S4): 0x2B answers kept only during a discovery started here, and only when complete.
 // Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen (its pages start once the devices are loaded), one Home Assistant event per remote press, radio signal level in the MQTT frame, 1W button decoded in one place; own frames heard back are ignored; unknown devices, discovered devices and remote signal sent to Home Assistant.
+// Modified by sqidram (2026) for Haven-io: received frame published through publishFrame() (no MQTT library here).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -729,10 +730,9 @@ bool publishMsg(IOHC::iohcPacket *iohc) {
     if (iohc->rssi != 0) doc["rssi"] = iohc->rssi;  // haven-io: signal level of a received frame (dBm)
 
     std::string message;
-    size_t messageSize = serializeJson(doc, message);
+    serializeJson(doc, message);
 #if defined(MQTT)
-    mqttClient.publish(MQTT_PREFIX "Frame", 1, false, message.c_str(), messageSize);
-    mqttClient.publish((mqttDiscoveryTopic() + "/sensor/" MQTT_ID_PREFIX "frame/state").c_str(), 0, false, message.c_str(), messageSize);
+    publishFrame(message);
 #endif
     return false;
 }

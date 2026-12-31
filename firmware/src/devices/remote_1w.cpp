@@ -14,6 +14,7 @@
 // Modified by sqidram (2026) for Haven-io (security note F2): a restored file replaces 1W.json only if it gives at least one valid blind; files written through writeFileSafely.
 // Modified by sqidram (2026) for Haven-io (security note F5a): 1W.json no longer rewritten at each order (sequence in NVS), only when the pairing changes.
 // Modified by sqidram (2026) for Haven-io (security note F5f): Mode3 removed: it sent "open" (main 0x0000); a real remote sends 0x00 to the "light" group (fp1 0x80), then to every device, then to "light" again (4 frames each).
+// Modified by sqidram (2026) for Haven-io: Home Assistant updates through network/mqtt.h only (no MQTT library here).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -644,11 +645,7 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         }
         std::string id = bytesToHexString(it->node, sizeof(it->node));
 #if defined(MQTT)
-        if (mqttClient.connected()) {
-            removeDiscovery(id);
-            mqttClient.publish((MQTT_PREFIX + id + "/travel_time").c_str(), 0, true, "", 0);
-            mqttClient.publish((MQTT_PREFIX + id + "/travel_time_down").c_str(), 0, true, "", 0);
-        }
+        removeDiscovery(id);  // its entities and their retained values
 #endif
         remotes.erase(it);
         save();
@@ -749,7 +746,6 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
 
     void iohcRemote1W::publishToHomeAssistant(const remote &r) {
 #if defined(MQTT)
-        if (!mqttClient.connected()) return;
         publishBlindDiscovery({bytesToHexString(r.node, sizeof(r.node)), r.name.empty() ? r.description : r.name,
                                r.deviceClass, r.area, r.travelTime, r.travelTimeDown});
 #else
