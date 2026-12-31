@@ -124,8 +124,11 @@ jobs:
         run: |
           pio test -e native_coverage
           mkdir -p reports
+          # --exclude-throw-branches: the branches the compiler adds for exceptions (any
+          # std::string or ArduinoJson call could throw std::bad_alloc) are not conditions
+          # of the code; a test never takes them (and on the board, bad_alloc stops it anyway).
           gcovr --root . --filter firmware/src --object-directory .pio/build/native_coverage \
-            --sonarqube reports/coverage-cpp.xml --print-summary
+            --exclude-throw-branches --sonarqube reports/coverage-cpp.xml --print-summary
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.SONAR_TOKEN != ''
         with:
