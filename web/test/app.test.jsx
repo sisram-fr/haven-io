@@ -178,6 +178,24 @@ describe("settings", () => {
     expect(screen.getByText("Web interface / filesystem (.bin)")).toBeTruthy();
   });
 
+  it("System: a board without OTA lets the page ask GitHub for the latest version", async () => {
+    await start({ "/api/info": { version: "0.2.0", otaAvailable: false, versionCheckBy: "browser", releaseRepo: "o/r" },
+      "/repos/o/r/releases/latest": { tag_name: "v0.3.0", html_url: "https://github.com/o/r/releases/tag/v0.3.0" } }, "#settings");
+    await openTab("System");
+    expect(await screen.findByText(/Version 0\.3\.0 is available/)).toBeTruthy();
+    expect(screen.getByText("What's new").closest("a").getAttribute("href")).toBe("https://github.com/o/r/releases/tag/v0.3.0");
+    expect(fetch.mock.calls.some(([url]) => url === "https://api.github.com/repos/o/r/releases/latest")).toBe(true);
+  });
+
+  it("System: the Heltec board also asks GitHub from the page", async () => {
+    await start({ "/api/info": { version: "0.2.0", otaAvailable: true, versionCheckBy: "board", releaseRepo: "o/r",
+      version_check_ok: true, latest_version: "0.2.0", release_url: "https://github.com/o/r/releases/tag/v0.2.0" },
+      "/repos/o/r/releases/latest": { tag_name: "v0.2.0", html_url: "https://github.com/o/r/releases/tag/v0.2.0" } }, "#settings");
+    await openTab("System");
+    expect(await screen.findByText(/Up to date \(latest version: 0\.2\.0\)/)).toBeTruthy();
+    expect(fetch.mock.calls.some(([url]) => url === "https://api.github.com/repos/o/r/releases/latest")).toBe(true);
+  });
+
   it("System: firmware field shown when the board has Wi-Fi update", async () => {
     await start({ "/api/info": { version: "0.2.0", otaAvailable: true, webPasswordSet: true } }, "#settings");
     await openTab("System");
@@ -193,6 +211,20 @@ describe("settings", () => {
     fireEvent.click(within(dialog).getByText("FreeWifi"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByDisplayValue("FreeWifi")).toBeTruthy();
+  });
+
+  it("System: a password already set is changed with the current one", async () => {
+    await start({ "/api/info": { version: "0.2.0", webPasswordSet: true },
+      "/api/security": { user: "admin", passwordSet: true } }, "#settings");
+    await openTab("System");
+    const current = await screen.findByLabelText(/^Current password/);
+    expect(screen.getByText("Remove the password").closest("button").disabled).toBe(true);
+    fireEvent.input(current, { target: { value: "oldpass12" } });
+    fireEvent.input(screen.getByLabelText(/^New password/), { target: { value: "newpass34" } });
+    fireEvent.input(screen.getByLabelText(/^Confirm the password/), { target: { value: "newpass34" } });
+    fireEvent.click(screen.getAllByText("Save").at(-1));
+    await waitFor(() => expect(board.posts.find((p) => p.path === "/api/security").body)
+      .toEqual({ currentPassword: "oldpass12", password: "newpass34" }));
   });
 
   it("Guests: choose the devices and save", async () => {

@@ -4,6 +4,7 @@ import { BatteryMedium, ChevronLeft, ChevronRight, Cpu, DoorOpen, Download, Exte
 import { api } from "../api.js";
 import { useI18n } from "../i18n/index.js";
 import { formatUptime, useApp } from "../store.jsx";
+import { isNewerVersion, latestFromBoardOrGitHub } from "../version.js";
 import { Button, Card, Field, FilePicker, Modal, Notice, PasswordInput, Spinner, TextInput, Toggle } from "../components/ui.jsx";
 
 // Examples shown in empty fields (a typical home network): never used to connect.
@@ -386,9 +387,9 @@ function FallbackCard() {
         <>
           <Toggle label={t("fallback.enable")} checked={c.enabled} onChange={(v) => set({ enabled: v })} />
           <div class="grid gap-x-3 sm:grid-cols-3">
-            <Field label={t("fallback.bootRetries")}><TextInput type="number" min="1" value={c.retriesBoot} onValue={(v) => set({ retriesBoot: v })} /></Field>
-            <Field label={t("fallback.runRetries")}><TextInput type="number" min="1" value={c.retriesRunning} onValue={(v) => set({ retriesRunning: v })} /></Field>
-            <Field label={t("fallback.timeout")}><TextInput type="number" min="30" value={c.timeout} onValue={(v) => set({ timeout: v })} /></Field>
+            <Field label={t("fallback.bootRetries")}><TextInput type="number" min="1" max="20" value={c.retriesBoot} onValue={(v) => set({ retriesBoot: v })} /></Field>
+            <Field label={t("fallback.runRetries")}><TextInput type="number" min="1" max="20" value={c.retriesRunning} onValue={(v) => set({ retriesRunning: v })} /></Field>
+            <Field label={t("fallback.timeout")}><TextInput type="number" min="30" max="3600" value={c.timeout} onValue={(v) => set({ timeout: v })} /></Field>
           </div>
           <Button class="mt-5" busy={busy} onClick={save}>{t("common.save")}</Button>
         </>
@@ -426,13 +427,14 @@ function SecurityCard() {
   const { t } = useI18n();
   const { act, toast, refreshInfo } = useApp();
   const [busy, setBusy] = useState(false);
-  const [c, set] = useConfig("/api/security", (d) => ({ user: d.user || "admin", passwordSet: !!d.passwordSet, password: "", confirm: "" }));
+  const [c, set] = useConfig("/api/security", (d) => ({ user: d.user || "admin", passwordSet: !!d.passwordSet, current: "", password: "", confirm: "" }));
   const save = async (password) => {
     if (password && password.length < 8) return toast(t("security.tooShort"), true);
     if (password && password !== c.confirm) return toast(t("security.mismatch"), true);
     setBusy(true);
-    const r = await act(() => api.post("/api/security", { password }));
-    if (r) { set({ password: "", confirm: "", passwordSet: !!r.passwordSet }); refreshInfo(); }
+    // The board asks for the current password before changing or removing it.
+    const r = await act(() => api.post("/api/security", { currentPassword: c.current, password }));
+    if (r) { set({ current: "", password: "", confirm: "", passwordSet: !!r.passwordSet }); refreshInfo(); }
     setBusy(false);
   };
   return (
@@ -440,6 +442,11 @@ function SecurityCard() {
       {!c ? <Loading /> : (
         <>
           <Notice tone={c.passwordSet ? undefined : "warn"}>{c.passwordSet ? t("security.on", { user: c.user }) : t("security.off")}</Notice>
+          {c.passwordSet && (
+            <Field label={t("security.current")}>
+              <PasswordInput value={c.current} onValue={(v) => set({ current: v })} autoComplete="current-password" maxLength={64} />
+            </Field>
+          )}
           <Row>
             <Field label={t("security.password")}>
               <PasswordInput value={c.password} onValue={(v) => set({ password: v })} autoComplete="new-password" maxLength={64} />
@@ -451,7 +458,7 @@ function SecurityCard() {
           <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{t("security.hint")}</p>
           <div class="mt-5 flex flex-wrap gap-2">
             <Button busy={busy} disabled={!c.password} onClick={() => save(c.password)}>{t("common.save")}</Button>
-            {c.passwordSet && <Button variant="ghost" busy={busy} onClick={() => save("")}>{t("security.remove")}</Button>}
+            {c.passwordSet && <Button variant="ghost" busy={busy} disabled={!c.current} onClick={() => save("")}>{t("security.remove")}</Button>}
           </div>
         </>
       )}
@@ -504,6 +511,35 @@ function GuestCard() {
   );
 }
 
+// Latest release, from the board or (boards without OTA) asked to GitHub by the page itself.
+function LatestVersion({ info }) {
+  const { t } = useI18n();
+  const [latest, setLatest] = useState({ state: "checking" });
+  const { version, versionCheckBy, releaseRepo, latest_version, release_url, version_check_ok, version_check_completed } = info;
+  useEffect(() => {
+    if (!version) return undefined;
+    let live = true;
+    latestFromBoardOrGitHub({ versionCheckBy, releaseRepo, latest_version, release_url, version_check_ok, version_check_completed })
+      .then((result) => { if (live) setLatest(result); });
+    return () => { live = false; };
+  }, [version, versionCheckBy, releaseRepo, latest_version, release_url, version_check_ok, version_check_completed]);
+
+  if (latest.state === "checking") return <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("update.checking")}</p>;
+  if (latest.state === "failed") return <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("update.checkFailed")}</p>;
+  if (latest.state === "none") return <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("update.noRelease")}</p>;
+  const newer = isNewerVersion(latest.latest, version);
+  return (
+    <Notice tone={newer ? "warn" : "ok"}>
+      {newer ? t("update.available", { version: latest.latest }) : t("update.upToDate", { version: latest.latest })}
+      {latest.url && (
+        <a href={latest.url} target="_blank" rel="noopener noreferrer" class="ml-1.5 inline-flex items-center gap-1 font-semibold underline">
+          {t("update.releaseNotes")} <ExternalLink size={14} />
+        </a>
+      )}
+    </Notice>
+  );
+}
+
 // Bytes to kilobytes, for the memory line of the Board card.
 const kb = (bytes) => Math.round((bytes || 0) / 1024);
 
@@ -553,6 +589,7 @@ function SystemTab() {
       </Card>
 
       <Card title={t("update.title")} icon={HardDriveDownload}>
+        <LatestVersion info={info} />
         {/* No OTA (LilyGo boards): the firmware row is hidden; the filesystem can still be sent over Wi-Fi. */}
         {noOta && <Notice>{t("update.otaUnavailable")}</Notice>}
         {!noOta && <UploadRow label={t("update.firmware")} url="/api/firmware" accept=".bin" />}
