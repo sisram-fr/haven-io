@@ -15,6 +15,7 @@
 // Modified by sqidram (2026) for Haven-io (security note F5a): 1W.json no longer rewritten at each order (sequence in NVS), only when the pairing changes.
 // Modified by sqidram (2026) for Haven-io (security note F5f): Mode3 removed: it sent "open" (main 0x0000); a real remote sends 0x00 to the "light" group (fp1 0x80), then to every device, then to "light" again (4 frames each).
 // Modified by sqidram (2026) for Haven-io: Home Assistant updates through network/mqtt.h only (no MQTT library here).
+// Modified by sqidram (2026) for Haven-io: larger position tracker stack.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -91,7 +92,8 @@ namespace IOHC {
         static iohcRemote1W *const instance = [] {
             auto *created = new iohcRemote1W();
             created->load();
-            xTaskCreatePinnedToCore(positionTaskLoop, "positionTracker", 4096,
+            // haven-io: 6144 bytes (was 4096): a moving blind used ~3.5 KB (measured on the LilyGo T3).
+            xTaskCreatePinnedToCore(positionTaskLoop, "positionTracker", 6144,
                                     created, 1, nullptr, 1);
             return created;
         }();
