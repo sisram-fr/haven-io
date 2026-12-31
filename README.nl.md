@@ -8,6 +8,8 @@ Haven-io is een gateway voor thuis, op een ESP32-bord met een SX1276-radio. Het 
 (rolluiken en dakramen van Somfy, Velux…) via een webinterface en via **Home Assistant**, waar ze vanzelf verschijnen (MQTT-discovery).
 Alles blijft thuis: geen cloud, geen account, de interface werkt zonder internet.
 
+<p align="center"><img src="docs/en/modules/ROOT/images/haven-io-lilygo-t3.jpg" alt="Haven-io op een LilyGo T3 V1.6.1-bord met 868 MHz-antenne, in een klein doosje met batterij" width="420"></p>
+
 📖 **Documentatie:** https://sisram-fr.github.io/haven-io/
 
 ## Vereisten

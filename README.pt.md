@@ -8,6 +8,8 @@ O Haven-io é uma gateway doméstica baseada numa placa ESP32 com um rádio SX12
 (estores e janelas de telhado Somfy, Velux…) a partir de uma interface web e do **Home Assistant**, onde aparecem sozinhos (descoberta MQTT).
 Tudo fica em casa: sem nuvem, sem conta, a interface funciona sem Internet.
 
+<p align="center"><img src="docs/en/modules/ROOT/images/haven-io-lilygo-t3.jpg" alt="Haven-io numa placa LilyGo T3 V1.6.1 com a antena de 868 MHz, numa pequena caixa com a bateria" width="420"></p>
+
 📖 **Documentação:** https://sisram-fr.github.io/haven-io/ (em inglês e francês)
 
 ## Requisitos

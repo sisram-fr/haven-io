@@ -8,6 +8,8 @@ Haven-io ist ein Gateway für das Zuhause, auf einem ESP32-Board mit SX1276-Funk
 (Rollläden und Dachfenster von Somfy, Velux…) über eine Weboberfläche und über **Home Assistant**, wo sie von selbst erscheinen (MQTT-Discovery).
 Alles bleibt bei Ihnen zu Hause: keine Cloud, kein Konto, die Oberfläche funktioniert ohne Internet.
 
+<p align="center"><img src="docs/en/modules/ROOT/images/haven-io-lilygo-t3.jpg" alt="Haven-io auf einem LilyGo-T3-V1.6.1-Board mit 868-MHz-Antenne, in einer kleinen Box mit Akku" width="420"></p>
+
 📖 **Dokumentation:** https://sisram-fr.github.io/haven-io/
 
 ## Voraussetzungen

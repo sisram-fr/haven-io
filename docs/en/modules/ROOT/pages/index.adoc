@@ -12,6 +12,9 @@ It lets you control *io-homecontrol roller shutters, blinds and screens* (Somfy,
 The box is an *ESP32* board with an *SX1276* radio chip (868 MHz).
 It "speaks" the same radio language as your original remotes.
 
+.{project-name} on a LilyGo T3 V1.6.1, with its 868 MHz antenna and its battery
+image::haven-io-lilygo-t3.jpg[{project-name} on a LilyGo T3 board,420]
+
 == How it works
 
 [source,mermaid,subs="attributes+"]
