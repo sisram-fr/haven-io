@@ -115,7 +115,7 @@ Cette partie est instable ; voir xref:commandes.adoc#commandes-2w[les commandes 
 
 == Notes pour les développeurs
 
-* La vérification de nouvelle version interroge l'API GitHub en HTTPS, avec un certificat racine figé dans `firmware/certs/github-ca.pem`.
+* Sur la carte Heltec, la vérification de nouvelle version interroge l'API GitHub en HTTPS, avec des certificats racines figés dans `firmware/certs/github-ca.pem` (Sectigo, et ISRG pour Let's Encrypt, utilisé maintenant par GitHub). Les versions LilyGo (`-DUPDATE_CHECK_IN_BROWSER` dans `platformio.ini`) laissent la vérification à la page web et n'ont aucun certificat.
 Ne le changez que si la connexion à `api.github.com` échoue : la procédure est décrite dans `firmware/certs/github-ca.md`.
 * Le numéro de version est dans `firmware/VERSION` (par exemple `0.1.0`). Une construction sur votre PC l'affiche suivi de `-dev` (`0.1.0-dev`) ; une version publiée prend le numéro du tag, sans son `v`.
 Augmentez `firmware/VERSION` avant de créer le tag de la version suivante.

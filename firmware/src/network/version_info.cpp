@@ -2,6 +2,7 @@
 // Modified by sqidram (2026) for Haven-io: version check removed on boards without OTA (NO_UPDATE_CHECK). GitHub certificate moved to certs/. Note for cppcheck. Embedded certificate name follows its path from the root.
 // Modified by sqidram (2026) for Haven-io (audit, quality): helpers only built with the update check, user agent from DEVICE_HOSTNAME.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API.
+// Modified by sqidram (2026) for Haven-io: trusts the Let's Encrypt roots too; checks only once the clock is set and with enough free memory (logged); boards without OTA leave the check to the web page (UPDATE_CHECK_IN_BROWSER).
 // Modified by sqidram (2026) for Haven-io: check back on every board (also the LilyGo, updated over USB) and for dev builds; versions compared by number; a failed check is retried after 15 minutes.
 #include "network/version_info.h"
 #include "core/log_buffer.h"
@@ -11,8 +12,34 @@
 #include "network/wifi_connection.h"
 
 #include <ArduinoJson.h>
+
+namespace {
+
+// The releases page, shown until a check gives the latest release's own page.
+std::string releasesPage() {
+  if (github_release_owner.empty() || github_release_repo.empty()) return {};
+  return "https://github.com/" + github_release_owner + "/" + github_release_repo + "/releases";
+}
+
+} // namespace
+
+#ifdef UPDATE_CHECK_IN_BROWSER
+// haven-io: boards without OTA (LilyGo) never reach GitHub themselves. An HTTPS request needs
+// about 60 KB of memory while it runs: more than these boards can spare (they restarted for lack
+// of memory). The web page asks GitHub and compares the versions (versionCheckBy, releaseRepo).
+
+void initVersionInfo() {}
+
+VersionInfoSnapshot getVersionInfo() {
+  return {firmwareVersion(), {}, releasesPage(), "Checked by the web page", isDevVersion(firmwareVersion()),
+          false, false, false};
+}
+
+#else
+
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <esp_heap_caps.h>
 
 #include <algorithm>
 #include <functional>
@@ -32,6 +59,11 @@ namespace {
 constexpr uint32_t VERSION_CHECK_INTERVAL_MS = 24UL * 60UL * 60UL * 1000UL;
 constexpr uint32_t VERSION_CHECK_RETRY_MS = 30000UL;        // Wi-Fi not connected yet
 constexpr uint32_t VERSION_CHECK_FAILED_RETRY_MS = 15UL * 60UL * 1000UL;
+// haven-io: an HTTPS request needs about 40 KB of memory while it runs, the largest part being
+// one 16 KB receive buffer. With less free memory, the check is put off (retried after
+// VERSION_CHECK_FAILED_RETRY_MS) so that the other tasks (screen, web, MQTT) still find memory.
+constexpr size_t VERSION_CHECK_MIN_FREE_HEAP = 60UL * 1024UL;
+constexpr size_t VERSION_CHECK_MIN_FREE_BLOCK = 24UL * 1024UL;
 constexpr char GITHUB_RELEASE_URL_PREFIX[] =
     "https://api.github.com/repos/";
 
@@ -179,6 +211,24 @@ void checkLatestRelease() {
     return;
   }
 
+  const size_t freeHeap = ESP.getFreeHeap();
+  const size_t freeBlock = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+  if (freeHeap < VERSION_CHECK_MIN_FREE_HEAP || freeBlock < VERSION_CHECK_MIN_FREE_BLOCK) {
+    updateState([&](VersionInfoState &state) {
+      state.checkCompleted = true;
+      state.checkOk = false;
+      state.updateAvailable = false;
+      state.error = "Not enough free memory for the GitHub check, retried later";
+      state.lastCheckAtMs = now;
+    });
+    logWarning("Update check put off: free memory %u bytes, largest block %u", static_cast<unsigned>(freeHeap),
+               static_cast<unsigned>(freeBlock));
+    publishVersionInfoUpdate();
+    return;
+  }
+  logDebug("Update check: free memory %u bytes, largest block %u", static_cast<unsigned>(freeHeap),
+           static_cast<unsigned>(freeBlock));
+
   WiFiClientSecure client;
   client.setTimeout(15000);
   client.setCACert(caPem);
@@ -219,6 +269,9 @@ void checkLatestRelease() {
     publishVersionInfoUpdate();
     return;
   }
+
+  logDebug("Update check: free memory %u bytes during the request (lowest since start %u)",
+           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()));
 
   JsonDocument filter;
   filter["tag_name"] = true;
@@ -286,7 +339,9 @@ void versionInfoTask(void * /*arg*/) {
     const uint32_t now = millis();
 
     bool shouldCheck = false;
-    if (s_versionInfoMutex && WiFi.status() == WL_CONNECTED) {
+    // haven-io: wait for the clock too. Before it is set (1970), every certificate looks invalid:
+    // the check failed, and trying every root with a large one (RSA 4096) used up the memory.
+    if (s_versionInfoMutex && WiFi.status() == WL_CONNECTED && logClockNow() != 0) {
       xSemaphoreTake(s_versionInfoMutex, portMAX_DELAY);
       // haven-io: a failed check (network not ready yet, GitHub unreachable) is tried again
       // after 15 minutes, not 24 hours.
@@ -315,10 +370,7 @@ void initVersionInfo() {
   }
 
   // Link shown until a check succeeds (then: the latest release's own page).
-  if (!github_release_owner.empty() && !github_release_repo.empty()) {
-    s_versionInfoState.releaseUrl = "https://github.com/" + github_release_owner + "/" +
-                                    github_release_repo + "/releases";
-  }
+  s_versionInfoState.releaseUrl = releasesPage();
 
   // haven-io: every board and every build checks (dev builds too, so that Home Assistant
   // shows the latest release). The LilyGo boards have no OTA: they are updated over USB.
@@ -339,8 +391,10 @@ void initVersionInfo() {
 
 VersionInfoSnapshot getVersionInfo() { return snapshot(); }
 
+#endif // UPDATE_CHECK_IN_BROWSER
+
 void appendVersionInfo(JsonObject &root) {
-  const VersionInfoSnapshot info = snapshot();
+  const VersionInfoSnapshot info = getVersionInfo();
   root["version"] = info.version;
   root["latest_version"] = info.latestVersion;
   root["release_url"] = info.releaseUrl;
@@ -349,4 +403,13 @@ void appendVersionInfo(JsonObject &root) {
   root["version_check_completed"] = info.checkCompleted;
   root["version_check_ok"] = info.checkOk;
   root["update_available"] = info.updateAvailable;
+#ifdef UPDATE_CHECK_IN_BROWSER
+  root["versionCheckBy"] = "browser";
+#else
+  root["versionCheckBy"] = "board";
+#endif
+  // The web page asks GitHub too, on every board (the board's own check feeds Home Assistant).
+  if (!github_release_owner.empty() && !github_release_repo.empty()) {
+    root["releaseRepo"] = github_release_owner + "/" + github_release_repo;
+  }
 }

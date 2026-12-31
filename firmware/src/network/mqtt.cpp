@@ -12,6 +12,7 @@
 // Modified by sqidram (2026) for Haven-io: availability on every entity, everything published again when Home Assistant restarts (homeassistant/status), opening and closing times.
 // Modified by sqidram (2026) for Haven-io: radio diagnostics (Scan 2W button, discovered and unknown devices, radio send time), signal of each remote.
 // Modified by sqidram (2026) for Haven-io: battery level, low battery and external power entities (boards with a battery).
+// Modified by sqidram (2026) for Haven-io (security note F1): blind commands no longer kept by the broker (discovery "retain": false), kept commands ignored.
 #include "network/mqtt.h"
 #include "network/mqtt_topic.h"
 
@@ -369,7 +370,9 @@ void publishBlindDiscovery(const BlindDiscovery &blind) {
     doc["state_stopped"] = "STOP";
     doc["device_class"] = blind.deviceClass;  // haven-io: set per blind (before: always "blind")
     doc["optimistic"] = false;
-    doc["retain"] = true;
+    // haven-io (security note F1): commands are not kept by the broker. A kept command was run
+    // when the gateway came back (after a Wi-Fi cut or a power cut), maybe hours later.
+    doc["retain"] = false;
     doc["qos"] = 0;
     doc["device"] = createDeviceObject(id, blind.name, blind.area);
 
@@ -1025,6 +1028,14 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
         if (payloadStr == "online") handleMqttConnect();
         return;
     }
+    // haven-io (security note F1): a command kept by the broker was sent while the gateway was
+    // away: too late to run it (a blind or a gate moving in the middle of the night). It is
+    // only removed from the broker.
+    if (properties.retain) {
+        logWarning("MQTT: old command on %s ignored (kept by the broker)", topic);
+        mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
+        return;
+    }
     // "Scan 2W" button: same command as the console (refused over the radio send time limit).
     if (topicStr == SCAN_2W_TOPIC) {
         Tokens command{"discovery"};
@@ -1088,7 +1099,7 @@ void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties 
         logWarning("MQTT: topic not handled: %s", topic);
         return;
     }
-    // Clear the retained command, so that it is not run again at the next connection.
+    // Clear a command sent as retained by another client, so that the broker does not keep it.
     mqttClient.publish(topicStr.c_str(), 0, true, "", 0);
 }
 #endif // MQTT

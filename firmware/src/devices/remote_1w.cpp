@@ -10,6 +10,10 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): getInstance() with a local static, messages through the log API, silent file checks.
 // Modified by sqidram (2026) for Haven-io: cover class and room of each blind (1W.json "device_class", "area"); one function publishes a blind to Home Assistant, also after a travel time change.
 // Modified by sqidram (2026) for Haven-io: separate closing time (1W.json "travel_time_down"); sequence moved forward when a blind is new to this board's NVS (restored backup).
+// Modified by sqidram (2026) for Haven-io: the blind rules (buttons, movement, arrival, Home Assistant state, publish and save steps) come from devices/remote_1w_logic, tested on the PC.
+// Modified by sqidram (2026) for Haven-io (security note F2): a restored file replaces 1W.json only if it gives at least one valid blind; files written through writeFileSafely.
+// Modified by sqidram (2026) for Haven-io (security note F5a): 1W.json no longer rewritten at each order (sequence in NVS), only when the pairing changes.
+// Modified by sqidram (2026) for Haven-io (security note F5f): Mode3 removed: it sent "open" (main 0x0000); a real remote sends 0x00 to the "light" group (fp1 0x80), then to every device, then to "light" again (4 frames each).
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -30,6 +34,7 @@
 #include "core/log_buffer.h"
 #include <LittleFS.h>
 #include "core/file_system.h"
+#include "core/safe_file.h"
 #include <ArduinoJson.h>
 
 #include "protocol/iohc_crypto.h"
@@ -74,26 +79,6 @@ namespace IOHC {
         while (true) {
             inst->updatePositions();
             vTaskDelay(pdMS_TO_TICKS(1000));
-        }
-    }
-
-    static const char *remoteButtonToString(RemoteButton cmd) {
-        switch (cmd) {
-            case RemoteButton::Open: return "OPEN";
-            case RemoteButton::Close: return "CLOSE";
-            case RemoteButton::Stop: return "STOP";
-            case RemoteButton::Vent: return "VENT";
-            case RemoteButton::ForceOpen: return "FORCE";
-            case RemoteButton::Position: return "POSITION";
-            case RemoteButton::Absolute: return "ABSOLUTE";
-            case RemoteButton::Pair: return "PAIR";
-            case RemoteButton::Add: return "ADD";
-            case RemoteButton::Remove: return "REMOVE";
-            case RemoteButton::Mode1: return "MODE1";
-            case RemoteButton::Mode2: return "MODE2";
-            case RemoteButton::Mode3: return "MODE3";
-            case RemoteButton::Mode4: return "MODE4";
-            default: return "UNKNOWN";
         }
     }
 
@@ -176,7 +161,7 @@ namespace IOHC {
 
         void sendAndReport(iohcRadio *radio, Remote &r, std::vector<iohcPacket *> &packets, RemoteButton cmd) {
             radio->send(packets);
-            display1WAction(r.node, remoteButtonToString(cmd), "TX", r.name.c_str());
+            display1WAction(r.node, buttonName(cmd), "TX", r.name.c_str());
             logDebug("%s position: %.0f%%", r.name.c_str(), r.positionTracker.getPosition());
             display1WPosition(r.node, r.positionTracker.getPosition(), r.name.c_str());
         }
@@ -194,27 +179,16 @@ namespace IOHC {
 #endif
         }
 
-        // Starts the movement estimate towards a target position (0 = closed, 100 = open).
-        void moveTowards(Remote &r, float target) {
-            const float current = r.positionTracker.getPosition();
-            if (target > current + 0.5f) {
-                r.positionTracker.startOpening();
-                r.movement = Remote::Movement::Opening;
-                announceMovement(r, "OPENING");
-            } else if (target < current - 0.5f) {
-                r.positionTracker.startClosing();
-                r.movement = Remote::Movement::Closing;
-                announceMovement(r, "CLOSING");
-            } else {
-                r.positionTracker.stop();
-                r.movement = Remote::Movement::Idle;
+        // Applies a movement decision (devices/remote_1w_logic) to the estimate, then tells Home Assistant.
+        void applyMove(Remote &r, const MoveDecision &move) {
+            switch (move.movement) {
+                case Remote::Movement::Opening: r.positionTracker.startOpening(); break;
+                case Remote::Movement::Closing: r.positionTracker.startClosing(); break;
+                case Remote::Movement::Idle: r.positionTracker.stop(); break;
             }
-            r.targetPosition = target;
-        }
-
-        // Percentage given after the device: position <device> <0-100> (checked by cmd()).
-        int percentArgument(Tokens *data) {
-            return std::clamp(atoi(data->at(2).c_str()), 0, 100);
+            r.movement = move.movement;
+            r.targetPosition = move.target;
+            if (move.announce) announceMovement(r, move.announce);
         }
     }
 
@@ -246,6 +220,9 @@ namespace IOHC {
             return;
         }
         std::string description = data->at(1).c_str();
+        // haven-io (security note F4b): time spent here by the caller's task (web, MQTT), on the
+        // serial port: frame, signature, NVS write and the queue (the radio sends in its own task).
+        const int64_t startUs = esp_timer_get_time();
         ListGuard guard;
 
         auto it = std::find_if( remotes.begin(), remotes.end(),  [&] ( const remote &r  ) {
@@ -306,51 +283,14 @@ namespace IOHC {
                 setAcei(packet->payload.packet.msg.p0x00_14.acei, 0x43);
                 auto &mainParam = packet->payload.packet.msg.p0x00_14.main;
 
-                switch (cmd) {
-                    // Main Parameter of cmd 0x00: Open/Close/Stop/Ventilation
-                    case RemoteButton::Open:
-                        mainParam[0] = 0x00; mainParam[1] = 0x00;
-                        r.positionTracker.startOpening();
-                        r.movement = remote::Movement::Opening;
-                        r.targetPosition = 100.0f;
-                        announceMovement(r, "OPENING");
-                        break;
-                    case RemoteButton::Close:
-                        mainParam[0] = 0xc8; mainParam[1] = 0x00;
-                        r.positionTracker.startClosing();
-                        r.movement = remote::Movement::Closing;
-                        r.targetPosition = 0.0f;
-                        announceMovement(r, "CLOSING");
-                        break;
-                    case RemoteButton::Stop:
-                        mainParam[0] = 0xd2; mainParam[1] = 0x00;
-                        r.positionTracker.stop();
-                        r.movement = remote::Movement::Idle;
-                        r.targetPosition = r.positionTracker.getPosition();
-                        announceMovement(r, "STOP");
-                        break;
-                    case RemoteButton::Vent:
-                        mainParam[0] = 0xd8; mainParam[1] = 0x03;
-                        break;
-                    case RemoteButton::ForceOpen:
-                        mainParam[0] = 0x64; mainParam[1] = 0x00;
-                        break;
-                    case RemoteButton::Position: {
-                        // "io" position: 0 = open ... 200 = closed
-                        const int percent = percentArgument(data);
-                        mainParam[0] = static_cast<uint8_t>((100 - percent) * 2);
-                        mainParam[1] = 0x00;
-                        moveTowards(r, static_cast<float>(percent));
-                        break;
-                    }
-                    case RemoteButton::Absolute: {
-                        const int percent = percentArgument(data);
-                        const uint16_t val = static_cast<uint16_t>(percent * 0x0200);
-                        mainParam[0] = val >> 8;
-                        mainParam[1] = val & 0xFF;
-                        moveTowards(r, 100.0f - percent);
-                        break;
-                    }
+                // Open, Close, Stop, Vent, ForceOpen, Position, Absolute: a "main parameter", and the
+                // position estimate follows; the other buttons have their own frame below.
+                const bool withPercent = cmd == RemoteButton::Position || cmd == RemoteButton::Absolute;
+                const int percent = withPercent ? percentFromText(data->at(2)) : 0;
+                MoveDecision move;
+                if (mainParameter(cmd, percent, mainParam)) {
+                    if (movementForButton(cmd, r.positionTracker.getPosition(), percent, move)) applyMove(r, move);
+                } else switch (cmd) {
                     case RemoteButton::Mode1: {
                         // Seen on a real remote: fast = command 0x01 (4 frames), fp2 incremented each time;
                         // slow = 0x01 followed by 0x00 with main 0xD200. Every 9 presses it also sends a 0x20.
@@ -367,14 +307,6 @@ namespace IOHC {
                         packet->payload.packet.msg.p0x01_13.main = 0x00;
                         packet->payload.packet.msg.p0x01_13.fp1 = 0x02;
                         packet->payload.packet.msg.p0x01_13.fp2 = r.sequence & 0xFF;
-                        break;
-                    }
-                    case RemoteButton::Mode3: {
-                        // Light or up/down.
-                        // WARNING: no "main" value is written here; the packet goes out with main = 0x0000,
-                        // which means "open". Original behaviour, kept as is.
-                        // Seen on a real remote: command 0x00 to the "light" group (fp1 0x80), then 0x00
-                        // to every device, then 0x00 to "light" again (4 frames each).
                         break;
                     }
                     case RemoteButton::Mode4: {
@@ -405,18 +337,22 @@ namespace IOHC {
                 // Length, sequence and signature depending on the packet shape
                 auto &header = packet->payload.packet.header;
                 auto &msg = packet->payload.packet.msg;
-                if (r.type[0] == 0 && (cmd == RemoteButton::Mode1 || cmd == RemoteButton::Mode2)) {
-                    header.CtrlByte1.asStruct.MsgLen += sizeof(_p0x01_13);
-                    writeSequence(r, msg.p0x01_13.sequence);
-                    sign1W(packet, r, msg.p0x01_13.sequence, msg.p0x01_13.hmac, 5 + 1);
-                } else if (r.type[0] == 0 && cmd == RemoteButton::Mode4) {
-                    header.CtrlByte1.asStruct.MsgLen += sizeof(_p0x00_16);
-                    writeSequence(r, msg.p0x00_16.sequence);
-                    sign1W(packet, r, msg.p0x00_16.sequence, msg.p0x00_16.hmac, 8 + 1);
-                } else {
-                    header.CtrlByte1.asStruct.MsgLen += sizeof(_p0x00_14);
-                    writeSequence(r, msg.p0x00_14.sequence);
-                    sign1W(packet, r, msg.p0x00_14.sequence, msg.p0x00_14.hmac, 6 + 1);
+                switch (commandFrame(r.type[0] == 0, cmd)) {
+                    case CommandFrame::Short13:
+                        header.CtrlByte1.asStruct.MsgLen += sizeof(_p0x01_13);
+                        writeSequence(r, msg.p0x01_13.sequence);
+                        sign1W(packet, r, msg.p0x01_13.sequence, msg.p0x01_13.hmac, 5 + 1);
+                        break;
+                    case CommandFrame::Long16:
+                        header.CtrlByte1.asStruct.MsgLen += sizeof(_p0x00_16);
+                        writeSequence(r, msg.p0x00_16.sequence);
+                        sign1W(packet, r, msg.p0x00_16.sequence, msg.p0x00_16.hmac, 8 + 1);
+                        break;
+                    case CommandFrame::Standard14:
+                        header.CtrlByte1.asStruct.MsgLen += sizeof(_p0x00_14);
+                        writeSequence(r, msg.p0x00_14.sequence);
+                        sign1W(packet, r, msg.p0x00_14.sequence, msg.p0x00_14.hmac, 6 + 1);
+                        break;
                 }
                 advanceSequence(r);
 
@@ -433,7 +369,12 @@ namespace IOHC {
                 break;
             }
         }
-        this->save(); // Save sequence number
+        // haven-io (security note F5a): the sequence is written to NVS at each send, and at start-up
+        // the higher of NVS and the file is taken. The file itself is written only when the pairing
+        // changed (the position is saved when the blind stops): before, every order rewrote it.
+        if (cmd == RemoteButton::Pair || cmd == RemoteButton::Add || cmd == RemoteButton::Remove) this->save();
+        logDebug("1W %s %s: order prepared in %lld us", r.name.c_str(), buttonName(cmd),
+                 static_cast<long long>(esp_timer_get_time() - startUs));
     }
 
    bool iohcRemote1W::load() {
@@ -569,14 +510,12 @@ namespace IOHC {
     // haven-io (audit B6): restore of a backup (web upload, already checked). Under the
     // list lock, so that a position save cannot write the old list over the new file
     // between the replacement and the reload.
+    // haven-io (security note F2): the old file is kept until the new one gives at least one
+    // valid blind. Before, it was deleted first: a wrong file (RemoteMap.json in this slot)
+    // left no blind and no key, and every blind had to be paired again.
     bool iohcRemote1W::restoreFrom(const char *uploadedFile) {
         ListGuard guard;
-        removeFile(IOHC_1W_REMOTE);
-        if (!LittleFS.rename(uploadedFile, IOHC_1W_REMOTE)) {
-            removeFile(uploadedFile);
-            return false;
-        }
-        return load();
+        return replaceFileChecked(IOHC_1W_REMOTE, uploadedFile, [this] { return load() && !remotes.empty(); });
     }
 
    bool iohcRemote1W::save() {
@@ -586,14 +525,6 @@ namespace IOHC {
             return false;
         }
 
-        constexpr const char *tempFile = "/1W.json.tmp";
-        constexpr const char *backupFile = "/1W.json.bak";
-        removeFile(tempFile);
-        fs::File f = LittleFS.open(tempFile, "w");
-        if (!f) {
-            logError("Failed to open temporary 1W settings file %s", tempFile);
-            return false;
-        }
         JsonDocument doc;
         for (const auto&r: remotes) {
             auto jobj = doc[bytesToHexString(r.node, sizeof(r.node))].to<JsonObject>();
@@ -623,33 +554,12 @@ namespace IOHC {
             jobj["device_class"] = r.deviceClass;
             if (!r.area.empty()) jobj["area"] = r.area;
         }
-        const size_t written = serializeJson(doc, f);
-        f.flush();
-        f.close();
-        if (written == 0) {
-            removeFile(tempFile);
+        std::string content;
+        if (serializeJson(doc, content) == 0) {
             logError("Failed to serialize 1W settings");
             return false;
         }
-
-        removeFile(backupFile);
-        if (fileExists(IOHC_1W_REMOTE) &&
-            !LittleFS.rename(IOHC_1W_REMOTE, backupFile)) {
-            removeFile(tempFile);
-            logError("Failed to back up 1W settings file");
-            return false;
-        }
-        if (!LittleFS.rename(tempFile, IOHC_1W_REMOTE)) {
-            logError("Failed to replace 1W settings file");
-            removeFile(tempFile);
-            if (fileExists(backupFile)) {
-                LittleFS.rename(backupFile, IOHC_1W_REMOTE);
-            }
-            return false;
-        }
-        removeFile(backupFile);
-
-        return true;
+        return writeFileSafely(IOHC_1W_REMOTE, content);
     }
 
 // haven-io (audit E1): a copy taken under the lock, safe to read from any task.
@@ -772,52 +682,10 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         remote &r = *it;
         r.positionTracker.update();
 
-        switch (cmd) {
-            case RemoteButton::Open:
-                r.positionTracker.startOpening();
-                r.movement = remote::Movement::Opening;
-                r.targetPosition = 100.0f;
-#if defined(MQTT)
-                {
-                    std::string id = bytesToHexString(r.node, sizeof(r.node));
-                    publishCoverState(id, "OPENING");
-                    publishCoverPosition(id, r.positionTracker.getPosition());
-                    r.lastPublishedState = "OPENING";
-                    r.lastPublishedPosition = r.positionTracker.getPosition();
-                }
-#endif
-                break;
-            case RemoteButton::Close:
-                r.positionTracker.startClosing();
-                r.movement = remote::Movement::Closing;
-                r.targetPosition = 0.0f;
-#if defined(MQTT)
-                {
-                    std::string id = bytesToHexString(r.node, sizeof(r.node));
-                    publishCoverState(id, "CLOSING");
-                    publishCoverPosition(id, r.positionTracker.getPosition());
-                    r.lastPublishedState = "CLOSING";
-                    r.lastPublishedPosition = r.positionTracker.getPosition();
-                }
-#endif
-                break;
-            case RemoteButton::Stop:
-                r.positionTracker.stop();
-                r.movement = remote::Movement::Idle;
-                r.targetPosition = r.positionTracker.getPosition();
-#if defined(MQTT)
-                {
-                    std::string id = bytesToHexString(r.node, sizeof(r.node));
-                    publishCoverState(id, "STOP");
-                    publishCoverPosition(id, r.positionTracker.getPosition());
-                    r.lastPublishedState = "STOP";
-                    r.lastPublishedPosition = r.positionTracker.getPosition();
-                }
-#endif
-                break;
-            default:
-                break;
-        }
+        // A remote of the house was pressed: the estimate follows its Open, Close or Stop button.
+        MoveDecision move;
+        const bool followed = cmd == RemoteButton::Open || cmd == RemoteButton::Close || cmd == RemoteButton::Stop;
+        if (followed && movementForButton(cmd, r.positionTracker.getPosition(), 0, move)) applyMove(r, move);
     }
 
     bool iohcRemote1W::setTravelTime(const std::string &description, uint32_t travelTime,
@@ -908,40 +776,30 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
         for (auto &r : remotes) {
             r.positionTracker.update();
 
-            float pos = r.positionTracker.getPosition();
-            bool moving = r.positionTracker.isMoving();
-
-            if (r.targetPosition >= 0.0f) {
-                if (r.movement == remote::Movement::Opening && pos >= r.targetPosition) {
-                    pos = r.targetPosition;
-                    r.positionTracker.setPosition(pos);
-                    r.positionTracker.stop();
-                    moving = false;
-                } else if (r.movement == remote::Movement::Closing && pos <= r.targetPosition) {
-                    pos = r.targetPosition;
-                    r.positionTracker.setPosition(pos);
-                    r.positionTracker.stop();
-                    moving = false;
-                }
-                if (!moving) {
-                    r.targetPosition = -1.0f;
-                }
+            const PositionStep step = followTarget(r.movement, r.positionTracker.getPosition(),
+                                                   r.positionTracker.isMoving(), r.targetPosition);
+            if (step.arrived) {
+                r.positionTracker.setPosition(step.position);
+                r.positionTracker.stop();
             }
+            if (step.targetDone) r.targetPosition = -1.0f;
+            const float pos = step.position;
+            const bool moving = step.moving;
 
-            if (moving) {
-                display1WPosition(r.node, pos, r.name.c_str());
 #if defined(MQTT) || defined(WEBSERVER)
-                std::string id = bytesToHexString(r.node, sizeof(r.node));
+            const std::string id = bytesToHexString(r.node, sizeof(r.node));
 #endif
 #if defined(MQTT)
-                const char *state = r.movement == remote::Movement::Opening ? "OPENING" : "CLOSING";
-                if (state != r.lastPublishedState) {
-                    publishCoverState(id, state);
-                    r.lastPublishedState = state;
-                }
+            const char *state = coverState(r.movement, moving, pos);
+            if (state != r.lastPublishedState) {
+                publishCoverState(id, state);
+                r.lastPublishedState = state;
+            }
 #endif
+            if (moving || r.lastPublishedPosition != pos) {
+                display1WPosition(r.node, pos, r.name.c_str());
 #if defined(MQTT) || defined(WEBSERVER)
-                if (fabs(pos - r.lastPublishedPosition) >= 1.0f) {
+                if (shouldPublishPosition(pos, r.lastPublishedPosition, moving)) {
 #if defined(MQTT)
                     publishCoverPosition(id, pos);
 #endif
@@ -949,40 +807,12 @@ std::string iohcRemote1W::descriptionOf(const std::string &id) const {
                     broadcastDevicePosition(id.c_str(), static_cast<int>(pos));
 #endif
                 }
+#endif
                 r.lastPublishedPosition = pos;
-#endif
-            } else {
-#if defined(MQTT) || defined(WEBSERVER)
-                std::string id = bytesToHexString(r.node, sizeof(r.node));
-#endif
-#if defined(MQTT)
-                const char *state = "STOP";
-                if (r.movement == remote::Movement::Opening) {
-                    state = pos >= 99.5f ? "OPEN" : "STOP";
-                } else if (r.movement == remote::Movement::Closing) {
-                    state = pos <= 0.5f ? "CLOSE" : "STOP";
-                }
-                if (state != r.lastPublishedState) {
-                    publishCoverState(id, state);
-                    r.lastPublishedState = state;
-                }
-#endif
-                if (r.lastPublishedPosition != pos) {
-                    display1WPosition(r.node, pos, r.name.c_str());
-#if defined(MQTT) || defined(WEBSERVER)
-                    if (fabs(pos - r.lastPublishedPosition) >= 1.0f) {
-#if defined(MQTT)
-                        publishCoverPosition(id, pos);
-#endif
-#if defined(WEBSERVER)
-                        broadcastDevicePosition(id.c_str(), static_cast<int>(pos));
-#endif
-                    }
-#endif
-                    r.lastPublishedPosition = pos;
-                }
+            }
+            if (!moving) {
                 r.movement = remote::Movement::Idle;
-                if (fabs(pos - r.lastSavedPosition) >= 1.0f) {
+                if (positionChanged(pos, r.lastSavedPosition)) {
                     save();
                     r.lastSavedPosition = pos;
                 }

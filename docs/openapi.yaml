@@ -12,8 +12,11 @@ info:
     JSON API used by the web interface of the board. It answers only on the local network
     (an IP address, a name without a dot or a local name such as `haven-io.local`) and has no HTTPS.
     Every request that is not a `GET` must carry the `X-Haven-Request` header (any value).
-    When a web password is set, every request needs Digest authentication (user `admin`),
-    except the guest page routes (`/api/guest/devices`, `/api/guest/action`): they need no password
+    When a web password is set, every request needs Digest authentication (user `admin`, `qop=auth`),
+    checked by the board: a nonce it gave (10 minutes, `stale=true` after), each counter `nc`
+    once, and the signed `uri` must be the path asked. Basic authentication is refused.
+    File uploads are checked with the same rules as soon as their first part arrives.
+    Exceptions: the guest page routes (`/api/guest/devices`, `/api/guest/action`): they need no password
     but answer only while the guest page is on, and only from the home network.
   license:
     name: Apache-2.0
@@ -211,7 +214,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/UpdateBusy' }
         '500':
           description: Update failed (the message says why).
           content:
@@ -238,7 +243,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/UpdateBusy' }
         '500':
           description: Update failed.
           content:
@@ -359,7 +366,7 @@ paths:
       tags: [Network]
       operationId: setFallback
       summary: Change the fallback access point settings
-      description: A missing field takes its default value.
+      description: A missing field takes its default value; a value out of range is brought back into it.
       parameters:
         - $ref: '#/components/parameters/HavenRequest'
       requestBody:
@@ -588,6 +595,7 @@ paths:
       tags: [Settings]
       operationId: setSecurity
       summary: Set or remove the web password
+      description: Once a password is set, it is changed or removed only with the current one (`currentPassword`).
       parameters:
         - $ref: '#/components/parameters/HavenRequest'
       requestBody:
@@ -597,6 +605,7 @@ paths:
             schema:
               type: object
               properties:
+                currentPassword: { type: string, description: The password set now (needed when one is set). }
                 password: { type: string, maxLength: 64, description: '8 to 64 characters; empty removes the password.' }
       responses:
         '200':
@@ -610,14 +619,21 @@ paths:
                     properties:
                       passwordSet: { type: boolean }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403':
+          description: Wrong current password, or missing `X-Haven-Request` header.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Result' }
+              example: { success: false, message: Current web password is wrong }
 
   /api/download/devices:
     get:
       tags: [Backup]
       operationId: downloadDevices
       summary: Download the device file (1W.json)
-      description: The file holds the security keys of the devices; keep it private.
+      description: |
+        The file holds the security keys of the devices; keep it private. It is written just before
+        (it is no longer written at each order), so it has the current sequence of each device.
       responses:
         '200':
           description: The file, as an attachment.
@@ -650,7 +666,9 @@ paths:
       tags: [Backup]
       operationId: uploadDevices
       summary: Restore the device file (1W.json)
-      description: The file must be a JSON object of 32 KB at most; otherwise nothing is changed.
+      description: |
+        The file must be a JSON object of 32 KB at most, with at least one valid device; otherwise
+        nothing is changed (the current file stays until the new one is read).
       parameters:
         - $ref: '#/components/parameters/HavenRequest'
       requestBody:
@@ -677,7 +695,9 @@ paths:
       tags: [Backup]
       operationId: uploadRemotes
       summary: Restore the remote file (RemoteMap.json)
-      description: Same checks as the device file.
+      description: |
+        Same checks as the device file; a file whose entries have no device list (a device file
+        sent here by mistake) is refused and the current file stays.
       parameters:
         - $ref: '#/components/parameters/HavenRequest'
       requestBody:
@@ -811,6 +831,15 @@ components:
       description: Any value. Required on every request that is not a GET (protection against CSRF).
       schema: { type: string, examples: ['1'] }
   responses:
+    Unauthorized:
+      description: |
+        Web password needed (Digest, user `admin`). The `WWW-Authenticate` header gives a new nonce;
+        `stale=true` when the password was right but the nonce too old (the browser retries alone).
+    UpdateBusy:
+      description: No update received from this request (another firmware or filesystem upload is running).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Result' }
     BadRequest:
       description: Invalid request (the message says why).
       content:
@@ -905,6 +934,14 @@ components:
         version_check_completed: { type: boolean }
         version_check_ok: { type: boolean }
         update_available: { type: boolean }
+        versionCheckBy:
+          type: string
+          enum: [board, browser]
+          description: |
+            Whether the board checks for a new version itself (`board`, Heltec: the result feeds Home Assistant)
+            or not (`browser`, boards without OTA: too little memory for an HTTPS request; `latest_version` /
+            `update_available` stay empty). On every board, the web page also asks GitHub (`releaseRepo`).
+        releaseRepo: { type: string, description: 'GitHub repository the web page asks (`owner/name`).', examples: [sisram-fr/haven-io] }
         uptimeSeconds: { type: integer }
         buildTime: { type: string }
         otaAvailable: { type: boolean, description: True when the board can install a firmware from the interface. }
@@ -968,9 +1005,9 @@ components:
       type: object
       properties:
         enabled: { type: boolean, default: true }
-        retriesBoot: { type: integer, description: Failed connections at start-up before the access point opens. }
-        retriesRunning: { type: integer, description: Failed connections while running before the access point opens. }
-        timeout: { type: integer, description: Seconds the access point stays open. }
+        retriesBoot: { type: integer, minimum: 1, maximum: 20, description: Failed connections at start-up before the access point opens. }
+        retriesRunning: { type: integer, minimum: 1, maximum: 20, description: Failed connections while running before the access point opens. }
+        timeout: { type: integer, minimum: 30, maximum: 3600, description: Seconds the access point stays open. }
     MqttState:
       type: object
       properties:

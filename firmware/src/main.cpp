@@ -10,6 +10,7 @@
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (key material on the serial port only), ESP-IDF messages kept with their level.
 // Modified by sqidram (2026) for Haven-io: power saving on battery (loadPowerSave, powerSaveTick).
 // Modified by sqidram (2026) for Haven-io: truncated 2W frames ignored (hasFrameData) before reading their data.
+// Modified by sqidram (2026) for Haven-io (security note S4): 0x2B answers kept only during a discovery started here, and only when complete.
 // Modified by sqidram (2026) for Haven-io: heard devices remembered for the screen (its pages start once the devices are loaded), one Home Assistant event per remote press, radio signal level in the MQTT frame, 1W button decoded in one place; own frames heard back are ignored; unknown devices, discovered devices and remote signal sent to Home Assistant.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
@@ -311,6 +312,13 @@ static void handle2WPairing(IOHC::iohcPacket *iohc) {
             break;
         }
         case iohcDevice::RECEIVED_DISCOVER_REMOTE_ANSWER_0x2B: {
+            // haven-io (security note S4): kept only after a discovery started here, and only
+            // when the frame holds the whole answer (anyone in radio range can send one).
+            if (!sysTable->acceptsAnswers(static_cast<uint32_t>(esp_timer_get_time() / 1000)) ||
+                !hasFrameData(iohc, offsetof(IOHC::_p0x2b, tstamp))) {
+                logDebug("0x2B answer ignored (no discovery running, or too short)");
+                break;
+            }
             sysTable->addObject(iohc->payload.packet.header.source, iohc->payload.packet.msg.p0x2b.backbone,
                                 iohc->payload.packet.msg.p0x2b.actuator, iohc->payload.packet.msg.p0x2b.manufacturer,
                                 iohc->payload.packet.msg.p0x2b.info);
@@ -445,10 +453,10 @@ static void handle2WChallenge(IOHC::iohcPacket *iohc) {
                 packet->repeatTime = 6;
                 packet->repeat = 1;
 
-                radioInstance->send(packet);
-
+                // Logged before the send: once queued, the packet belongs to the radio (freed after use).
                 logDebug("Challenge response %2.2X: %s", packet->payload.packet.header.cmd,
                          bytesToHexString(initial_value, dataLen).c_str());
+                radioInstance->send(packet);
 
                 toggleRxLed();
             }

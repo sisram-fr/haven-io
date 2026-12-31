@@ -2,13 +2,19 @@
 # 1. The whole CI (ci.yml) must pass first.
 # 2. The tag must match firmware/VERSION, and CHANGELOG.md must have a "## [<version>]" section,
 #    which becomes the release text.
-# 3. The 3 boards are built and their files published on the Releases page.
+# 3. The 3 boards are built (read-only job), then a separate job publishes their files on the
+#    Releases page, with SHA256SUMS and a build provenance attestation.
+# Security note S6: every action is pinned by commit (Dependabot keeps them current), the Python
+# tools by version (.github/requirements-ci.txt), and only the publishing job may write.
 name: Build and Release
 
 on:
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: read
 
 jobs:
   checks:
@@ -18,16 +24,16 @@ jobs:
     permissions:
       contents: write   # asked by the SonarQube job of ci.yml (badge, develop only: not used here)
 
-  build-and-release:
+  build:
     needs: checks
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    env:
-      RELEASE_VERSION: ${{ github.ref_name }}
+      contents: read
+    outputs:
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the tag against firmware/VERSION
         id: version
@@ -46,23 +52,20 @@ jobs:
       - name: Release notes from CHANGELOG.md
         run: bash .github/scripts/release_notes.sh "${{ steps.version.outputs.base }}" > release_notes.md
 
-      - name: Setup PlatformIO
-        uses: n-vr/setup-platformio-action@v1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install PlatformIO and esptool
+        run: pip install -r .github/requirements-ci.txt
 
       - name: Cache PlatformIO
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
           key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
           restore-keys: ${{ runner.os }}-pio-
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-
-      - name: Install esptool
-        run: pip install -U esptool
 
       - name: Run native unit tests
         run: pio test -e native
@@ -70,7 +73,7 @@ jobs:
       # The web interface (Preact + Tailwind) is rebuilt from web/ and stored, compressed,
       # in firmware/data/web_interface_data before the filesystem is built.
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -97,24 +100,61 @@ jobs:
 
       - name: Prepare firmware and littlefs files for release
         run: |
-          mv .pio/build/LilyGoLoraESP32/firmware.bin LilyGoLoraESP32_firmware.bin
-          mv .pio/build/LilyGoLoraESP32/littlefs.bin LilyGoLoraESP32_filesystem.bin
-          mv .pio/build/HeltecLoraV2ESP32/firmware.bin HeltecLoraV2ESP32_firmware.bin
-          mv .pio/build/HeltecLoraV2ESP32/littlefs.bin HeltecLoraV2ESP32_filesystem.bin
-          mv .pio/build/LilyGoT3S3/firmware.bin LilyGoT3S3_firmware.bin
-          mv .pio/build/LilyGoT3S3/littlefs.bin LilyGoT3S3_filesystem.bin
+          mkdir release
+          mv LilyGoLoraESP32.bin HeltecLoraV2ESP32.bin LilyGoT3S3.bin release/
+          mv .pio/build/LilyGoLoraESP32/firmware.bin release/LilyGoLoraESP32_firmware.bin
+          mv .pio/build/LilyGoLoraESP32/littlefs.bin release/LilyGoLoraESP32_filesystem.bin
+          mv .pio/build/HeltecLoraV2ESP32/firmware.bin release/HeltecLoraV2ESP32_firmware.bin
+          mv .pio/build/HeltecLoraV2ESP32/littlefs.bin release/HeltecLoraV2ESP32_filesystem.bin
+          mv .pio/build/LilyGoT3S3/firmware.bin release/LilyGoT3S3_firmware.bin
+          mv .pio/build/LilyGoT3S3/littlefs.bin release/LilyGoT3S3_filesystem.bin
+          cp LICENSE NOTICE.md THIRD-PARTY-LICENSES.md release_notes.md release/
+
+      # Users check a download with: sha256sum -c SHA256SUMS --ignore-missing
+      - name: Checksums
+        working-directory: release
+        run: sha256sum *.bin > SHA256SUMS
+
+      - name: Keep the files for the publishing job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-artifacts
+          path: release/
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the attestation
+      attestations: write   # store the attestation
+    steps:
+      - name: Files built by the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-artifacts
+
+      # Proof that the files come from this workflow and this commit:
+      # gh attestation verify <file> --repo sisram-fr/haven-io
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: '*.bin'
 
       - name: Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body_path: release_notes.md
-          prerelease: ${{ steps.version.outputs.prerelease }}
+          prerelease: ${{ needs.build.outputs.prerelease }}
           files: |
             LICENSE
             NOTICE.md
             THIRD-PARTY-LICENSES.md
+            SHA256SUMS
             LilyGoLoraESP32.bin
             LilyGoLoraESP32_firmware.bin
             LilyGoLoraESP32_filesystem.bin
@@ -124,19 +164,3 @@ jobs:
             LilyGoT3S3.bin
             LilyGoT3S3_firmware.bin
             LilyGoT3S3_filesystem.bin
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-artifacts
-          path: |
-            LilyGoLoraESP32.bin
-            LilyGoLoraESP32_firmware.bin
-            LilyGoLoraESP32_filesystem.bin
-            HeltecLoraV2ESP32.bin
-            HeltecLoraV2ESP32_firmware.bin
-            HeltecLoraV2ESP32_filesystem.bin
-            LilyGoT3S3.bin
-            LilyGoT3S3_firmware.bin
-            LilyGoT3S3_filesystem.bin
-            release_notes.md

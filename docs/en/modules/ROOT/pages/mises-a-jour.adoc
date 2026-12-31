@@ -7,8 +7,11 @@ Each version lists its changes.
 == Knowing whether an update exists
 
 * On the {releases-url}[Releases] page: the version at the top is the most recent.
-* In Home Assistant: the *Firmware* entity of the *{gateway-name}* device shows the installed version and the *latest published version*, and is marked when an *update is available*.
-  The board checks GitHub once a day, on every board (the LilyGo T3 and T3S3 are then updated over USB).
+* In the web interface, *Settings → System → Update* shows the latest published version, with a *What's new* link, and says when it is newer than the installed one. The page asks GitHub itself when you open it (on the Heltec board, it shows the board's own check when your browser has no Internet access).
+* In Home Assistant (Heltec board): the *Firmware* entity of the *{gateway-name}* device shows the installed version and the *latest published version*, and is marked when an *update is available*.
+  The Heltec board checks GitHub once a day.
+* LilyGo T3 and T3S3: the board does not reach GitHub itself (it has too little memory for an HTTPS request); the *web page* asks GitHub when you open *Settings → System*, so your browser needs Internet access.
+  The Home Assistant entity then shows only the installed version. These boards are updated over USB.
 * The installed version is shown in *Settings → System* and at the bottom of every page of the web interface.
 
 NOTE: Versions marked *Pre-release* are test versions.
@@ -51,6 +54,9 @@ On the {releases-url}[Releases] page, download the two files for your board:
 | LilyGo LoRa32 T3 V1.6.1 | `LilyGoLoraESP32_firmware.bin` | `LilyGoLoraESP32_filesystem.bin`
 | LilyGo T3S3 | `LilyGoT3S3_firmware.bin` | `LilyGoT3S3_filesystem.bin`
 |===
+
+TIP: To check a download, also take the release's `SHA256SUMS` file, then run `sha256sum -c SHA256SUMS --ignore-missing` (Linux, macOS; on Windows, compare with `Get-FileHash <file>`).
+With the GitHub command line, `gh attestation verify <file> --repo {repo-slug}` checks that the file was built by the project's release workflow.
 
 == Step 3: install the update
 

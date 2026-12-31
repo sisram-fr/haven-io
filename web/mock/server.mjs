@@ -40,7 +40,7 @@ const gets = {
   "/api/guest/devices": () => (guest.enabled ? guestDevices() : null),
   "/api/devices": () => devices,
   "/api/remotes": () => remotes,
-  "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false, webPasswordSet: false, heapFree: 187392, heapMinFree: 151552, heapLargestBlock: 110580 }),
+  "/api/info": () => ({ version: "mock", uptimeSeconds: 93780, buildTime: "Dec 24 2026 10:00:00", otaAvailable: false, versionCheckBy: "browser", releaseRepo: "sisram-fr/haven-io", webPasswordSet: false, heapFree: 187392, heapMinFree: 151552, heapLargestBlock: 110580 }),
   "/api/lastaddr": () => ({ address: "B60D1A" }),
   "/api/mqtt": () => ({ server: "192.168.1.10",  // NOSONAR: S1313, invented demo data
     port: 1883, user: "mqtt", passwordSet: true, discovery: "homeassistant" }),

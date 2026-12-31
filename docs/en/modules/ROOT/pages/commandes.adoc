@@ -25,7 +25,7 @@ In the tables, `<blind>` is the blind's *description name* as found in `1W.json`
 | `absolute <blind> <0-100>` | The blind's "raw" position (0 = open, 100 = closed)
 | `vent <blind>` | Ventilation position
 | `force <blind>` | Force opening
-| `mode1` … `mode4 <blind>` | Special modes of the blind. `mode4 <blind> 2` sends the second variant of mode 4.
+| `mode1`, `mode2`, `mode4 <blind>` | Special modes of the blind. `mode4 <blind> 2` sends the second variant of mode 4.
 |===
 
 == Managing blinds (1W)

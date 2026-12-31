@@ -1,0 +1,5 @@
+# haven-io (security note S6): versions of the Python tools of the CI and of the release,
+# pinned (before: always the latest) and kept up to date by Dependabot (dependabot.yml).
+platformio==6.2.0
+esptool==5.7.0
+gcovr==8.9

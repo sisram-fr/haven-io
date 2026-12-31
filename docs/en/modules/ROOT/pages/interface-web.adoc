@@ -112,8 +112,8 @@ You will then have to wait for the `{setup-ap}` fallback network, or reinstall t
 ** *API description (OpenAPI)*: opens `/openapi.json`, the description of the board's HTTP API for the version installed (see xref:api-reference.adoc[]).
 * *Update*: send a new firmware or a new filesystem.
 On LilyGo boards, the firmware cannot be updated over Wi-Fi (not enough space): its field is hidden and a message reminds you to use USB or the web flasher. The filesystem (web interface) can still be sent over Wi-Fi.
-* *Interface password*: chosen at the first installation; change or remove it here. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page (except this tab, where this card already says it).
-* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`). A restored file is checked first (JSON, 32 KB at most): a wrong file is refused and the current list is kept. On a new board (or after erasing its memory), the command counter of each restored blind is moved a little forward, in case the backup is not the latest: download a new backup after adding blinds. The pairing keys are in `1W.json`: keep it private.
+* *Interface password*: chosen at the first installation; change or remove it here, after typing the *current password*. The browser asks for the user `admin` and this password; see xref:api.adoc#protection[API protection]. Forgotten: `webPass` on the USB console removes it. While none is set, a reminder appears at the top of every page (except this tab, where this card already says it).
+* *Backup*: download or restore the list of blinds (`1W.json`) and remotes (`RemoteMap.json`). A restored file is checked first (JSON, 32 KB at most): a wrong file is refused and the current list is kept. The old file also stays until the new one gives at least one valid device: a remotes file sent in the blinds slot (or the other way round) is refused. On a new board (or after erasing its memory), the command counter of each restored blind is moved a little forward, in case the backup is not the latest: download a new backup after adding blinds. The pairing keys are in `1W.json`: keep it private.
 
 Everything is explained in xref:mises-a-jour.adoc[].
 
@@ -152,4 +152,6 @@ Without it, a guest on your Wi-Fi can also open the full interface, and the gues
 
 * *No HTTPS*: the password travels protected (Digest), but not the pages themselves. Without a password (board installed before this version, or password removed), any device on your network can control your blinds.
 This is on purpose, the ESP32 being too limited for HTTPS.
+* *Network traffic*: someone who can read your network traffic sees the pages, and the new password when you change it. They cannot reuse a captured request: each one is accepted only once.
+* *Secrets in the board*: the Wi-Fi, MQTT and web passwords and the blinds' pairing keys are stored unencrypted in the board. Anyone holding the board can read them over USB. Treat the board and its backup files (`1W.json`) like a set of remote controls.
 * Tip: put the board in a *separate network for connected devices* (IoT VLAN), and *never* expose it on the Internet.

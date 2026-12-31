@@ -6,6 +6,7 @@
 // Modified by sqidram (2026) for Haven-io: default Home Assistant type of a blind (DEFAULT_COVER_CLASS), radio send time limit (TX_AIRTIME_LIMIT_PERCENT).
 // Modified by sqidram (2026) for Haven-io (audit): MDNS_URL removed (the address follows the saved name).
 // Modified by sqidram (2026) for Haven-io (audit, quality): unused Wi-Fi macros and ESP8266 branch removed, fallback network defaults.
+// Modified by sqidram (2026) for Haven-io (security note F5g): accepted range of the fallback network settings.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -51,6 +52,11 @@
 constexpr uint16_t FALLBACK_BOOT_RETRIES = 3;     // failed connections at start-up before it opens
 constexpr uint16_t FALLBACK_RUN_RETRIES = 3;      // failed reconnections while running before it opens
 constexpr uint16_t FALLBACK_TIMEOUT_S = 600;      // how long it stays open (seconds)
+// Accepted range (security note F5g: 0 boot retries opened the setup network at every start).
+constexpr uint16_t FALLBACK_RETRIES_MIN = 1;
+constexpr uint16_t FALLBACK_RETRIES_MAX = 20;
+constexpr uint16_t FALLBACK_TIMEOUT_MIN_S = 30;
+constexpr uint16_t FALLBACK_TIMEOUT_MAX_S = 3600;
 
 #define MQTT
 

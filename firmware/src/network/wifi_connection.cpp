@@ -5,6 +5,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): minimum WPA2 as named (B3); mDNS uses the saved name, deviceHostname() (B5).
 // Modified by sqidram (2026) for Haven-io (audit, quality): fallback defaults from user_config.h, unused PORTAL_TIMEOUT removed, comments translated.
 // Modified by sqidram (2026) for Haven-io (audit, architecture): messages through the log API (no more double serial + web lines).
+// Modified by sqidram (2026) for Haven-io (security note F5g): fallback settings read within their range.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -24,6 +25,7 @@
 */
 
 #include "network/wifi_connection.h"
+#include "network/fallback_settings.h"
 #include "display/oled.h"
 #include "user_config.h"
 #include "core/nvs.h"
@@ -310,7 +312,7 @@ static uint16_t readFallbackU16(const char *key, uint16_t fallback) {
 }
 
 static uint32_t readFallbackTimeoutMs() {
-    const uint16_t timeoutSeconds = readFallbackU16(NVS_KEY_FB_TIMEOUT, FALLBACK_TIMEOUT_S);
+    const uint16_t timeoutSeconds = clampFallbackTimeout(readFallbackU16(NVS_KEY_FB_TIMEOUT, FALLBACK_TIMEOUT_S));
     return static_cast<uint32_t>(timeoutSeconds) * 1000UL;
 }
 
@@ -341,7 +343,7 @@ static void triggerWiFiReconnect() {
 
         // After N failed reconnect attempts, open a fallback AP so the
         // device stays reachable for reconfiguration.
-        const uint16_t runtimeFallbackRetries = readFallbackU16(NVS_KEY_FB_RUN, FALLBACK_RUN_RETRIES);
+        const uint16_t runtimeFallbackRetries = clampFallbackRetries(readFallbackU16(NVS_KEY_FB_RUN, FALLBACK_RUN_RETRIES));
         if (readFallbackEnabled() && runtimeFallbackRetries > 0 &&
             s_wifiReconnectAttempts >= runtimeFallbackRetries) {
             logWarning("WiFi: opening fallback AP after reconnect retries");
@@ -469,7 +471,7 @@ static void wifiWorker(void * pvParameters) {
     const std::string ssid = getConfiguredSSID();
     const bool hasWifiConfiguration = !ssid.empty();
     if (hasWifiConfiguration) {
-        const uint16_t bootRetries = readFallbackU16(NVS_KEY_FB_BOOT, FALLBACK_BOOT_RETRIES);
+        const uint16_t bootRetries = clampFallbackRetries(readFallbackU16(NVS_KEY_FB_BOOT, FALLBACK_BOOT_RETRIES));
         for (uint16_t attempt = 0; attempt < bootRetries && status != WL_CONNECTED; ++attempt) {
             applyAdvancedWiFiSettings();
             WiFi.begin();

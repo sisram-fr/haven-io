@@ -12,6 +12,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
 // Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at PayloadReady).
 // Modified by sqidram (2026) for Haven-io: time on air of each frame sent counted (duty cycle).
+// Modified by sqidram (2026) for Haven-io (security notes F3, F5d, F5e): receive handling under the send lock and never during a send, "sent" only on DIO0, radio in standby before a send starts; send queue bounded; preamble lengths named in bytes.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -37,8 +38,14 @@
 #include <utility>
 #include "core/log_buffer.h"
 #include "radio/tx_airtime.h"
-#define LONG_PREAMBLE_MS 1920
-#define SHORT_PREAMBLE_MS 40
+// haven-io (security note F5e): preamble lengths in BYTES (the radio register counts bytes, and
+// frameAirtimeUs() too). At 38.4 kbit/s: 1920 bytes = 400 ms (wakes up the 1W receivers),
+// 40 bytes = 8 ms (repeats). Before, named *_MS: easy to "fix" by mistake.
+static constexpr uint16_t LONG_PREAMBLE_BYTES = 1920;
+static constexpr uint16_t SHORT_PREAMBLE_BYTES = 40;
+// haven-io (security note F5d): batches waiting to be sent. Each one takes half a second or more
+// on air: beyond this, a burst of orders (automation loop) is refused and logged.
+static constexpr size_t MAX_SEND_QUEUE = 16;
 static constexpr uint8_t RADIO_FIFO_SIZE = 64;  // SX1276 FIFO size in FSK mode (bytes)
 
 namespace IOHC {
@@ -91,7 +98,9 @@ namespace IOHC {
     void IRAM_ATTR handle_interrupt_fromisr() {
         bool preamble = digitalRead(RADIO_PREAMBLE_DETECTED);
         bool payload = digitalRead(RADIO_PACKET_AVAIL);
-        iohcRadio::txComplete = true;
+        // haven-io (security note F3): only DIO0 (PacketSent while sending) ends a send. Before,
+        // any edge (DIO2 preamble too) set it, and a repeat could start too early.
+        if (payload) iohcRadio::txComplete = true;
 
 
         if (payload) {
@@ -189,6 +198,10 @@ namespace IOHC {
     void iohcRadio::tickerCounter(iohcRadio *radio) {
         // Not need to put in IRAM as we reuse task for µs instead ISR
 #if defined(RADIO_SX127X)
+        // haven-io (security note F3): same lock as the send. A send that starts while a frame is
+        // read waits for the end of the read, and the FIFO being filled is never read here.
+        TxGuard guard(radio->txMutex);
+        if (radioState == iohcRadio::RadioState::TX) return;
         Radio::readBytes(REG_IRQFLAGS1, _flags, sizeof(_flags));
 
         // If Int of PayLoad
@@ -247,10 +260,18 @@ void iohcRadio::queueSend(std::vector<iohcPacket *> &iohcTx) {
     }
     // haven-io: queue protected by a lock (from djbenbe/miopen.io, commit 31577c2)
     size_t queueDepth;
+    bool refused = false;
     {
         TxGuard guard(txMutex);
-        sendQueue.push(std::move(iohcTx));
+        refused = sendQueue.size() >= MAX_SEND_QUEUE;
+        if (!refused) sendQueue.push(std::move(iohcTx));
         queueDepth = sendQueue.size();
+    }
+    if (refused) {
+        for (auto *packet : iohcTx) delete packet;
+        iohcTx.clear();
+        logWarning("Radio: send refused, %u orders already waiting", static_cast<unsigned>(queueDepth));
+        return;
     }
     ets_printf("TX: Queued send batch. Queue depth=%d\n", static_cast<int>(queueDepth));
 }
@@ -267,25 +288,26 @@ void iohcRadio::startQueuedSend() {
     packets2send = std::move(sendQueue.front());
     sendQueue.pop();
     txCounter = 0;
-    txComplete = false;
-    setRadioState(RadioState::TX);
-    ets_printf("TX: Preparing %u packet(s)\n", static_cast<unsigned>(packets2send.size()));
-
     auto packet = packets2send[txCounter];
 
-    // 🟢 Set long preamble for first packet
-    Radio::setPreambleLength(LONG_PREAMBLE_MS);
-    ets_printf("TX: Using LONG preamble (%d ms)\n", LONG_PREAMBLE_MS);
-
-    // Send first packet immediately
+    // haven-io (security note F3): TX state first (the receive side then leaves the radio alone),
+    // radio in standby (no more receive interrupt), then "not sent yet". Before, a frame received
+    // in between could mark the send as done and cut the long wake-up preamble.
+    setRadioState(RadioState::TX);
     Radio::setStandby();
     Radio::clearFlags();
+    txComplete = false;
+
+    // 🟢 Long preamble for the first packet, sent at once
+    Radio::setPreambleLength(LONG_PREAMBLE_BYTES);
     Radio::writeBytes(REG_FIFO, packet->payload.buffer, packet->buffer_length);
     Radio::setTx();
     txStartedAtUs = esp_timer_get_time();
-    recordTxAirtime(frameAirtimeUs(LONG_PREAMBLE_MS, packet->buffer_length));  // haven-io: duty cycle
+    recordTxAirtime(frameAirtimeUs(LONG_PREAMBLE_BYTES, packet->buffer_length));  // haven-io: duty cycle
 
-    ets_printf("TX: Sent first packet (%d repeats) at %llu us\n", packet->repeat, esp_timer_get_time());
+    ets_printf("TX: Sent first of %u packet(s), LONG preamble (%u bytes), %d repeats, at %llu us\n",
+               static_cast<unsigned>(packets2send.size()), static_cast<unsigned>(LONG_PREAMBLE_BYTES),
+               packet->repeat, esp_timer_get_time());
 
     // Start ticker for repeats (short preamble)
     Sender.attach_ms(packet->repeatTime, &iohcRadio::onTxTicker, (void*)this);
@@ -365,18 +387,18 @@ void iohcRadio::onTxTicker(void *arg) {
                     packet->repeat);
     }
 
-    radio->txComplete = false;
-
+    // Same order as startQueuedSend(): TX state, standby, then "not sent yet".
     radio->setRadioState(RadioState::TX); // Stay TX until done
-
-    // 📡 Send next packet (short preamble)
-    Radio::setPreambleLength(SHORT_PREAMBLE_MS);
     Radio::setStandby();
     Radio::clearFlags();
+    radio->txComplete = false;
+
+    // 📡 Send next packet (short preamble)
+    Radio::setPreambleLength(SHORT_PREAMBLE_BYTES);
     Radio::writeBytes(REG_FIFO, packet->payload.buffer, packet->buffer_length);
     Radio::setTx();
     radio->txStartedAtUs = esp_timer_get_time();
-    recordTxAirtime(frameAirtimeUs(SHORT_PREAMBLE_MS, packet->buffer_length));  // haven-io: duty cycle
+    recordTxAirtime(frameAirtimeUs(SHORT_PREAMBLE_BYTES, packet->buffer_length));  // haven-io: duty cycle
 
     ets_printf("TX: Sent packet %d/%d at %llu us\n",
                radio->txCounter + 1,

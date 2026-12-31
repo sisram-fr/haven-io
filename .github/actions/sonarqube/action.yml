@@ -1,8 +1,8 @@
-# haven-io: SonarQube analysis (haven-io project), taken from the dentiq-app action.
+# haven-io: SonarQube analysis (haven-io project).
 #
-# The server (192.168.1.14) is reached through Cloudflare Access: SONAR_CI_HOSTNAME is published over TCP
-# (sqid-devops tunnel, shared with the other projects), cloudflared opens on the runner a local
-# 127.0.0.1:9000 tunnel with the service token, the scanner talks to 127.0.0.1.
+# The server is private, reached through Cloudflare Access: SONAR_CI_HOSTNAME is published over TCP,
+# cloudflared opens on the runner a local 127.0.0.1:9000 tunnel with the service token, the scanner
+# talks to 127.0.0.1. (Security note S7: no internal address or name in this public file.)
 # Multi-branch plugin installed on the server: pull request analysis on a PR, branch analysis on
 # push. quality-gate input: 'true' = the step fails when the quality gate is red.
 name: SonarQube analysis
@@ -78,7 +78,7 @@ runs:
           scope=(-Dsonar.branch.name="$BRANCH")
         fi
         if [ "$QUALITY_GATE" = true ]; then scope+=(-Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600); fi
-        # Pinned scanner (same version as dentiq-app)
+        # Pinned scanner version
         npx --yes sonarqube-scanner@5.0.1 \
           -Dsonar.host.url=http://127.0.0.1:9000 \
           "${scope[@]}"
