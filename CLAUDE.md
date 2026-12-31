@@ -31,7 +31,7 @@ firmware/          code du firmware
   include/         SEULEMENT les réglages : user_config.h, board_config.h
   data/            copié tel quel dans la mémoire LittleFS de la carte (data_dir par défaut de PlatformIO)
   test/            tests unitaires (test_native/, faux en-têtes dans stubs/)
-  certs/           github-ca.pem (intégré au firmware) + notice github-ca.md
+  certs/           github-ca.pem (racines Sectigo + ISRG X1/X2, intégré au firmware Heltec seulement) + notice github-ca.md
   scripts/         firmware_version.py (numéro de version : firmware/VERSION, -dev en local, tag pour une version publiée) ; third_party_warnings.py (seul avertissement des bibliothèques masqué : `close(bool)` dans AsyncMqttClient)
 web/               interface web (Preact + Tailwind 4 + Vite)
 docs/              documentation Antora FR + EN
@@ -52,13 +52,15 @@ docs/              documentation Antora FR + EN
 ## Interface web (`web/`)
 - Écrans dans `web/src/pages/`, état partagé `web/src/store.jsx`, traductions `web/src/i18n/*.js` : en, fr, de, nl, it, es, pt (l'anglais est la référence et la langue par défaut), portail Wi-Fi `web/src/setup.jsx`, page invité `web/src/guest.jsx` (`/guest.html`), icônes `lucide-preact`, police Plus Jakarta Sans embarquée.
 - `npm run build` → écrit `firmware/data/web_interface_data/` (fichiers `.gz` seulement, dossier `/a/`). **Ne jamais modifier ce dossier à la main** : il est effacé à chaque construction.
-- `npm test` : tests Vitest (`web/test/`, faux tableau de bord de la carte dans `test/fake_board.js`), aussi dans la CI ; `npm run coverage` pour la couverture (SonarQube). Ajouter un test quand on change un écran ou `api.js`.
+- `npm test` : tests Vitest (`web/test/`, 67 tests, faux tableau de bord de la carte dans `test/fake_board.js`), aussi dans la CI ; `npm run coverage` pour la couverture (SonarQube). Ajouter un test quand on change un écran ou `api.js`.
 - `npm run lint` : ESLint (`web/eslint.config.js`), doit finir sans erreur (la CI bloque sur les erreurs, pas sur les avertissements).
 - `npm run mock` : faux serveur de la carte (`web/mock/server.mjs`, données inventées, port 8080). `npm run dev` : développement (proxy vers le mock ou `HAVEN_DEVICE=http://<ip>`).
-- Tout doit marcher **hors ligne** (portail sans Internet) : pas de CDN.
+- Tout doit marcher **hors ligne** (portail sans Internet) : pas de CDN. Seule exception : la carte *Mise à jour* demande la dernière version à `api.github.com` depuis le navigateur (`web/src/version.js`) ; sans Internet, elle affiche simplement « impossible de vérifier ».
+- Promesses : toujours `await`, `.catch(...)` ou `void` (sinon SonarQube compte un bug, règle S9383, et bloque la PR).
 - Tailwind ne voit que les classes écrites en entier : pas de `btn-${x}`.
 - Le portail (`setupPortalGuard`) n'autorise que `/setup.html` et `/a/*` : garder les fichiers construits sous `/a/`.
 - Sécurité de l'API (`securityGuard` dans `web_server.cpp`) : toute requête non GET vers `/api/` doit porter l'en-tête `X-Haven-Request` (ajouté par `web/src/api.js` : passer toujours par `api`) ; `/api/` et `/ws` ne répondent qu'à une IP ou un nom local ; mot de passe web (Digest, NVS `web_password`, commande `webPass`) choisi sur `setup.html` à la première installation, jamais remplaçable depuis le portail. Règles dans `network/web_auth_logic` (testées) ; les envois de fichiers les appliquent dès leur premier morceau (`uploadAllowed`, sinon rien n'est écrit) ; la connexion Digest est vérifiée par la carte (nonce donné, compteur `nc` une seule fois, adresse signée) ; sur le réseau de configuration, l'API Wi-Fi demande le mot de passe une fois choisi ; le changer demande l'actuel. Page invité : seules `isGuestUrl()` (`network/guest_access`) passent sans mot de passe, et seulement si elle est active et que la demande vient du réseau de la maison (`isHomeNetworkRequest`) ; toute adresse avec `..` est refusée. Ne jamais renvoyer un mot de passe ou une clé dans une réponse ou sur MQTT.
+- Réponses JSON (`jsonGet` / `jsonPost` dans `web_server.cpp`) : une fonction qui répond elle-même une erreur (`request->send(403, …)`) est respectée grâce à `responded()`. `isSent()` seul ne suffit pas : il ne devient vrai qu'une fois la réponse partie sur le réseau (l'erreur était remplacée par un `200 {}`).
 
 ## Compiler le firmware
 - Cartes : `HeltecLoraV2ESP32`, `LilyGoLoraESP32`, `LilyGoT3S3`. Toutes les commandes `pio` se lancent **depuis la racine** (là où est `platformio.ini`). Le certificat intégré s'appelle `_binary_firmware_certs_github_ca_pem_*` (le nom suit son chemin).
@@ -74,6 +76,8 @@ docs/              documentation Antora FR + EN
 - Tests unitaires : `pio test -e native` (sans carte, aussi dans la CI) (il faut `g++`). 75 tests : `test_main.cpp` (AES, hexadécimal, signature 1W, position des volets, sujets MQTT, version, batterie et alimentation, page invité, économie de batterie, scan Wi-Fi, envoi de sauvegarde, branchée ou sur batterie, page de l'écran) et `test_devices.cpp` (trames en texte, objets découverts, appareils entendus, fichiers des télécommandes et de la table système, défilement du texte de l'écran, temps d'émission radio, règles des volets 1W, fenêtre de découverte, fichiers sans perte) et `test_security.cpp` (règles des requêtes web, connexion Digest, bornes du réseau de secours). Faux en-têtes dans `test/stubs/` : horloge (`esp_timer.h`), système de fichiers en mémoire (`FS.h`, `LittleFS.h`, avec renommage et suppression). Ajouter un test quand on touche à ces calculs. Les décisions se mettent dans un petit fichier sans matériel (ex. `core/power_save_logic`, `network/wifi_scan_logic`, `network/backup_upload_guard`, `network/web_auth_logic`, `devices/remote_1w_logic`), testé sur PC ; le fichier qui pilote le matériel ne fait qu'appliquer. Couverture : `pio test -e native_coverage` + gcovr (CI, SonarQube ; fichiers matériel exclus dans `sonar-project.properties`, avec la raison ; un fichier qui ne fait que calculer n'est jamais exclu, même dans `radio/` ou `display/`).
 - **Versions figées** : `espressif32@7.0.1` + `framework-arduinoespressif32@~3.20017.0` (Arduino 2.0.17), bibliothèques avec `@ ~x.y.z`. Ne pas monter à 7.1.0+ (Arduino 3.x) sans porter le code (`mbedtls/aes.h` introuvable).
 - Place utilisée : Heltec ~56 %, LilyGo T3 ~83 %, T3S3 ~80 % (vérifié le 2026-12-31). Les deux LilyGo n'ont pas d'OTA (`no_ota.csv`) et ne contactent pas GitHub (`-DUPDATE_CHECK_IN_BROWSER`, sans certificat) : une requête HTTPS prend jusqu'à 100 Ko de mémoire et les faisait redémarrer ; c'est la page web qui vérifie (`web/src/version.js`, `versionCheckBy` et `releaseRepo` dans `/api/info`). La Heltec fait les deux : la carte vérifie elle-même (une fois l'heure réglée, pour Home Assistant) et la page aussi.
+- Compilateur : GCC 8.4.0 d'Espressif (`toolchain-xtensa-esp32`), imposé par Arduino 2.0.17 ; GCC 13/14 demanderait le portage vers Arduino 3.x. Les tests sur PC utilisent le `g++` du système.
+- **Mémoire** : il reste ~100 Ko libres (plus grand bloc 40–60 Ko) sur une carte sans PSRAM. Une requête HTTPS en prend 60 à 100 Ko : n'en ajouter aucune sur la carte. Un manque de mémoire arrête la carte même avec un `try/catch` (`std::bad_alloc` ne peut pas être créé) : ne pas compter dessus. Suivre la mémoire dans *Réglages → Système* ou `/api/info` (`heapFree`, `heapMinFree`, `heapLargestBlock`).
 - Code en `-O3` ; `-O2` gagnerait ~70 Ko (pas testé sur carte). Ne pas mettre `-Os` : il est retiré par `build_unflags` (code sans optimisation, 124 %).
 
 ## Documentation (Antora)
@@ -83,9 +87,11 @@ docs/              documentation Antora FR + EN
 - Diagrammes : blocs `[source,mermaid]`.
 - Antora exige un **dépôt Git** comme source : tant que le dossier n'en est pas un, copier `docs/fr` et `docs/en` dans un dépôt Git temporaire pour tester.
 - Toujours vérifier : `npx antora <playbook> --log-failure-level=warn` sans avertissement.
+- Adresses en ligne : `https://sisram-fr.github.io/haven-io/` (ouvre l'anglais) ; pages sous `https://sisram-fr.github.io/haven-io/haven-io/<en|fr>/<page>.html` (le composant `haven-io` s'ajoute au chemin). Vérifier un lien avant de le donner.
 - API HTTP : décrite dans `docs/openapi.yaml` (OpenAPI 3.1, anglais) ; la page `api-reference.adoc` est générée par `docs/extensions/openapi-pages.js` (ne pas l'écrire à la main). Toute route ajoutée, retirée ou changée dans `web_server.cpp` se reporte dans ce fichier ; `info.version` suit `firmware/VERSION`. Vérifier avec `node .github/scripts/check_openapi.mjs` (aussi dans la CI). `npm run build` (web) le copie en `/openapi.json` sur la carte (lien *Réglages → Système*).
 
 ## Règles de travail
+- Skills du projet (`.claude/skills/`, publics : rien de personnel dedans) : `/check` (toutes les vérifications de la CI en local, avant une PR ou une version) et `/flash` (installer une version sur une carte sans perdre ses volets). Les suivre plutôt que refaire les étapes à la main.
 - Ne jamais mettre de mot de passe, clé ou jeton dans le code, `firmware/data/` ou `web/` (tout est public, y compris dans les `.bin`).
 - Identifiants techniques fixés **avant la première installation** : topics `havenio/…`, identifiants `havenio_…`, format de `1W.json`. Ne plus les changer une fois des cartes installées (Home Assistant créerait de nouvelles entités).
 - README court en 7 langues (`README.md` en anglais + `README.fr/de/nl/it/es/pt.md`) : description, prérequis, contribuer ; le détail est dans la doc (https://sisram-fr.github.io/haven-io/, publiée par `pages.yml`). Toute modification se fait dans les 7.
@@ -93,4 +99,18 @@ docs/              documentation Antora FR + EN
 - Ajout, retrait ou mise à jour d'une bibliothèque (`firmware/platformio.ini`, `web/package.json`, `docs/`) : mettre à jour `THIRD-PARTY-LICENSES.md` (version, licence).
 - Après une modification visible : mettre à jour la doc (FR + EN), `fork.adoc` (tableau des différences) et `CHANGELOG.md`.
 - Règles GitHub (rulesets) : `develop` = pull request + CI (4 étapes : web, lint C++, tests + 3 cartes, doc), pas de force push ni de suppression ; `main` = branche stable (pull request depuis `develop` + mêmes 4 étapes, fusion *merge* seulement), pas de force push ni de suppression ; tags `v*` créés par les mainteneurs seulement, jamais déplacés ni supprimés ; l'administrateur contourne (push direct possible). Branches fusionnées supprimées automatiquement. Renommer une étape de `ci.yml` = mettre à jour les rulesets de `develop` et `main`. Règles de contribution : `CONTRIBUTING.md` (anglais).
+## Essais sur une carte
+- Carte de test : LilyGo T3 V1.6.1 (`LilyGoLoraESP32`) en USB. Partitions (`no_ota.csv`) : NVS `0x9000` (`0x5000`), firmware `0x10000`, système de fichiers `0x210000` (`0x1E0000`). esptool à 460800 bauds (921600 échoue).
+- **Avant tout flash** : lire le système de fichiers de la carte (`read_flash 0x210000 0x1E0000`), le garder, et reconstruire l'image en y remettant ses `1W.json`, `RemoteMap.json`, `Cozy2W.json`, `sysTable.json`. Ne jamais remettre des compteurs (`sequence`) plus anciens que ceux de la carte. mklittlefs ne relit pas un système de fichiers réécrit par la carte : passer par la bibliothèque Python `littlefs`.
+- Lire ou écrire la mémoire redémarre la carte (volets « indisponibles » ~30 s dans Home Assistant) : vérifier d'abord qu'aucun volet ne bouge. Ne commander un volet que si l'utilisateur le demande.
+- Journal série sans redémarrer la carte : ouvrir le port avec DTR et RTS à faux. Plantage : décoder la trace avec `xtensa-esp32-elf-addr2line -pfiC -e firmware.elf <adresses>`.
+- Après un nouveau système de fichiers, le navigateur peut garder l'ancienne interface : *Réglages → Système → Vider le cache de l'interface*.
+- Le mot de passe web est tapé par l'utilisateur, jamais par l'assistant.
+
+## Publier une version
+- Les changements s'accumulent sous `## [Unreleased]` du CHANGELOG. Pour une release candidate : les déplacer dans `## [x.y.z]` sous `### New in x.y.z-rc.N` (commit « Changelog: pending changes become part of x.y.z (rc.N) »), PR `develop` → `main` (« Release x.y.z-rc.N », fusion *merge*), puis tag annoté `vx.y.z-rc.N` (message « Haven-io x.y.z-rc.N ») sur le commit de fusion de `main`. Version finale : même chemin, tag `vx.y.z`. Un défaut trouvé pendant les essais d'une rc va sous `### Fixed (found while testing x.y.z-rc.N)`.
+- Le workflow donne au firmware le numéro du tag (`RELEASE_VERSION`) et échoue si un `firmware.bin` ne le porte pas (ou porte `-dev`). Après la publication : `sha256sum -c SHA256SUMS --ignore-missing` et `gh attestation verify <fichier> --repo sisram-fr/haven-io`, puis vérifier le numéro au démarrage de la carte (« Firmware version: … »).
+- Monter `firmware/VERSION` (et `info.version` de `docs/openapi.yaml`) avant de commencer la version suivante.
+
+## Dépôt GitHub
 - Dépôt GitHub `sisram-fr/haven-io` : branche par défaut **`develop`** (la doc est publiée depuis `develop`) ; `main` = dernière version publiée (version : pull request `develop` → `main`, puis tag `v*` sur `main`) ; l'ancien code de rspaargaren est repéré par le tag `upstream-rspaargaren`. Ne pas utiliser le mot « master ». Le dossier local n'est pas encore un clone Git : faire une sauvegarde avant les modifications importantes.
