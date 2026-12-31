@@ -8,6 +8,7 @@
 // Modified by sqidram (2026) for Haven-io: unambiguous blind position ("closed", "45% open"), "Plugged in" line.
 // Modified by sqidram (2026) for Haven-io: page control from the web interface (previous, next, hold, loop).
 // Modified by sqidram (2026) for Haven-io: bitmaps written 0b... (Arduino 3 deprecates the B... constants).
+// Modified by sqidram (2026) for Haven-io: smaller display task stack.
 /*
    Copyright (c) 2024. CRIDP https://github.com/cridp
 
@@ -218,7 +219,8 @@ bool initDisplay() {
     }
     display.cp437(true);  // real code page 437: accented letters (see toScreenText)
 
-    if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 8192, nullptr, 1,
+    // haven-io: 6144 bytes (was 8192): drawing a page uses ~3.1 KB (measured on the LilyGo T3).
+    if (xTaskCreatePinnedToCore(displayTask, "DisplayTask", 6144, nullptr, 1,
                                 &displayTaskHandle, tskNO_AFFINITY) != pdPASS) {
         logError("Failed to create display task");
         return false;

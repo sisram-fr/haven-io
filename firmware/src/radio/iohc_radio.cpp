@@ -10,7 +10,7 @@
 // Modified by sqidram (2026) for Haven-io (audit): received frame bounded by the buffer size.
 // Modified by sqidram (2026) for Haven-io (audit): whole send cycle under one recursive lock (start and timer).
 // Modified by sqidram (2026) for Haven-io (audit): never-read _g_payload_millis removed.
-// Modified by sqidram (2026) for Haven-io: radio interrupt pins declared as inputs (Arduino 3).
+// Modified by sqidram (2026) for Haven-io: radio interrupt pins declared as inputs (Arduino 3); smaller state machine stack.
 // Modified by sqidram (2026) for Haven-io: signal level of each received frame (RegRssiValue at PayloadReady).
 // Modified by sqidram (2026) for Haven-io: time on air of each frame sent counted (duty cycle).
 // Modified by sqidram (2026) for Haven-io (security notes F3, F5d, F5e): receive handling under the send lock and never during a send, "sent" only on DIO0, radio in standby before a send starts; send queue bounded; preamble lengths named in bytes.
@@ -161,7 +161,8 @@ namespace IOHC {
 
         // start state machine
         logInfo("Starting interrupt handler...");
-        BaseType_t task_code = xTaskCreatePinnedToCore(handle_interrupt_task, "handle_interrupt_task", 8192,
+        // haven-io: 4096 bytes (was 8192): the task uses ~0.6 KB (measured on the LilyGo T3).
+        BaseType_t task_code = xTaskCreatePinnedToCore(handle_interrupt_task, "handle_interrupt_task", 4096,
                                                        this /*nullptr*//*device*/, /*tskIDLE_PRIORITY*/4,
                                                        &handle_interrupt, /*tskNO_AFFINITY*/xPortGetCoreID());
         if (task_code != pdPASS) {
